@@ -1,6 +1,6 @@
 import uuid
 from typing import TYPE_CHECKING
-from sqlalchemy import ForeignKey, String, UUID
+from sqlalchemy import ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.base_model import BaseModel
@@ -15,10 +15,10 @@ class State(BaseModel):
     __tablename__ = "states"
 
     state_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
     )
     country_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True),
         ForeignKey("countries.country_id", ondelete="CASCADE"),
         nullable=False,
         index=True,

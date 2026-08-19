@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Date, Float, ForeignKey, String, UUID
+from sqlalchemy import Date, Float, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.base_model import BaseModel, SoftDeleteMixin
@@ -17,16 +17,16 @@ class DeviceCameraAssignment(BaseModel, SoftDeleteMixin):
     __tablename__ = "device_camera_assignments"
 
     model_assign_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
     )
     camera_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True),
         ForeignKey("cameras.camera_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
     company_device_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True),
         ForeignKey("company_devices.company_device_id", ondelete="CASCADE"),
         nullable=False,
         index=True,

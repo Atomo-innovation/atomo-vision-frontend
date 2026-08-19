@@ -105,19 +105,22 @@ export const companyHandlers = [
     ]);
   }),
 
-  http.get(`${env.API_URL}/v1/countries/:countryId/states`, async ({ params }) => {
-    await networkDelay();
-    const now = new Date().toISOString();
-    return HttpResponse.json([
-      {
-        state_id: STATE_ID,
-        state_name: 'Karnataka',
-        country_id: String(params.countryId),
-        created_at: now,
-        updated_at: now,
-      },
-    ]);
-  }),
+  http.get(
+    `${env.API_URL}/v1/countries/:countryId/states`,
+    async ({ params }) => {
+      await networkDelay();
+      const now = new Date().toISOString();
+      return HttpResponse.json([
+        {
+          state_id: STATE_ID,
+          state_name: 'Karnataka',
+          country_id: String(params.countryId),
+          created_at: now,
+          updated_at: now,
+        },
+      ]);
+    },
+  ),
 
   http.post(`${env.API_URL}/v1/addresses`, async ({ request }) => {
     await networkDelay();

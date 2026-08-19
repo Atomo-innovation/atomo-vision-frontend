@@ -129,7 +129,9 @@ export const AddCameraForm = ({
                   }))}
                 />
                 <div>
-                  <p className="mb-1 text-sm font-medium text-slate-700">Type</p>
+                  <p className="mb-1 text-sm font-medium text-slate-700">
+                    Type
+                  </p>
                   <p className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900">
                     Camera
                   </p>
@@ -142,7 +144,8 @@ export const AddCameraForm = ({
                     Placement
                   </p>
                   <p className="mt-1 text-sm text-slate-600">
-                    Location is required. Zone, department, and group are optional.
+                    Location is required. Zone, department, and group are
+                    optional.
                   </p>
                 </div>
                 <Input

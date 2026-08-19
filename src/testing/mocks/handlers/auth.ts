@@ -7,6 +7,7 @@ import { HttpResponse, http } from 'msw';
 import { env } from '@/config/env';
 
 // In-memory mock database + save helper
+import { db, persistDb } from '../db';
 import {
   authenticate,
   hash,
@@ -14,7 +15,6 @@ import {
   networkDelay,
   decode,
 } from '../utils';
-import { db, persistDb } from '../db';
 
 // Body shape for signup — matches real backend POST /v1/users/signup
 type SignupBody = {
@@ -132,7 +132,8 @@ export const authHandlers = [
       await persistDb('user');
 
       // Real backend returns the created user only (no JWT)
-      const { password: _password, ...user } = created;
+      const user = { ...created };
+      delete (user as { password?: string }).password;
       return HttpResponse.json(user);
     } catch (error: any) {
       // Unexpected failure
@@ -198,10 +199,7 @@ export const authHandlers = [
         : Cookies.get(AUTH_COOKIE);
 
       if (!bearer) {
-        return HttpResponse.json(
-          { detail: 'Unauthorized' },
-          { status: 401 },
-        );
+        return HttpResponse.json({ detail: 'Unauthorized' }, { status: 401 });
       }
 
       const decoded = decode(bearer) as { id: string };
@@ -210,10 +208,7 @@ export const authHandlers = [
       });
 
       if (!user) {
-        return HttpResponse.json(
-          { detail: 'Unauthorized' },
-          { status: 401 },
-        );
+        return HttpResponse.json({ detail: 'Unauthorized' }, { status: 401 });
       }
 
       const now = new Date().toISOString();

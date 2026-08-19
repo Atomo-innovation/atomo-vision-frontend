@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional
 
-from sqlalchemy import ForeignKey, Integer, String, UUID
+from sqlalchemy import ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base_model import BaseModel, SoftDeleteMixin
@@ -13,11 +13,11 @@ class Camera(BaseModel, SoftDeleteMixin):
     __tablename__ = "cameras"
 
     camera_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
     )
     camera_name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
     company_device_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True),
         ForeignKey("company_devices.company_device_id", ondelete="CASCADE"),
         nullable=False,
         index=True,

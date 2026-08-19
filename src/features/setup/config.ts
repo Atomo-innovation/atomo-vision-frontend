@@ -104,7 +104,6 @@ export type UserRegistration = {
   companyId: string;
   name: string;
   email: string;
-  password: string;
 };
 
 export const SETUP_ROLES = [

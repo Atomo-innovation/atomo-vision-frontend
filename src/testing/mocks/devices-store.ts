@@ -51,17 +51,16 @@ export type MockDeviceHealth = {
   is_deleted: boolean;
 };
 
-const currentDevice = structuredClone(
-  devicesSeed.current,
-) as MockAdoptedDevice;
+const currentDevice = structuredClone(devicesSeed.current) as MockAdoptedDevice;
 
 let adopted = structuredClone(devicesSeed.adopted) as MockAdoptedDevice[];
 const discovered = structuredClone(
   devicesSeed.discovered,
 ) as MockDiscoveredDevice[];
-const healthByDeviceId = structuredClone(
-  devicesSeed.device_health,
-) as Record<string, MockDeviceHealth>;
+const healthByDeviceId = structuredClone(devicesSeed.device_health) as Record<
+  string,
+  MockDeviceHealth
+>;
 
 const defaultHealth = (deviceId: string): MockDeviceHealth => ({
   device_health_id: crypto.randomUUID(),

@@ -11,7 +11,7 @@ export const AtomoLogo = ({ className }: AtomoLogoProps) => {
       <img
         src="/atomo.png"
         alt=""
-        className="h-8 w-8 shrink-0 object-contain invert"
+        className="size-8 shrink-0 object-contain invert"
       />
       <span className="text-lg font-bold tracking-tight text-slate-900">
         Atomo

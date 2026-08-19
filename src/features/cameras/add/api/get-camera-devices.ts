@@ -14,8 +14,9 @@ export type CameraDeviceOption = {
   companyDeviceId: string;
 };
 
-const unwrapList = (response: DeviceDto[] | { data?: DeviceDto[] }): DeviceDto[] =>
-  Array.isArray(response) ? response : (response.data ?? []);
+const unwrapList = (
+  response: DeviceDto[] | { data?: DeviceDto[] },
+): DeviceDto[] => (Array.isArray(response) ? response : response.data ?? []);
 
 export const getCameraDevices = async (): Promise<CameraDeviceOption[]> => {
   const response = await api.get<unknown, DeviceDto[] | { data?: DeviceDto[] }>(

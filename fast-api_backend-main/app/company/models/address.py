@@ -1,6 +1,6 @@
 import uuid
 from typing import TYPE_CHECKING, Optional
-from sqlalchemy import Float, ForeignKey, String, UUID
+from sqlalchemy import Float, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.base_model import BaseModel, SoftDeleteMixin
@@ -17,19 +17,19 @@ class Address(BaseModel, SoftDeleteMixin):
     __tablename__ = "addresses"
 
     address_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
     )
     country_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True),
         ForeignKey("countries.country_id"),
         nullable=False,
         index=True,
     )
     state_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("states.state_id"), nullable=False, index=True
+        Uuid(as_uuid=True), ForeignKey("states.state_id"), nullable=False, index=True
     )
     branch_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True),
         ForeignKey("company_branches.branch_id", ondelete="CASCADE"),
         nullable=True,
         index=True,

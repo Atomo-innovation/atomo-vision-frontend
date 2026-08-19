@@ -8,13 +8,13 @@ class AppConfig(BaseConfig):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
 
-    POSTGRES_SERVER: str = "localhost"
+    POSTGRES_SERVER: str = "192.168.1.21"
     POSTGRES_PORT: int = 5432
-    POSTGRES_USER: str = "postgres"
-    POSTGRES_PASSWORD: str = "postgres"
+    POSTGRES_USER: str = "neha"
+    POSTGRES_PASSWORD: str = "1234"
     POSTGRES_DB: str = "atomo_db"
 
-    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/atomo_db"
+    DATABASE_URL: str = "postgresql+psycopg://neha:1234@192.168.1.21:5432/atomo_db"
 
 
 app_config = AppConfig()

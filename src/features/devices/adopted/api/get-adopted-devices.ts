@@ -15,7 +15,7 @@ import { DeviceDto } from '@/types/api';
 
 export const unwrapDeviceList = (
   response: DeviceDto[] | { data?: DeviceDto[] },
-): DeviceDto[] => (Array.isArray(response) ? response : (response.data ?? []));
+): DeviceDto[] => (Array.isArray(response) ? response : response.data ?? []);
 
 export const unwrapDevice = (
   response: DeviceDto | { data?: DeviceDto },
