@@ -26,6 +26,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
       lazy: () => import('./routes/setup/login').then(convert(queryClient)),
     },
     {
+      path: paths.setup.deviceRole.path,
+      lazy: () => import('./routes/setup/device-role').then(convert(queryClient)),
+    },
+    {
       path: paths.setup.company.path,
       lazy: () => import('./routes/setup/company').then(convert(queryClient)),
     },
@@ -86,7 +90,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
     },
     {
       path: '*',
-      element: <Navigate to={paths.setup.device.getHref()} replace />,
+      element: <Navigate to={paths.setup.deviceRole.getHref()} replace />,
     },
   ]);
 

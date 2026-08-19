@@ -13,8 +13,11 @@ const SetupDeviceRoute = () => {
   const navigate = useNavigate();
 
   return (
-    <SetupLayout currentStep={1} title="Welcome">
+    <SetupLayout currentStep={2} title="Device Registry">
       <CurrentDevice
+        onBack={() => {
+          navigate(paths.setup.deviceRole.getHref());
+        }}
         onContinue={() => {
           navigate(paths.setup.company.getHref());
         }}
