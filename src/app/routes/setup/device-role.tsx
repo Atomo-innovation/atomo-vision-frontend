@@ -18,23 +18,8 @@ const SetupDeviceRoleRoute = () => {
             Please configure the primary role of this device.
           </p>
           <div className="rounded-lg border bg-white p-6 shadow-sm">
-            {/* Note: In a real flow, you might need to fetch the deviceId first, 
-                or pass a default. For now, it passes an empty string as a placeholder. */}
-            <DeviceRoleSelect deviceId="" />
+            <DeviceRoleSelect />
           </div>
-        </div>
-
-        <div className="flex justify-end pt-4 border-t">
-          <Button
-            onClick={() => {
-              completeSetupStep('device-role', {
-                deviceRole: { roleSelected: true },
-              });
-              navigate(paths.setup.device.getHref());
-            }}
-          >
-            Continue
-          </Button>
         </div>
       </SetupLayout>
     </SetupStepGuard>

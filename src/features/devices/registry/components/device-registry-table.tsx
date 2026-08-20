@@ -1,8 +1,11 @@
 import { Spinner } from '@/components/ui/spinner';
+import { Button } from '@/components/ui/button';
 import { useDeviceRegistry } from '../api/get-devices';
+import { useRemoveDevice } from '../api/remove-device';
 
 export const DeviceRegistryTable = () => {
   const { data: devices, isLoading, isError } = useDeviceRegistry();
+  const removeDeviceMutation = useRemoveDevice();
 
   if (isLoading) {
     return <div className="p-8 flex justify-center"><Spinner /></div>;
@@ -15,6 +18,12 @@ export const DeviceRegistryTable = () => {
   if (!devices || devices.length === 0) {
     return <div className="p-4 text-slate-500">No devices found in the registry.</div>;
   }
+
+  const handleRemove = (dns: string) => {
+    if (window.confirm('Are you sure you want to remove this device?')) {
+      removeDeviceMutation.mutate(`"${dns}"`); // Sending as a JSON string
+    }
+  };
 
   return (
     <div className="mt-2">
@@ -30,11 +39,24 @@ export const DeviceRegistryTable = () => {
                 {device.dns} - {device.ip}
               </div>
             </div>
-            {device.role && (
-              <div className="bg-[#6b9ae0] text-white text-xs px-3 py-1 rounded-md font-medium capitalize shrink-0">
-                {device.role}
-              </div>
-            )}
+            <div className="flex items-center gap-3">
+              {device.role && (
+                <div className="bg-[#6b9ae0] text-white text-xs px-3 py-1 rounded-md font-medium capitalize shrink-0">
+                  {device.role}
+                </div>
+              )}
+              {device.role !== 'master' && (
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="text-red-600 border-red-200 hover:bg-red-50"
+                  onClick={() => handleRemove(device.dns)}
+                  disabled={removeDeviceMutation.isPending}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
           </div>
         ))}
       </div>

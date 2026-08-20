@@ -5,10 +5,12 @@ import { api } from '@/lib/api-client';
 export type AssignDeviceRoleInput = {
   dns: string;
   role: string;
+  device_name?: string;
+  ip?: string;
 };
 
-export const assignDeviceRole = ({ dns, role }: AssignDeviceRoleInput): Promise<any> => {
-  return api.post(`/v1/device-role/role`, { dto: { dns, role } });
+export const assignDeviceRole = (input: AssignDeviceRoleInput): Promise<any> => {
+  return api.post(`/v1/device-role/role`, input);
 };
 
 export const useAssignDeviceRole = () => {

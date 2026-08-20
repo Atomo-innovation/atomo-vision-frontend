@@ -114,20 +114,26 @@ export const DeviceRoleSelect = () => {
 
   const handleJoinMaster = async (masterIp: string) => {
     try {
-      const defaults = await getDeviceRoleDefaults('slave');
+      const defaults = await getDeviceRoleDefaults('client');
 
       // 1. Send join request to Master
-      await joinMasterMutation.mutateAsync({
+      const joinResponse = await joinMasterMutation.mutateAsync({
         masterIp,
         device_name: defaults.device_name,
         dns: defaults.dns,
-        role: 'slave',
+        role: 'client',
         ip: defaults.ip,
+        mac: defaults.mac,
       });
 
-      // 2. Set role locally
+      // 2. Set role locally using the assigned DNS from the master
       assignRoleMutation.mutate(
-        { dns: defaults.dns, role: 'slave' },
+        { 
+          dns: joinResponse.dns, 
+          role: 'client',
+          device_name: defaults.device_name,
+          ip: defaults.ip 
+        },
         {
           onSuccess: () => {
             addNotification({
@@ -156,19 +162,27 @@ export const DeviceRoleSelect = () => {
               No Master Discovered
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              There is no master device on the network. You must initialize this
-              device as the Master.
+              There is no master device on the network. You can either refresh the scan or initialize this device as the Master.
             </p>
           </div>
-          <Button
-            onClick={handleInitMaster}
-            disabled={assignRoleMutation.isPending}
-            className="w-full sm:w-auto"
-          >
-            {assignRoleMutation.isPending
-              ? 'Initializing...'
-              : 'Initialize as Master'}
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            <Button
+              onClick={() => window.location.reload()}
+              className="w-full sm:w-auto"
+              variant="outline"
+            >
+              Refresh Scan
+            </Button>
+            <Button
+              onClick={handleInitMaster}
+              disabled={assignRoleMutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              {assignRoleMutation.isPending
+                ? 'Initializing...'
+                : 'Initialize as Master'}
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="flex flex-col gap-4">

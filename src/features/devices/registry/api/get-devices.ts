@@ -20,5 +20,6 @@ export const useDeviceRegistry = () => {
   return useQuery({
     queryKey: ['device-registry'],
     queryFn: getDevices,
+    refetchInterval: 5000,
   });
 };

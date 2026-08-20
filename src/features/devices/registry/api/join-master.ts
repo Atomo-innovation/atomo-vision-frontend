@@ -15,9 +15,7 @@ export const joinMaster = async (data: JoinMasterInput): Promise<any> => {
   const { masterIp, ...dto } = data;
   
   // Notice we use raw axios here to send directly to the discovered master's IP
-  const response = await axios.post(`http://${masterIp}:8000/v1/device-role/devices/join`, {
-    dto
-  });
+  const response = await axios.post(`http://${masterIp}:8000/v1/device-role/devices/join`, dto);
   
   return response.data;
 };

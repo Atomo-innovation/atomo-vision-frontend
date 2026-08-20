@@ -6,6 +6,7 @@ export type DeviceRoleDefaults = {
   device_name: string;
   dns: string;
   ip: string;
+  mac: string;
 };
 
 export const getDeviceRoleDefaults = (role: string): Promise<DeviceRoleDefaults> => {

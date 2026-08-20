@@ -29,9 +29,9 @@ const SetupDeviceRegistryRoute = () => {
           </Button>
           <Button
             onClick={() => {
-              completeSetupStep('device-registry', {
+              completeSetupStep('device-registry' as any, {
                 deviceRegistry: { viewed: true },
-              });
+              } as any);
               navigate(paths.setup.device.getHref());
             }}
           >

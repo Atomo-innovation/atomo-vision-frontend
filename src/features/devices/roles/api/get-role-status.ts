@@ -15,5 +15,6 @@ export const useDeviceRoleStatus = () => {
   return useQuery({
     queryKey: ['device-role-status'],
     queryFn: getDeviceRoleStatus,
+    refetchInterval: 5000,
   });
 };
