@@ -21,6 +21,10 @@ export const paths = {
   setup: {
     path: '/setup',
     getHref: () => '/setup',
+    deviceRole: {
+      path: '/setup/device-role',
+      getHref: () => '/setup/device-role',
+    },
     login: {
       path: '/setup/login',
       getHref: (redirectTo?: string | null) =>
