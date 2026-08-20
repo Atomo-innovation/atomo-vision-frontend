@@ -13,8 +13,8 @@ const SetupCompanyRoute = () => {
   const navigate = useNavigate();
 
   return (
-    <SetupStepGuard step={2}>
-      <SetupLayout currentStep={2} title="Company Registration">
+    <SetupStepGuard step={3}>
+      <SetupLayout currentStep={3} title="Company Registration">
         <CompanyForm
           onBack={() => navigate(paths.setup.device.getHref())}
           onSuccess={() => navigate(paths.setup.companyBranch.getHref())}
