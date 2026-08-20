@@ -13,12 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
 import { paths } from '@/config/paths';
-import { useRegisterUser } from '@/features/user/api/register-user';
 import {
   completeSetupStep,
   readSetupState,
   SETUP_ROLES,
 } from '@/features/setup/config';
+import { useRegisterUser } from '@/features/user/api/register-user';
 
 const userSchema = z.object({
   roleId: z.string().min(1, 'Required'),
@@ -63,7 +63,6 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
             companyId: company.companyId,
             name: variables.name,
             email: variables.email,
-            password: variables.password,
           },
         });
         resetRef.current?.(emptyUser);

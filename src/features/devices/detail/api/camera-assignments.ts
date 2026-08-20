@@ -1,4 +1,9 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 import { MutationConfig, QueryConfig } from '@/lib/react-query';
@@ -12,7 +17,7 @@ const unwrapList = (
   response:
     | DeviceCameraAssignmentDto[]
     | { data?: DeviceCameraAssignmentDto[] },
-) => (Array.isArray(response) ? response : (response.data ?? []));
+) => (Array.isArray(response) ? response : response.data ?? []);
 
 export type AssignmentCameraOption = {
   id: string;
@@ -25,7 +30,7 @@ export const getCamerasForAssignment = async (): Promise<
   const response = await api.get<unknown, CameraDto[] | { data?: CameraDto[] }>(
     '/v1/cameras',
   );
-  const list = Array.isArray(response) ? response : (response.data ?? []);
+  const list = Array.isArray(response) ? response : response.data ?? [];
   return list.map((camera) => ({
     id: String(camera.camera_id),
     name: camera.camera_name,
@@ -100,20 +105,26 @@ export const useCreateCameraAssignment = () => {
   return useMutation({
     mutationFn: createCameraAssignment,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['devices', 'assignments'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'assignments'],
+      });
     },
   });
 };
 
 export const useUpdateCameraAssignment = (
-  options: { mutationConfig?: MutationConfig<typeof updateCameraAssignment> } = {},
+  options: {
+    mutationConfig?: MutationConfig<typeof updateCameraAssignment>;
+  } = {},
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     ...options.mutationConfig,
     mutationFn: updateCameraAssignment,
     onSuccess: (...args) => {
-      void queryClient.invalidateQueries({ queryKey: ['devices', 'assignments'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'assignments'],
+      });
       options.mutationConfig?.onSuccess?.(...args);
     },
   });
@@ -124,7 +135,9 @@ export const useDeleteCameraAssignment = () => {
   return useMutation({
     mutationFn: deleteCameraAssignment,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['devices', 'assignments'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'assignments'],
+      });
     },
   });
 };

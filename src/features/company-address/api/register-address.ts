@@ -8,10 +8,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
-import {
-  CompanyAddress,
-  CompanyAddressCreatePayload,
-} from '@/types/api';
+import { CompanyAddress, CompanyAddressCreatePayload } from '@/types/api';
 
 export type RegisterAddressInput = {
   branchId: string;
@@ -53,10 +50,10 @@ const toCreatePayload = (
 export const registerAddress = async (
   data: RegisterAddressInput,
 ): Promise<CompanyAddress> => {
-  const address = await api.post<
-    CompanyAddressCreatePayload,
-    CompanyAddress
-  >('/v1/addresses', toCreatePayload(data));
+  const address = await api.post<CompanyAddressCreatePayload, CompanyAddress>(
+    '/v1/addresses',
+    toCreatePayload(data),
+  );
 
   if (!address.address_id) {
     throw new Error('Address registration failed');

@@ -121,82 +121,84 @@ export const AdoptedCameras = ({
               </tr>
             ) : (
               cameras.map((camera) => (
-              <Fragment key={camera.id}>
-                <tr
-                  className={cn(
-                    'cursor-pointer transition-colors hover:bg-slate-50',
-                    selectedId === camera.id && 'bg-slate-50',
-                  )}
-                  onClick={() => {
-                    onSelect(camera.id);
-                    onOpenDetails(camera);
-                  }}
-                >
-                  <td className="px-5 py-3 font-medium text-slate-900">
-                    {camera.name}
-                  </td>
-                  <td className="px-5 py-3">
-                    <span
-                      className={cn(
-                        'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
-                        statusClass[camera.status],
-                      )}
-                    >
-                      {camera.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3 text-slate-700">
-                    <div className="font-medium">{camera.manufacturer}</div>
-                    <div className="text-xs text-slate-500">{camera.model}</div>
-                  </td>
-                  <td className="px-5 py-3 text-slate-700">{camera.room}</td>
-                  <td className="px-5 py-3 text-slate-700">
-                    {camera.provider}
-                  </td>
-                  <td className="px-5 py-3 text-slate-600">
-                    {camera.lastSeen}
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        title="View"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenCamera(camera);
-                        }}
+                <Fragment key={camera.id}>
+                  <tr
+                    className={cn(
+                      'cursor-pointer transition-colors hover:bg-slate-50',
+                      selectedId === camera.id && 'bg-slate-50',
+                    )}
+                    onClick={() => {
+                      onSelect(camera.id);
+                      onOpenDetails(camera);
+                    }}
+                  >
+                    <td className="px-5 py-3 font-medium text-slate-900">
+                      {camera.name}
+                    </td>
+                    <td className="px-5 py-3">
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+                          statusClass[camera.status],
+                        )}
                       >
-                        <Eye className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        title="Delete"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(camera);
-                        }}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-                {camera.status === 'Error' && camera.errorMessage ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="bg-red-50 px-5 py-2 text-sm text-red-700"
-                    >
-                      Error: {camera.errorMessage}
+                        {camera.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-slate-700">
+                      <div className="font-medium">{camera.manufacturer}</div>
+                      <div className="text-xs text-slate-500">
+                        {camera.model}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3 text-slate-700">{camera.room}</td>
+                    <td className="px-5 py-3 text-slate-700">
+                      {camera.provider}
+                    </td>
+                    <td className="px-5 py-3 text-slate-600">
+                      {camera.lastSeen}
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="View"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenCamera(camera);
+                          }}
+                        >
+                          <Eye className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Delete"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(camera);
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
-                ) : null}
-              </Fragment>
-            ))
+                  {camera.status === 'Error' && camera.errorMessage ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="bg-red-50 px-5 py-2 text-sm text-red-700"
+                      >
+                        Error: {camera.errorMessage}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              ))
             )}
           </tbody>
         </table>

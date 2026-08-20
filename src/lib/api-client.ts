@@ -124,7 +124,7 @@ api.interceptors.response.use(
       !isSilentAuthCheck &&
       !isCurrentDevice
     ) {
-      const searchParams = new URLSearchParams();
+      const searchParams = new URLSearchParams(window.location.search);
       const redirectTo =
         searchParams.get('redirectTo') || window.location.pathname;
       window.location.href = paths.setup.login.getHref(redirectTo);

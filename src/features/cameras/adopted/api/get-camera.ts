@@ -4,9 +4,7 @@
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
-import {
-  parseCameraResponse,
-} from '@/features/cameras/adopted/api/get-adopted-cameras';
+import { parseCameraResponse } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';

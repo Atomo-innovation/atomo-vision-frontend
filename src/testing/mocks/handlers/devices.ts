@@ -116,7 +116,10 @@ export const devicesHandlers = [
       !body.branch_id?.trim()
     ) {
       return HttpResponse.json(
-        { detail: 'device_name, ip, serial_no, mac_id, and branch_id are required' },
+        {
+          detail:
+            'device_name, ip, serial_no, mac_id, and branch_id are required',
+        },
         { status: 400 },
       );
     }
