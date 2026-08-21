@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
-import { DeviceRegistryTable } from '@/features/devices/registry/components/device-registry-table';
+
 import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep } from '@/features/setup/config';
@@ -94,9 +94,9 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   return (
     <div className="space-y-6">
       <div className="p-6 border border-slate-200 rounded-md shadow-sm bg-white text-slate-900 space-y-4 font-medium">
-        <div>Device name: {device.name}</div>
-        <div>DNS: {device.dns}</div>
-        <div>IP: {device.ip}</div>
+        <div>Device name: {roleStatus?.device_name || device.name}</div>
+        <div>DNS: {roleStatus?.dns || device.dns}</div>
+        <div>IP: {roleStatus?.ip || device.ip}</div>
       </div>
 
       <div className="flex items-center gap-4">
@@ -109,10 +109,6 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         >
           {resetRoleMutation.isPending ? 'Resetting...' : 'Reset role.yaml'}
         </Button>
-      </div>
-
-      <div>
-        <DeviceRegistryTable />
       </div>
 
       <div className="flex justify-between mt-6 pt-4 border-t">

@@ -1,1 +1,4 @@
-/home/ohm-vyas/fast-api_backend/role.yaml
+device_name: ohm-vyas-ROG-Strix-G713RC-G713RC
+dns: ohm-vyas-ROG-Strix-G713RC-G713RC-master.local
+ip: 192.168.1.35
+role: master
