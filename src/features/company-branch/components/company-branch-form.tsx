@@ -64,21 +64,15 @@ export const CompanyBranchForm = ({
   onSuccess,
 }: CompanyBranchFormProps) => {
   const { addNotification } = useNotifications();
-  const resetRef = useRef<UseFormReturn<BranchFormInput>['reset'] | null>(
-    null,
-  );
+  const resetRef = useRef<UseFormReturn<BranchFormInput>['reset'] | null>(null);
   const setup = readSetupState();
   const company = setup.company;
-
-  if (!company?.companyId) {
-    return null;
-  }
-
-  const hasValidCompanyId = company.companyId.trim().length > 0;
 
   const registerBranch = useRegisterBranch({
     mutationConfig: {
       onSuccess: (branch, variables) => {
+        if (!company?.companyId) return;
+
         completeSetupStep('branch', {
           companyBranch: {
             branchId: String(branch.branch_id),
@@ -99,6 +93,12 @@ export const CompanyBranchForm = ({
       },
     },
   });
+
+  if (!company?.companyId) {
+    return null;
+  }
+
+  const hasValidCompanyId = company.companyId.trim().length > 0;
 
   return (
     <>

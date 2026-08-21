@@ -226,11 +226,13 @@ export const CompanyAddressForm = ({
                 disabled={countriesQuery.isLoading}
               />
               {countriesQuery.isLoading ? (
-                <p className="-mt-2 text-xs text-slate-500">Loading countries…</p>
+                <p className="-mt-2 text-xs text-slate-500">
+                  Loading countries…
+                </p>
               ) : countriesQuery.isError ? (
                 <p className="-mt-2 text-xs text-red-600">
-                  Could not load countries. Check that FastAPI is running on port
-                  8000.
+                  Could not load countries. Check that FastAPI is running on
+                  port 8000.
                 </p>
               ) : (countriesQuery.data?.length ?? 0) === 0 ? (
                 <p className="-mt-2 text-xs text-red-600">

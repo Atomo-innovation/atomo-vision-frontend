@@ -15,7 +15,7 @@ export const getCountries = async (): Promise<Country[]> => {
     '/v1/countries',
   );
 
-  return Array.isArray(response) ? response : (response.data ?? []);
+  return Array.isArray(response) ? response : response.data ?? [];
 };
 
 export const getCountriesQueryOptions = () =>

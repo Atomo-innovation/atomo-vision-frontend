@@ -17,7 +17,7 @@ export const getStatesByCountry = async (
     `/v1/countries/${countryId}/states`,
   );
 
-  return Array.isArray(response) ? response : (response.data ?? []);
+  return Array.isArray(response) ? response : response.data ?? [];
 };
 
 export const getStatesQueryOptions = (countryId: string) =>
