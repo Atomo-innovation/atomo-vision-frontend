@@ -18,8 +18,9 @@ const optionalText = (value?: string): string | null => {
 
 const toCreatePayload = (data: AddCameraInput): CameraCreatePayload => {
   const liveSource =
-    data.sources.find((source) => source.role !== 'snapshot' && source.url.trim()) ??
-    data.sources.find((source) => source.url.trim());
+    data.sources.find(
+      (source) => source.role !== 'snapshot' && source.url.trim(),
+    ) ?? data.sources.find((source) => source.url.trim());
 
   if (!data.companyDeviceId.trim()) {
     throw new Error('Select a device before adding a camera.');

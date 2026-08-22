@@ -19,9 +19,7 @@ export type RegisterCompanyInput = {
   contactPersonMobile: string;
 };
 
-const toCreatePayload = (
-  data: RegisterCompanyInput,
-): CompanyCreatePayload => ({
+const toCreatePayload = (data: RegisterCompanyInput): CompanyCreatePayload => ({
   company_name: data.companyName,
   company_description: data.companyDescription,
   contact_person_name: data.contactPersonName,

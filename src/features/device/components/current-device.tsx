@@ -1,7 +1,13 @@
 import { Button } from '@/components/ui/button';
+import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
+
+import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep } from '@/features/setup/config';
+import { useNavigate } from 'react-router';
+import { paths } from '@/config/paths';
 
 const InfoRow = ({ label, value }: { label: string; value: string }) => {
   if (!value) return null;
@@ -18,11 +24,31 @@ const InfoRow = ({ label, value }: { label: string; value: string }) => {
 
 type CurrentDeviceProps = {
   onContinue: () => void;
+  onBack?: () => void;
 };
 
-export const CurrentDevice = ({ onContinue }: CurrentDeviceProps) => {
+export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const query = useCurrentDevice();
   const device = query.data;
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const navigate = useNavigate();
+  const { addNotification } = useNotifications();
+  const resetRoleMutation = useResetDeviceRole();
+
+  const handleReset = () => {
+    if (!window.confirm('Are you sure you want to reset the device role and start over?')) return;
+
+    resetRoleMutation.mutate(undefined, {
+      onSuccess: () => {
+        addNotification({
+          type: 'success',
+          title: 'Role Reset',
+          message: 'The device role has been cleared.',
+        });
+        navigate(paths.setup.deviceRole.getHref());
+      },
+    });
+  };
 
   const handleContinue = () => {
     if (!device) return;
@@ -67,25 +93,36 @@ export const CurrentDevice = ({ onContinue }: CurrentDeviceProps) => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm text-slate-600">
-          Welcome. This is the device you are setting up.
-        </p>
-        <h2 className="mt-3 text-xl font-semibold tracking-tight text-slate-900">
-          {device.name}
-        </h2>
+      <div className="p-6 border border-slate-200 rounded-md shadow-sm bg-white text-slate-900 space-y-4 font-medium">
+        <div>Device name: {roleStatus?.device_name || device.name}</div>
+        <div>DNS: {roleStatus?.dns || device.dns}</div>
+        <div>IP: {roleStatus?.ip || device.ip}</div>
       </div>
 
-      <div className="divide-y divide-slate-100 border-y border-slate-100">
-        <InfoRow label="Device name" value={device.name} />
-        <InfoRow label="IP address" value={device.ip} />
-        <InfoRow label="Serial no." value={device.serialNo} />
-        <InfoRow label="MAC ID" value={device.macId} />
+      <div className="flex items-center gap-4">
+        <Button
+          type="button"
+          variant="destructive"
+          className="uppercase shadow-sm bg-[#f44336] hover:bg-[#d32f2f]"
+          onClick={handleReset}
+          disabled={resetRoleMutation.isPending}
+        >
+          {resetRoleMutation.isPending ? 'Resetting...' : 'Reset role.yaml'}
+        </Button>
       </div>
 
-      <Button type="button" onClick={handleContinue}>
-        Continue
-      </Button>
+      <div className="flex justify-between mt-6 pt-4 border-t">
+        <div className="flex gap-2">
+          {onBack && (
+            <Button type="button" variant="outline" onClick={onBack}>
+              Back
+            </Button>
+          )}
+        </div>
+        <Button type="button" onClick={handleContinue}>
+          Continue
+        </Button>
+      </div>
     </div>
   );
 };

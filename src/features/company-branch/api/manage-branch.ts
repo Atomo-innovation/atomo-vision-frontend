@@ -22,6 +22,16 @@ export const getBranch = async (branchId: string): Promise<CompanyBranch> => {
   return api.get(`/v1/branches/${branchId}`);
 };
 
+export const getBranchQueryOptions = (branchId: string) =>
+  queryOptions({
+    queryKey: ['branch', branchId],
+    queryFn: () => getBranch(branchId),
+    enabled: Boolean(branchId),
+  });
+
+export const useBranch = (branchId: string) =>
+  useQuery(getBranchQueryOptions(branchId));
+
 export const updateBranch = async ({
   branchId,
   data,

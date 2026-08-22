@@ -4,13 +4,15 @@
  * Form always starts empty and resets after success (no older values shown).
  */
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
+import { Spinner } from '@/components/ui/spinner';
+import { useBranch, useUpdateBranch } from '@/features/company-branch/api/manage-branch';
 import { useRegisterBranch } from '@/features/company-branch/api/register-branch';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
 
@@ -64,21 +66,32 @@ export const CompanyBranchForm = ({
   onSuccess,
 }: CompanyBranchFormProps) => {
   const { addNotification } = useNotifications();
-  const resetRef = useRef<UseFormReturn<BranchFormInput>['reset'] | null>(
-    null,
-  );
+  const resetRef = useRef<UseFormReturn<BranchFormInput>['reset'] | null>(null);
   const setup = readSetupState();
   const company = setup.company;
+  const branchId = setup.companyBranch?.branchId;
 
-  if (!company?.companyId) {
-    return null;
-  }
+  const { data: branchData, isLoading: isLoadingBranch } = useBranch(branchId || '');
 
-  const hasValidCompanyId = company.companyId.trim().length > 0;
+  useEffect(() => {
+    if (branchData) {
+      resetRef.current?.({
+        branchName: branchData.branch_name,
+        branchContactPersonName: branchData.branch_contact_person_name || '',
+        branchContactPersonDesignation: branchData.branch_contact_person_designation || '',
+        branchContactPersonEmail: branchData.branch_contact_person_email || '',
+        branchContactPersonPhone: branchData.branch_contact_person_mobile_no || '',
+      });
+    }
+  }, [branchData]);
+
+  const updateBranch = useUpdateBranch();
 
   const registerBranch = useRegisterBranch({
     mutationConfig: {
       onSuccess: (branch, variables) => {
+        if (!company?.companyId) return;
+
         completeSetupStep('branch', {
           companyBranch: {
             branchId: String(branch.branch_id),
@@ -100,6 +113,21 @@ export const CompanyBranchForm = ({
     },
   });
 
+  if (!company?.companyId) {
+    return null;
+  }
+
+  if (branchId && isLoadingBranch) {
+    return (
+      <div className="flex h-48 items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  const hasValidCompanyId = company.companyId.trim().length > 0;
+  const isPending = registerBranch.isPending || updateBranch.isPending;
+
   return (
     <>
       <p className="mb-6 text-sm text-slate-600">
@@ -119,10 +147,44 @@ export const CompanyBranchForm = ({
             return;
           }
 
-          registerBranch.mutate({
-            companyId: company.companyId,
-            ...values,
-          });
+          if (branchId) {
+            updateBranch.mutate(
+              {
+                branchId,
+                data: {
+                  branch_name: values.branchName,
+                  branch_contact_person_name: values.branchContactPersonName,
+                  branch_contact_person_email: values.branchContactPersonEmail,
+                  branch_contact_person_mobile_no: values.branchContactPersonPhone,
+                  branch_contact_person_designation: values.branchContactPersonDesignation,
+                }
+              },
+              {
+                onSuccess: (branch) => {
+                  completeSetupStep('branch', {
+                    companyBranch: {
+                      branchId: String(branch.branch_id),
+                      companyId: company.companyId,
+                      branchName: values.branchName,
+                    },
+                  });
+
+                  addNotification({
+                    type: 'success',
+                    title: 'Branch updated',
+                    message: 'Branch updated successfully.',
+                  });
+
+                  onSuccess();
+                }
+              }
+            );
+          } else {
+            registerBranch.mutate({
+              companyId: company.companyId,
+              ...values,
+            });
+          }
         }}
         options={{
           defaultValues: emptyBranch,
@@ -178,7 +240,7 @@ export const CompanyBranchForm = ({
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button type="submit" isLoading={registerBranch.isPending}>
+                <Button type="submit" isLoading={isPending}>
                   Continue
                 </Button>
               </div>

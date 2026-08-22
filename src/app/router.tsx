@@ -9,6 +9,7 @@ import { RouterProvider } from 'react-router/dom';
 
 import { paths } from '@/config/paths';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const convert = (queryClient: QueryClient) => (m: any) => {
   const { clientLoader, clientAction, default: Component, ...rest } = m;
   return {
@@ -24,6 +25,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
     {
       path: paths.setup.login.path,
       lazy: () => import('./routes/setup/login').then(convert(queryClient)),
+    },
+    {
+      path: paths.setup.deviceRole.path,
+      lazy: () => import('./routes/setup/device-role').then(convert(queryClient)),
     },
     {
       path: paths.setup.company.path,
@@ -86,7 +91,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
     },
     {
       path: '*',
-      element: <Navigate to={paths.setup.device.getHref()} replace />,
+      element: <Navigate to={paths.setup.deviceRole.getHref()} replace />,
     },
   ]);
 

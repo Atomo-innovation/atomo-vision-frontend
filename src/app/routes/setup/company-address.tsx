@@ -13,8 +13,8 @@ const SetupCompanyAddressRoute = () => {
   const navigate = useNavigate();
 
   return (
-    <SetupStepGuard step={4}>
-      <SetupLayout currentStep={4} title="Company Address">
+    <SetupStepGuard step={5}>
+      <SetupLayout currentStep={5} title="Company Address">
         <CompanyAddressForm
           onBack={() => navigate(paths.setup.companyBranch.getHref())}
           onSuccess={() => navigate(paths.setup.user.getHref())}

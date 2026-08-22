@@ -12,6 +12,7 @@ export type CurrentDevice = {
   id: string;
   name: string;
   ip: string;
+  dns: string;
   deviceRole: DeviceRegistrationRole;
   status: DeviceStatus;
   serialNo: string;
@@ -22,6 +23,7 @@ type CurrentDeviceDto = {
   device_id: string;
   device_name: string;
   ip: string;
+  dns?: string | null;
   device_role?: DeviceRegistrationRole | null;
   status?: DeviceStatus | null;
   serial_no?: string | null;
@@ -32,6 +34,7 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
   id: dto.device_id,
   name: dto.device_name,
   ip: dto.ip,
+  dns: dto.dns ?? '',
   deviceRole: dto.device_role ?? 'standalone',
   status: dto.status ?? 'Active',
   serialNo: dto.serial_no ?? '',

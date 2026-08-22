@@ -14,18 +14,19 @@ export const queryConfig = {
 } satisfies DefaultOptions;
 
 // Helper type: get the resolved return type of an async API function
-export type ApiFnReturnType<FnType extends (...args: any) => Promise<any>> =
-  Awaited<ReturnType<FnType>>;
+export type ApiFnReturnType<
+  FnType extends (...args: any[]) => Promise<unknown>,
+> = Awaited<ReturnType<FnType>>;
 
 // Helper type: query options without queryKey/queryFn (those are fixed by hooks)
-export type QueryConfig<T extends (...args: any[]) => any> = Omit<
+export type QueryConfig<T extends (...args: any[]) => unknown> = Omit<
   ReturnType<T>,
   'queryKey' | 'queryFn'
 >;
 
 // Helper type: mutation options typed from an API function
 export type MutationConfig<
-  MutationFnType extends (...args: any) => Promise<any>,
+  MutationFnType extends (...args: any[]) => Promise<unknown>,
 > = UseMutationOptions<
   ApiFnReturnType<MutationFnType>,
   Error,

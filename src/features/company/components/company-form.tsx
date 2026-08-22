@@ -4,7 +4,7 @@
  * Form always starts empty (no older values shown when revisiting).
  */
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -12,8 +12,13 @@ import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { FieldWrapper } from '@/components/ui/form/field-wrapper';
 import { useNotifications } from '@/components/ui/notifications';
+import { Spinner } from '@/components/ui/spinner';
+import {
+  useCompany,
+  useUpdateCompany,
+} from '@/features/company/api/manage-company';
 import { useRegisterCompany } from '@/features/company/api/register-company';
-import { completeSetupStep } from '@/features/setup/config';
+import { completeSetupStep, readSetupState } from '@/features/setup/config';
 
 const companySchema = z.object({
   companyName: z
@@ -72,6 +77,28 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     null,
   );
 
+  const setupState = readSetupState();
+  const companyId = setupState.company?.companyId;
+
+  const { data: companyData, isLoading: isLoadingCompany } = useCompany(
+    companyId || '',
+  );
+
+  useEffect(() => {
+    if (companyData) {
+      resetRef.current?.({
+        companyName: companyData.company_name,
+        companyDescription: companyData.company_description || '',
+        contactPersonName: companyData.contact_person_name,
+        contactPersonDesignation: companyData.contact_person_designation || '',
+        contactPersonEmail: companyData.contact_person_email,
+        contactPersonMobile: companyData.contact_person_mobile_no || '',
+      });
+    }
+  }, [companyData]);
+
+  const updateCompany = useUpdateCompany();
+
   const registerCompany = useRegisterCompany({
     mutationConfig: {
       onSuccess: (company, variables) => {
@@ -100,6 +127,16 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     },
   });
 
+  if (companyId && isLoadingCompany) {
+    return (
+      <div className="flex h-48 items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  const isPending = registerCompany.isPending || updateCompany.isPending;
+
   return (
     <>
       <p className="mb-6 text-sm text-slate-600">
@@ -109,7 +146,46 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
       <Form
         schema={companySchema}
         onSubmit={(values: CompanyFormInput) => {
-          registerCompany.mutate(values);
+          if (companyId) {
+            updateCompany.mutate(
+              {
+                companyId,
+                data: {
+                  company_name: values.companyName,
+                  company_description: values.companyDescription,
+                  contact_person_name: values.contactPersonName,
+                  contact_person_designation: values.contactPersonDesignation,
+                  contact_person_email: values.contactPersonEmail,
+                  contact_person_mobile_no: values.contactPersonMobile,
+                },
+              },
+              {
+                onSuccess: (company) => {
+                  completeSetupStep('company', {
+                    company: {
+                      companyId: String(company.company_id),
+                      companyName: values.companyName,
+                      companyDescription: values.companyDescription,
+                      contactPersonName: values.contactPersonName,
+                      contactPersonDesignation: values.contactPersonDesignation,
+                      contactPersonEmail: values.contactPersonEmail,
+                      contactPersonMobile: values.contactPersonMobile,
+                    },
+                  });
+
+                  addNotification({
+                    type: 'success',
+                    title: 'Company updated',
+                    message: 'Company updated successfully.',
+                  });
+
+                  onSuccess();
+                },
+              },
+            );
+          } else {
+            registerCompany.mutate(values);
+          }
         }}
         options={{
           defaultValues: emptyCompany,
@@ -175,7 +251,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button type="submit" isLoading={registerCompany.isPending}>
+                <Button type="submit" isLoading={isPending}>
                   Continue
                 </Button>
               </div>

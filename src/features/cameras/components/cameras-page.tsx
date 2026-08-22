@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
@@ -6,8 +6,8 @@ import { useAddCamera } from '@/features/cameras/add/api/add-camera';
 import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { AddCameraDialog } from '@/features/cameras/add/components/add-camera-dialog';
 import type { AddCameraInput } from '@/features/cameras/add/components/add-camera-form';
-import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { useDeleteCamera } from '@/features/cameras/adopted/api/delete-camera';
+import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import {
   AdoptedCameras,
   type AdoptedCamera,
@@ -31,7 +31,10 @@ const formatElapsed = (seconds: number) => {
 export const CamerasPage = () => {
   const { addNotification } = useNotifications();
   const devicesQuery = useCameraDevices();
-  const cameraDevices = devicesQuery.data ?? [];
+  const cameraDevices = useMemo(
+    () => devicesQuery.data ?? [],
+    [devicesQuery.data],
+  );
   const [selectedCompanyDeviceId, setSelectedCompanyDeviceId] = useState('');
   const adoptedQuery = useAdoptedCameras({
     companyDeviceId: selectedCompanyDeviceId || undefined,
@@ -99,7 +102,8 @@ export const CamerasPage = () => {
       addNotification({
         type: 'error',
         title: 'Add a device first',
-        message: 'Cameras are attached to a device. Add a device, then add cameras.',
+        message:
+          'Cameras are attached to a device. Add a device, then add cameras.',
       });
       return;
     }
@@ -186,7 +190,7 @@ export const CamerasPage = () => {
   }
 
   return (
-    <div className="px-6 py-6 sm:px-8">
+    <div className="p-6 sm:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
@@ -255,9 +259,7 @@ export const CamerasPage = () => {
           onConnect={setConnectDevice}
           onToggleHidden={(id) =>
             setDevices((prev) =>
-              prev.map((d) =>
-                d.id === id ? { ...d, hidden: !d.hidden } : d,
-              ),
+              prev.map((d) => (d.id === id ? { ...d, hidden: !d.hidden } : d)),
             )
           }
         />

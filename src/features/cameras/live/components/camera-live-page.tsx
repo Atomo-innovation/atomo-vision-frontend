@@ -45,7 +45,7 @@ export const CameraLivePage = ({
 
   const events =
     filter === 'All'
-      ? (eventsQuery.data ?? [])
+      ? eventsQuery.data ?? []
       : (eventsQuery.data ?? []).filter((event) => event.kind === filter);
 
   const toast = (title: string) => {

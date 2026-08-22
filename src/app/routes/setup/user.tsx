@@ -14,8 +14,8 @@ const SetupUserRoute = () => {
   const navigate = useNavigate();
 
   return (
-    <SetupStepGuard step={5}>
-      <SetupLayout currentStep={5} title="User Registration">
+    <SetupStepGuard step={6}>
+      <SetupLayout currentStep={6} title="User Configuration">
         <UserForm
           onBack={() => navigate(paths.setup.companyAddress.getHref())}
           onSuccess={() => navigate(paths.setup.login.getHref())}

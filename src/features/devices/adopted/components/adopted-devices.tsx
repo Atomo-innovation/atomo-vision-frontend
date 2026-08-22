@@ -120,83 +120,85 @@ export const AdoptedDevices = ({
               </tr>
             ) : (
               devices.map((device) => (
-              <tr
-                key={device.id}
-                className={cn(
-                  'cursor-pointer transition-colors hover:bg-slate-50',
-                  selectedId === device.id && 'bg-slate-50',
-                )}
-                onClick={() => {
-                  onSelect(device.id);
-                  onOpenDetails(device);
-                }}
-              >
-                <td className="px-5 py-3 font-medium text-slate-900">
-                  {device.name}
-                </td>
-                <td className="px-5 py-3">
-                  <span
-                    className={cn(
-                      'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
-                      statusClass[device.status],
-                    )}
-                  >
-                    {device.status}
-                  </span>
-                </td>
-                <td className="px-5 py-3 capitalize text-slate-700">
-                  {device.deviceRole}
-                </td>
-                <td className="px-5 py-3 font-mono text-xs text-slate-700">
-                  {device.ip}
-                </td>
-                <td className="px-5 py-3 text-slate-700">{device.serialNo}</td>
-                <td className="px-5 py-3 font-mono text-xs text-slate-700">
-                  {device.macId}
-                </td>
-                <td className="px-5 py-3">
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      title="View"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenDevice(device);
-                      }}
+                <tr
+                  key={device.id}
+                  className={cn(
+                    'cursor-pointer transition-colors hover:bg-slate-50',
+                    selectedId === device.id && 'bg-slate-50',
+                  )}
+                  onClick={() => {
+                    onSelect(device.id);
+                    onOpenDetails(device);
+                  }}
+                >
+                  <td className="px-5 py-3 font-medium text-slate-900">
+                    {device.name}
+                  </td>
+                  <td className="px-5 py-3">
+                    <span
+                      className={cn(
+                        'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+                        statusClass[device.status],
+                      )}
                     >
-                      <Eye className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      title="Delete"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDelete(device);
-                      }}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      title="More"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelect(device.id);
-                        onOpenDetails(device);
-                      }}
-                    >
-                      <MoreHorizontal className="size-4" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))
+                      {device.status}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 capitalize text-slate-700">
+                    {device.deviceRole}
+                  </td>
+                  <td className="px-5 py-3 font-mono text-xs text-slate-700">
+                    {device.ip}
+                  </td>
+                  <td className="px-5 py-3 text-slate-700">
+                    {device.serialNo}
+                  </td>
+                  <td className="px-5 py-3 font-mono text-xs text-slate-700">
+                    {device.macId}
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title="View"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenDevice(device);
+                        }}
+                      >
+                        <Eye className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title="Delete"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(device);
+                        }}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        title="More"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelect(device.id);
+                          onOpenDetails(device);
+                        }}
+                      >
+                        <MoreHorizontal className="size-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
             )}
           </tbody>
         </table>

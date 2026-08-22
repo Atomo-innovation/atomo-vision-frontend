@@ -50,7 +50,7 @@ export const CameraLiveDialog = ({
         role="dialog"
         aria-modal="true"
         aria-label={`${camera.name} live view`}
-        className="relative z-10 flex h-full max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-xl"
+        className="relative z-10 flex size-full max-h-[92vh] max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-xl"
       >
         <div className="absolute right-3 top-3 z-20">
           <button

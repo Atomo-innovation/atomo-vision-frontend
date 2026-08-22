@@ -14,8 +14,9 @@ export type HomeCamera = {
   lastSeen: string;
 };
 
-const unwrapList = (response: CameraDto[] | { data?: CameraDto[] }): CameraDto[] =>
-  Array.isArray(response) ? response : (response.data ?? []);
+const unwrapList = (
+  response: CameraDto[] | { data?: CameraDto[] },
+): CameraDto[] => (Array.isArray(response) ? response : response.data ?? []);
 
 const toUiStatus = (status: string): HomeCamera['status'] => {
   const value = status.toLowerCase();

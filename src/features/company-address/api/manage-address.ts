@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { CompanyAddress } from '@/types/api';
 
-export const getAddress = async (addressId: string): Promise<CompanyAddress> => {
+export const getAddress = async (
+  addressId: string,
+): Promise<CompanyAddress> => {
   return api.get(`/v1/addresses/${addressId}`);
 };
 
