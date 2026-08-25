@@ -29,6 +29,14 @@ export interface DetectionEvent {
   detections: Detection[];
 }
 
+/** Alias for DetectionEvent */
+export type DetectionData = DetectionEvent;
+
+export interface DetectionEventMessage {
+  action: 'detection';
+  data: DetectionData;
+}
+
 export type WebSocketClientAction =
   | {
       action: 'subscribe';
@@ -45,6 +53,9 @@ export type WebSocketClientAction =
   | {
       action: 'ping';
     };
+
+/** Alias for WebSocketClientAction */
+export type ClientWebSocketMessage = WebSocketClientAction;
 
 export interface PongMessage {
   action: 'pong';
@@ -63,9 +74,14 @@ export interface ErrorMessage {
 
 export type IncomingWebSocketMessage =
   | DetectionEvent
+  | DetectionEventMessage
   | PongMessage
   | SubscriptionAckMessage
   | ErrorMessage
   | { [key: string]: unknown };
 
-export type ConnectionStatus = 'connected' | 'connecting' | 'disconnected';
+/** Alias for IncomingWebSocketMessage */
+export type ServerWebSocketMessage = IncomingWebSocketMessage;
+
+export type ConnectionStatus = 'connected' | 'connecting' | 'reconnecting' | 'disconnected';
+export type StreamConnectionStatus = ConnectionStatus;

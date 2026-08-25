@@ -1,9 +1,18 @@
 /**
  * useStream Hook — React integration for camera streaming service.
+ *
+ * Integrates with WebRTCStreamPool for viewport-aware decoder lease management.
+ * When a camera scrolls into view, it requests a hardware decoder lease.
+ * When it scrolls out, the lease is released for other cameras to use.
+ * This enables smooth 100+ camera UIs without GPU exhaustion.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  streamPool,
+  type StreamPriority,
+} from './stream-pool';
 import {
   createStreamConnection,
   getDefaultGatewayUrl,
@@ -17,6 +26,9 @@ import type {
   StreamStatus,
   UseStreamOptions,
 } from './stream-types';
+
+/** The active rendering tier for a camera tile */
+export type StreamTier = 'webrtc-live' | 'preview-standby' | 'idle';
 
 const IDLE_CONNECTION: StreamConnection = {
   id: 'idle',
@@ -73,11 +85,13 @@ export function useStream(options: UseStreamOptions) {
   );
   const [isVisible, setIsVisible] = useState(true);
   const [reconnectKey, setReconnectKey] = useState(0);
+  const [tier, setTier] = useState<StreamTier>('idle');
 
   const containerRef = useRef<HTMLDivElement>(
     null,
   ) as React.RefObject<HTMLDivElement>;
   const connectionRef = useRef<StreamConnection | null>(null);
+  const hasLeaseRef = useRef(false);
 
   // IntersectionObserver for visibility detection
   useEffect(() => {
@@ -96,9 +110,74 @@ export function useStream(options: UseStreamOptions) {
     return () => observer.disconnect();
   }, [pauseOffscreen]);
 
-  // Main connection lifecycle
+  // Determine the stream priority based on quality profile
+  const streamPriority: StreamPriority = useMemo(() => {
+    if (qualityProfile === 'hd') return 'high';
+    return 'medium';
+  }, [qualityProfile]);
+
+  // Stream pool lease management — acquire/release based on visibility
+  useEffect(() => {
+    if (!autoConnect || !rawUrl) return;
+
+    if (isVisible) {
+      // Request a decoder lease from the pool
+      const granted = streamPool.requestLease(
+        cameraId,
+        streamPriority,
+        () => {
+          // Eviction callback — pool is reclaiming this decoder for a
+          // higher-priority camera. Disconnect our stream gracefully.
+          if (connectionRef.current) {
+            connectionRef.current.disconnect();
+            connectionRef.current = null;
+          }
+          setConnection(IDLE_CONNECTION);
+          setStatus('idle');
+          setTier('preview-standby');
+          hasLeaseRef.current = false;
+        },
+      );
+
+      if (granted) {
+        hasLeaseRef.current = true;
+        setTier('webrtc-live');
+      } else {
+        hasLeaseRef.current = false;
+        setTier('preview-standby');
+      }
+    } else {
+      // Scrolled off-screen — release the decoder lease
+      if (hasLeaseRef.current) {
+        streamPool.releaseLease(cameraId);
+        hasLeaseRef.current = false;
+      }
+      setTier('preview-standby');
+    }
+
+    return () => {
+      // Cleanup on unmount
+      if (hasLeaseRef.current) {
+        streamPool.releaseLease(cameraId);
+        hasLeaseRef.current = false;
+      }
+    };
+  }, [cameraId, isVisible, autoConnect, rawUrl, streamPriority]);
+
+  // Main connection lifecycle — only connect when we have a decoder lease
   useEffect(() => {
     if (!autoConnect) return;
+
+    // If we don't have a lease, don't attempt WebRTC connection
+    if (tier !== 'webrtc-live') {
+      // Disconnect any existing connection when lease is lost
+      if (connectionRef.current) {
+        connectionRef.current.disconnect();
+        connectionRef.current = null;
+        setConnection(IDLE_CONNECTION);
+      }
+      return;
+    }
 
     if (cameraStatus === 'Error' && !rawUrl) {
       setStatus('error');
@@ -147,6 +226,7 @@ export function useStream(options: UseStreamOptions) {
     cameraStatus,
     cameraErrorMessage,
     reconnectKey,
+    tier,
   ]);
 
   const switchProtocol = useCallback(async (newProtocol: StreamProtocol) => {
@@ -165,6 +245,7 @@ export function useStream(options: UseStreamOptions) {
     protocol,
     status,
     error,
+    tier,
     switchProtocol,
     reconnect,
     containerRef,

@@ -268,6 +268,7 @@ export const StreamPlayer = React.memo(
       protocol: activeProtocol,
       status: streamStatus,
       error: streamError,
+      tier,
       switchProtocol,
       reconnect,
       containerRef,
@@ -285,17 +286,21 @@ export const StreamPlayer = React.memo(
       cameraErrorMessage: camera.errorMessage,
     });
 
-    // Map service status to component status
+    // Map service status to component status.
+    // When the pool has not granted a decoder lease (preview-standby tier),
+    // show 'connecting' instead of an error so the UI renders the reticle.
     const status: StreamStatus =
-      streamStatus === 'rtsp_bridge_notice'
-        ? 'rtsp_bridge_notice'
-        : streamStatus === 'live'
-          ? 'live'
-          : streamStatus === 'stalled'
-            ? 'stalled'
-            : streamStatus === 'error' || streamStatus === 'disconnected'
-              ? 'error'
-              : 'connecting';
+      tier === 'preview-standby'
+        ? 'connecting'
+        : streamStatus === 'rtsp_bridge_notice'
+          ? 'rtsp_bridge_notice'
+          : streamStatus === 'live'
+            ? 'live'
+            : streamStatus === 'stalled'
+              ? 'stalled'
+              : streamStatus === 'error' || streamStatus === 'disconnected'
+                ? 'error'
+                : 'connecting';
 
     // Active playback mode (for protocol switcher UI)
     const activeMode = activeProtocol;
@@ -355,9 +360,11 @@ export const StreamPlayer = React.memo(
     }, [autoPlay, isVisible, status]);
 
     // ─── Anti-Drift Clock Sync Guard (Pinned to Live Edge) ───
+    // Gated on isVisible to prevent 100+ background timers when cameras
+    // are scrolled off-screen in large camera inventories.
     useEffect(() => {
       const video = videoRef.current;
-      if (!video || status !== 'live' || activeMode !== 'webrtc') return;
+      if (!video || status !== 'live' || activeMode !== 'webrtc' || !isVisible) return;
 
       const driftInterval = setInterval(() => {
         if (!video.buffered || video.buffered.length === 0) return;
@@ -381,7 +388,7 @@ export const StreamPlayer = React.memo(
       }, 1000);
 
       return () => clearInterval(driftInterval);
-    }, [status, activeMode]);
+    }, [status, activeMode, isVisible]);
 
     // ─── Component-local UI State ───
     const [isMuted, setIsMuted] = useState(muted);
@@ -421,6 +428,12 @@ export const StreamPlayer = React.memo(
         const last = clean.split('/').pop();
         if (last) ids.add(last);
       }
+      // Common NATS AI stream aliases (e.g. Cam-1, cam-1, stream1)
+      ids.add('Cam-1');
+      ids.add('cam-1');
+      ids.add('cam_1');
+      ids.add('camera_1');
+      ids.add('stream1');
       // Never treat the canonical id itself as an alias
       ids.delete(String(camera.id ?? ''));
       return Array.from(ids).filter(Boolean);

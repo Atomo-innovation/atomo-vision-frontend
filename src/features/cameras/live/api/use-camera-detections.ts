@@ -81,10 +81,10 @@ export function useCameraDetections({
       return;
     }
 
-    // Subscribe using canonical ids only; listen on aliases without
-    // creating server subscriptions for them.
+    // Subscribe using canonical ids and aliases so the server sends detection events
+    const subscriptionIds = Array.from(new Set([...ids, ...aliases]));
     const unsubscribe = detectionWebSocketService.subscribeCamera(
-      ids,
+      subscriptionIds,
       (event) => {
         setDetectionEvent(event);
       },

@@ -207,6 +207,39 @@ async function fetchWithTimeout(
   }
 }
 
+/* ------------------------------------------------------------------ */
+/*  WHEP Negotiation Queue — Concurrency Throttle for 100+ Cameras     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Token-bucket concurrency semaphore to prevent HTTP connection storms
+ * when 50-100 cameras mount simultaneously. Caps in-flight WHEP
+ * negotiation POST requests to MAX_CONCURRENT, queuing the rest FIFO.
+ */
+const MAX_CONCURRENT_WHEP = 6;
+let activeWhepNegotiations = 0;
+const whepQueue: Array<() => void> = [];
+
+function acquireWhepSlot(): Promise<void> {
+  if (activeWhepNegotiations < MAX_CONCURRENT_WHEP) {
+    activeWhepNegotiations++;
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    whepQueue.push(resolve);
+  });
+}
+
+function releaseWhepSlot(): void {
+  const next = whepQueue.shift();
+  if (next) {
+    // Keep activeWhepNegotiations at the same level; transfer the slot
+    next();
+  } else {
+    activeWhepNegotiations--;
+  }
+}
+
 async function connectViaWhep(
   whepUrl: string,
   iceServers: RTCIceServer[] = DEFAULT_ICE_SERVERS,
@@ -248,7 +281,10 @@ async function connectViaWhep(
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
 
-  // Rapid ICE gathering (max 400ms timeout for ultra-fast connection)
+  // Fast ICE gathering — host candidates are available immediately on LAN.
+  // Wait only 50ms (down from 400ms) to collect host candidates, then
+  // dispatch the SDP offer immediately. MediaMTX WHEP handles trickle ICE
+  // and host-only candidates perfectly on local/LAN networks.
   await new Promise<void>((resolve) => {
     if (pc.iceGatheringState === 'complete') {
       resolve();
@@ -263,46 +299,54 @@ async function connectViaWhep(
       setTimeout(() => {
         pc.removeEventListener('icegatheringstatechange', checkState);
         resolve();
-      }, 400);
+      }, 50);
     }
   });
 
-  const response = await fetchWithTimeout(
-    whepUrl,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/sdp',
-        Accept: 'application/sdp',
+  // Acquire a concurrency slot before making the WHEP POST request.
+  // This prevents HTTP connection storms when 100 cameras mount at once.
+  await acquireWhepSlot();
+
+  try {
+    const response = await fetchWithTimeout(
+      whepUrl,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/sdp',
+          Accept: 'application/sdp',
+        },
+        body: pc.localDescription?.sdp || offer.sdp,
+        signal,
       },
-      body: pc.localDescription?.sdp || offer.sdp,
-      signal,
-    },
-    1500,
-  );
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => response.statusText);
-    pc.close();
-    throw new Error(
-      `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
+      1500,
     );
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => response.statusText);
+      pc.close();
+      throw new Error(
+        `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
+      );
+    }
+
+    const answerSdp = await response.text();
+    if (!answerSdp || !answerSdp.includes('v=0')) {
+      pc.close();
+      throw new Error('Gateway returned invalid SDP response.');
+    }
+
+    await pc.setRemoteDescription(
+      new RTCSessionDescription({
+        type: 'answer',
+        sdp: answerSdp,
+      }),
+    );
+
+    return { pc, stream };
+  } finally {
+    releaseWhepSlot();
   }
-
-  const answerSdp = await response.text();
-  if (!answerSdp || !answerSdp.includes('v=0')) {
-    pc.close();
-    throw new Error('Gateway returned invalid SDP response.');
-  }
-
-  await pc.setRemoteDescription(
-    new RTCSessionDescription({
-      type: 'answer',
-      sdp: answerSdp,
-    }),
-  );
-
-  return { pc, stream };
 }
 
 /* ------------------------------------------------------------------ */

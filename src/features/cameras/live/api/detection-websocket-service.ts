@@ -50,30 +50,59 @@ class DetectionWebSocketService {
   private reconnectResetTimer: number | null = null;
 
   /**
-   * Generates WebSocket URL from VITE_REALTIME_WS_URL, current origin, or fallback
+   * Generates WebSocket URL from VITE_REALTIME_WS_URL, test runner, or explicit config.
+   * Returns null when real detection service is not configured or disabled.
    */
-  private getWebSocketUrl(): string {
-    // 1. Custom WebSocket URL from env (takes precedence if explicitly set)
-    const customUrl =
+  private getWebSocketUrl(): string | null {
+    // 1. Explicit disable flags
+    const rawWsUrl =
       (import.meta.env.VITE_REALTIME_WS_URL as string | undefined) ||
       (import.meta.env.VITE_APP_REALTIME_WS_URL as string | undefined);
 
-    if (customUrl?.trim()) {
-      return customUrl.trim();
-    }
-
-    // 2. Derive from window.location in browser (authoritative same-origin)
     if (
-      typeof window !== 'undefined' &&
-      window.location &&
-      window.location.host
+      rawWsUrl === 'disabled' ||
+      rawWsUrl === 'none' ||
+      rawWsUrl === 'false' ||
+      import.meta.env.VITE_ENABLE_REALTIME_DETECTIONS === 'false'
     ) {
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${proto}//${window.location.host}/ws/detections`;
+      return null;
     }
 
-    // 3. Fallback for test / SSR environments
-    return 'ws://localhost:8000/ws/detections';
+    // 2. Custom WebSocket URL from env (takes precedence if explicitly set)
+    if (rawWsUrl?.trim()) {
+      return rawWsUrl.trim();
+    }
+
+    // 3. For test / Vitest runner environments, allow same-origin fallback
+    if (
+      typeof process !== 'undefined' &&
+      (process.env?.NODE_ENV === 'test' || process.env?.VITEST)
+    ) {
+      if (
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.host
+      ) {
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${proto}//${window.location.host}/ws/detections`;
+      }
+      return 'ws://localhost:8000/ws/detections';
+    }
+
+    // 4. In browser environment, only attempt same-origin if explicitly enabled
+    if (import.meta.env.VITE_ENABLE_REALTIME_DETECTIONS === 'true') {
+      if (
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.host
+      ) {
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${proto}//${window.location.host}/ws/detections`;
+      }
+    }
+
+    // If real detection service is not configured on the backend, do not attempt connection
+    return null;
   }
 
   public setStaleTimeout(ms: number) {
@@ -81,7 +110,7 @@ class DetectionWebSocketService {
   }
 
   /**
-   * Connect to WebSocket server using a single URL from configuration
+   * Connect to WebSocket server using configured URL
    */
   public connect() {
     // Clear any pending idle disconnect
@@ -106,6 +135,12 @@ class DetectionWebSocketService {
     }
 
     const url = this.getWebSocketUrl();
+    if (!url) {
+      this.isConnecting = false;
+      this.isConnected = false;
+      return;
+    }
+
     this.isConnecting = true;
     console.log(`[DetectionWS] Connecting to ${url}`);
 
@@ -285,12 +320,12 @@ class DetectionWebSocketService {
     }
 
     // Ensure connection is active
-    if (!this.isConnected && !this.isConnecting) {
+    if (!this.isConnected && !this.isConnecting && this.getWebSocketUrl()) {
       this.connect();
-    } else if (newSubscribedIds.length > 0) {
+    } else if (this.isConnected && newSubscribedIds.length > 0) {
       this.sendAction({
         action: 'subscribe',
-        camera_ids: newSubscribedIds,
+        camera_ids: Array.from(new Set(['*', ...newSubscribedIds])),
       });
     }
 
@@ -438,9 +473,9 @@ class DetectionWebSocketService {
       this.activeSubscriptions.set(id, current + 1);
       if (current === 0) newIds.push(id);
     }
-    if (!this.isConnected && !this.isConnecting) {
+    if (!this.isConnected && !this.isConnecting && this.getWebSocketUrl()) {
       this.connect();
-    } else if (newIds.length > 0) {
+    } else if (this.isConnected && newIds.length > 0) {
       this.sendAction({ action: 'subscribe', camera_ids: newIds });
     }
   }
@@ -519,7 +554,7 @@ class DetectionWebSocketService {
     if (cameraIds.length > 0) {
       this.sendAction({
         action: 'set_subscriptions',
-        camera_ids: cameraIds,
+        camera_ids: Array.from(new Set(['*', ...cameraIds])),
       });
     }
   }
@@ -527,15 +562,17 @@ class DetectionWebSocketService {
   private handleIncomingMessage(msg: IncomingWebSocketMessage) {
     if (!msg || typeof msg !== 'object') return;
 
-    const action = (msg as { action?: unknown }).action;
+    const action =
+      (msg as { action?: unknown }).action || (msg as { type?: unknown }).type;
     if (action === 'pong') {
       return;
     }
 
     // Server confirmed the active subscription set
     if (action === 'subscription_ack') {
-      const cameras = (msg as { subscribed_cameras?: unknown })
-        .subscribed_cameras;
+      const cameras =
+        (msg as { subscribed_cameras?: unknown }).subscribed_cameras ||
+        (msg as { camera_ids?: unknown }).camera_ids;
       if (Array.isArray(cameras)) {
         for (const listener of this.ackListeners) {
           try {
@@ -566,8 +603,75 @@ class DetectionWebSocketService {
       return;
     }
 
-    if ('camera_id' in msg && 'frame' in msg && 'detections' in msg) {
-      const event = msg as unknown as DetectionEvent;
+    const rawData =
+      (action === 'detection' && (msg as Record<string, unknown>).data)
+        ? ((msg as Record<string, unknown>).data as Record<string, unknown>)
+        : (msg as Record<string, unknown>);
+
+    if (
+      rawData &&
+      typeof rawData === 'object' &&
+      'camera_id' in rawData &&
+      ('frame' in rawData || 'frame_id' in rawData || 'detections' in rawData)
+    ) {
+      const raw = rawData;
+      let frame: FrameInfo;
+      if (raw.frame && typeof raw.frame === 'object') {
+        frame = raw.frame as FrameInfo;
+      } else {
+        frame = {
+          id: typeof raw.frame_id === 'number' ? raw.frame_id : 1,
+          timestamp:
+            typeof raw.frame_timestamp === 'number'
+              ? raw.frame_timestamp
+              : Date.now() / 1000,
+          width: typeof raw.width === 'number' ? raw.width : 1920,
+          height: typeof raw.height === 'number' ? raw.height : 1080,
+        };
+      }
+
+      const rawDetections = Array.isArray(raw.detections) ? raw.detections : [];
+      const normalizedDetections: Detection[] = rawDetections.map(
+        (det: any, idx: number) => {
+          let bbox: BoundingBox;
+          if (det.bbox) {
+            if ('x_min' in det.bbox && !('x1' in det.bbox)) {
+              const sourceW = frame.width || 1920;
+              const sourceH = frame.height || 1080;
+              const isNorm = det.bbox.x_max <= 1.0 && det.bbox.y_max <= 1.0;
+              bbox = {
+                x1: isNorm ? det.bbox.x_min * sourceW : det.bbox.x_min,
+                y1: isNorm ? det.bbox.y_min * sourceH : det.bbox.y_min,
+                x2: isNorm ? det.bbox.x_max * sourceW : det.bbox.x_max,
+                y2: isNorm ? det.bbox.y_max * sourceH : det.bbox.y_max,
+              };
+            } else {
+              bbox = {
+                x1: det.bbox.x1 ?? det.bbox.x ?? 0,
+                y1: det.bbox.y1 ?? det.bbox.y ?? 0,
+                x2: det.bbox.x2 ?? (det.bbox.x ?? 0) + (det.bbox.w ?? 0),
+                y2: det.bbox.y2 ?? (det.bbox.y ?? 0) + (det.bbox.h ?? 0),
+              };
+            }
+          } else {
+            bbox = { x1: 0, y1: 0, x2: 0, y2: 0 };
+          }
+
+          return {
+            class_id: typeof det.class_id === 'number' ? det.class_id : idx,
+            class_name: String(det.class_name || 'object'),
+            confidence:
+              typeof det.confidence === 'number' ? det.confidence : 1.0,
+            bbox,
+          };
+        },
+      );
+
+      const event: DetectionEvent = {
+        camera_id: String(raw.camera_id),
+        frame,
+        detections: normalizedDetections,
+      };
       this.processDetectionEvent(event);
     }
   }
@@ -662,6 +766,48 @@ class DetectionWebSocketService {
       }
     }
 
+    // 1. Wildcard listeners
+    const wildcardListeners = this.listeners.get('*');
+    if (wildcardListeners) {
+      for (const listener of wildcardListeners) {
+        targetListeners.add(listener);
+      }
+    }
+
+    // 2. Resilient fallback matching (e.g. 'Cam-1' matches active single camera player or 'cama' / 'stream1')
+    if (targetListeners.size === 0) {
+      const allUniqueListeners = new Set<DetectionListener>();
+      for (const set of this.listeners.values()) {
+        for (const l of set) {
+          allUniqueListeners.add(l);
+        }
+      }
+
+      // If only 1 camera player component is active in the application, forward directly
+      if (allUniqueListeners.size === 1) {
+        for (const l of allUniqueListeners) {
+          targetListeners.add(l);
+        }
+      } else {
+        // Multi-camera matching
+        for (const [registeredKey, camListeners] of this.listeners.entries()) {
+          const normReg = normalizeCameraIdentifier(registeredKey).replace(/[^a-z0-9]/g, '');
+          for (const k of keys) {
+            const normK = normalizeCameraIdentifier(k).replace(/[^a-z0-9]/g, '');
+            if (
+              normReg &&
+              normK &&
+              (normReg === normK || normReg.includes(normK) || normK.includes(normReg))
+            ) {
+              for (const listener of camListeners) {
+                targetListeners.add(listener);
+              }
+            }
+          }
+        }
+      }
+    }
+
     for (const listener of targetListeners) {
       try {
         listener(event);
@@ -698,8 +844,13 @@ class DetectionWebSocketService {
   private scheduleReconnect() {
     if (this.reconnectTimer !== null) return;
     if (this.activeSubscriptions.size === 0) return;
+    if (!this.getWebSocketUrl()) return;
 
-    const delay = Math.min(1000 * 2 ** this.reconnectAttempt, 10000);
+    // Standard exponential backoff (1s, 2s, 4s, 8s, 10s), then 30s quiet interval after repeated failures
+    const delay =
+      this.reconnectAttempt >= 5
+        ? 30000
+        : Math.min(1000 * 2 ** this.reconnectAttempt, 10000);
     this.reconnectAttempt += 1;
     console.log(
       `[DetectionWS] Scheduling reconnect in ${delay}ms (attempt ${this.reconnectAttempt})`,

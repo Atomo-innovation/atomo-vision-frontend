@@ -96,7 +96,8 @@ const CameraMatrixTileComponent: React.FC<CameraMatrixTileProps> = ({
         showControls={false}
         showTopHud={false}
         showTelemetryHUD={false}
-        enablePTZ={true}
+        enablePTZ={isFocused}
+        autoPlay={true}
       />
 
       {/* Top Left Slot Tag & Swap Dropdown */}

@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import viteTsconfigPaths from 'vite-tsconfig-paths';
 
 const SKIP_IFACE = /^(docker|br-|veth|virbr|cni|flannel|lo$)/i;
@@ -294,149 +294,23 @@ const currentDevicePlugin = (): Plugin => {
   };
 };
 
-const detectionWebSocketPlugin = (): Plugin => {
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const mediaMtxTarget =
+    env.VITE_APP_MEDIAMTX_URL ||
+    env.VITE_MEDIAMTX_URL ||
+    env.VITE_APP_STREAM_SERVER_URL ||
+    process.env.VITE_APP_MEDIAMTX_URL ||
+    process.env.VITE_MEDIAMTX_URL ||
+    process.env.VITE_APP_STREAM_SERVER_URL ||
+    'http://localhost:8889';
+
   return {
-    name: 'detection-websocket-server',
-    configureServer(server) {
-      if (!server.httpServer) return;
-
-      import('ws').then(({ WebSocketServer, WebSocket }) => {
-        const wss = new WebSocketServer({ noServer: true });
-
-        server.httpServer?.on('upgrade', (req, socket, head) => {
-          const pathname = req.url
-            ? new URL(req.url, 'http://localhost').pathname
-            : '';
-          if (pathname === '/ws/detections' || pathname === '/ws') {
-            wss.handleUpgrade(req, socket, head, (ws) => {
-              wss.emit('connection', ws, req);
-            });
-          }
-        });
-
-        wss.on('connection', (ws) => {
-          const subscriptions = new Set<string>();
-
-          ws.on('message', (message) => {
-            try {
-              const data = JSON.parse(message.toString());
-              if (
-                data.action === 'subscribe' &&
-                Array.isArray(data.camera_ids)
-              ) {
-                data.camera_ids.forEach((id: string) =>
-                  subscriptions.add(String(id)),
-                );
-                ws.send(
-                  JSON.stringify({
-                    type: 'subscription_ack',
-                    subscribed_cameras: Array.from(subscriptions),
-                    timestamp: Date.now(),
-                  }),
-                );
-              } else if (
-                data.action === 'unsubscribe' &&
-                Array.isArray(data.camera_ids)
-              ) {
-                data.camera_ids.forEach((id: string) =>
-                  subscriptions.delete(String(id)),
-                );
-                ws.send(
-                  JSON.stringify({
-                    type: 'subscription_ack',
-                    subscribed_cameras: Array.from(subscriptions),
-                    timestamp: Date.now(),
-                  }),
-                );
-              } else if (
-                data.action === 'set_subscriptions' &&
-                Array.isArray(data.camera_ids)
-              ) {
-                subscriptions.clear();
-                data.camera_ids.forEach((id: string) =>
-                  subscriptions.add(String(id)),
-                );
-                ws.send(
-                  JSON.stringify({
-                    type: 'subscription_ack',
-                    subscribed_cameras: Array.from(subscriptions),
-                    timestamp: Date.now(),
-                  }),
-                );
-              } else if (data.action === 'ping') {
-                ws.send(
-                  JSON.stringify({
-                    type: 'pong',
-                    timestamp: Date.now(),
-                  }),
-                );
-              }
-            } catch {
-              // ignore malformed message
-            }
-          });
-
-          let frameId = 1;
-          const interval = setInterval(() => {
-            if (ws.readyState !== WebSocket.OPEN) {
-              clearInterval(interval);
-              return;
-            }
-            if (subscriptions.size === 0) return;
-
-            const now = Date.now();
-            subscriptions.forEach((cameraId) => {
-              const isPerson = Math.random() > 0.35;
-              const detections = isPerson
-                ? [
-                    {
-                      detection_id: `det-${frameId}-1`,
-                      class_name: 'person',
-                      confidence: 0.94 + Math.random() * 0.05,
-                      bbox: {
-                        x_min: 0.25 + Math.sin(frameId * 0.1) * 0.05,
-                        y_min: 0.2 + Math.cos(frameId * 0.1) * 0.03,
-                        x_max: 0.55 + Math.sin(frameId * 0.1) * 0.05,
-                        y_max: 0.8 + Math.cos(frameId * 0.1) * 0.03,
-                      },
-                    },
-                  ]
-                : [];
-
-              ws.send(
-                JSON.stringify({
-                  camera_id: cameraId,
-                  frame_id: frameId++,
-                  frame_timestamp: now,
-                  detections,
-                }),
-              );
-            });
-          }, 1200);
-
-          ws.on('close', () => {
-            clearInterval(interval);
-            subscriptions.clear();
-          });
-        });
-      });
-    },
-  };
-};
-
-const mediaMtxTarget =
-  process.env.VITE_APP_MEDIAMTX_URL ||
-  process.env.VITE_MEDIAMTX_URL ||
-  process.env.VITE_APP_STREAM_SERVER_URL ||
-  'http://localhost:8889';
-
-export default defineConfig({
-  base: './',
+    base: './',
   plugins: [
     react(),
     viteTsconfigPaths(),
     currentDevicePlugin(),
-    detectionWebSocketPlugin(),
   ],
   server: {
     port: 5173,
@@ -452,6 +326,11 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
         ws: true,
+        configure: (proxy) => {
+          proxy.on('error', (_err, _req, _res) => {
+            // Silently handle WS proxy connection errors when backend WS is offline/reconnecting
+          });
+        },
       },
       // Dedicated proxy to MediaMTX server (WHEP on port 8889 / HLS on port 8888)
       '/mediamtx': {
@@ -518,6 +397,11 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
         ws: true,
+        configure: (proxy) => {
+          proxy.on('error', (_err, _req, _res) => {
+            // Silently handle WS proxy connection errors when backend WS is offline/reconnecting
+          });
+        },
       },
       '/mediamtx': {
         target: mediaMtxTarget,
@@ -603,5 +487,5 @@ export default defineConfig({
         },
       },
     },
-  },
+  };
 });
