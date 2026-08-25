@@ -4,6 +4,8 @@
  */
 
 import { useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 import { paths } from '@/config/paths';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
@@ -12,6 +14,14 @@ import { UserForm } from '@/features/user/components/user-form';
 
 const SetupUserRoute = () => {
   const navigate = useNavigate();
+  const { data: roleStatus, isLoading } = useDeviceRoleStatus();
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
+
+  useEffect(() => {
+    if (!isLoading && isSlave) {
+      navigate(paths.setup.login.getHref(), { replace: true });
+    }
+  }, [isLoading, isSlave, navigate]);
 
   return (
     <SetupStepGuard step={6}>
