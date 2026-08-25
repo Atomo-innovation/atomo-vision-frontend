@@ -4,10 +4,10 @@ import { AppSidebar } from '@/features/app-shell/components/app-sidebar';
 
 export const AppShellLayout = () => {
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className="flex h-screen overflow-hidden bg-slate-100">
       <AppSidebar />
 
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto bg-slate-100">
         <Outlet />
       </main>
     </div>

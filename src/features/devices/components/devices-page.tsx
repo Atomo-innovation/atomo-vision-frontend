@@ -192,7 +192,7 @@ export const DevicesPage = () => {
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Devices
           </p>
-          <span className="text-slate-300" aria-hidden>
+          <span className="text-slate-300" aria-hidden="true">
             /
           </span>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">

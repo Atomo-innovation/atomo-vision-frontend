@@ -17,8 +17,8 @@ const SetupLoginRoute = () => {
   const createdUser = readSetupState().user;
 
   return (
-    <SetupStepGuard step={6}>
-      <SetupLayout currentStep={6} title="Login">
+    <SetupStepGuard step={7}>
+      <SetupLayout currentStep={7} title="Login">
         <p className="mb-6 text-sm text-slate-600">
           Sign in with the email and password from the account you just created.
         </p>

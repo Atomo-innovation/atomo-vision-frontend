@@ -7,26 +7,29 @@ import { cn } from '@/utils/cn';
 import { Spinner } from '../spinner';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-xl text-xs font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
   {
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow hover:bg-primary/90',
+          'border border-slate-900/90 bg-slate-900 text-white shadow-sm hover:bg-slate-800 hover:shadow-md',
         destructive:
-          'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
+          'border border-red-200/90 bg-red-50 text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white hover:shadow-sm',
         outline:
-          'border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground',
+          'border border-slate-200/90 bg-white text-slate-800 shadow-sm hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900',
         secondary:
-          'bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
-        link: 'text-primary underline-offset-4 hover:underline',
+          'border border-slate-200/80 bg-slate-100 text-slate-800 hover:bg-slate-200/80',
+        ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+        link: 'text-slate-900 underline-offset-4 hover:underline active:scale-100',
+        emerald:
+          'border border-emerald-600 bg-emerald-600 text-white shadow-sm hover:bg-emerald-500 hover:shadow-md',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-10 rounded-md px-8',
-        icon: 'size-9',
+        default: 'h-9 px-4 py-2 text-xs',
+        sm: 'h-8 rounded-lg px-3 text-xs',
+        lg: 'h-11 rounded-2xl px-6 text-sm',
+        icon: 'size-9 rounded-xl',
+        'icon-sm': 'size-7 rounded-lg',
       },
     },
     defaultVariants: {
@@ -64,13 +67,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         {...props}
       >
-        {isLoading && <Spinner size="sm" className="text-current" />}
+        {isLoading && <Spinner size="sm" className="mr-2 text-current" />}
         {!isLoading && icon && (
-          <span className="mr-2" aria-hidden="true">
+          <span className="mr-1.5" aria-hidden="true">
             {icon}
           </span>
         )}
-        <span className="mx-2">{children}</span>
+        <span>{children}</span>
       </Comp>
     );
   },

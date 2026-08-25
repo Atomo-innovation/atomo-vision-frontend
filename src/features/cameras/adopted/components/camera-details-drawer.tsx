@@ -15,6 +15,7 @@ import {
   createCameraSource,
   type CameraSourceDraft,
 } from '@/features/cameras/adopted/components/camera-sources-editor';
+import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 import { cn } from '@/utils/cn';
 
 type DrawerTab = 'overview' | 'sources' | 'settings' | 'plugins';
@@ -197,7 +198,7 @@ export const CameraDetailsDrawer = ({
               aria-label="Close"
               className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
             >
-              <X className="size-5" />
+              <X className="size-5" aria-hidden="true" />
             </button>
           </header>
 
@@ -217,7 +218,7 @@ export const CameraDetailsDrawer = ({
                       : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800',
                   )}
                 >
-                  <Icon className="size-4" aria-hidden />
+                  <Icon className="size-4" aria-hidden="true" />
                   {item.label}
                 </button>
               );
@@ -228,12 +229,22 @@ export const CameraDetailsDrawer = ({
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           {tab === 'overview' ? (
             <div className="space-y-5">
-              <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-900">
-                <span className="absolute left-3 top-3 text-xs text-white/90">
+              <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-950 shadow-inner">
+                <StreamPlayer
+                  camera={camera}
+                  protocol="WebRTC"
+                  quality="High"
+                  showControls={false}
+                  showTelemetry={false}
+                  autoPlay={true}
+                  muted={true}
+                  className="size-full"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/20" />
+                <span className="pointer-events-none absolute left-3 top-3 text-xs text-white/90 drop-shadow-md">
                   {now}
                 </span>
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-                <span className="absolute bottom-3 left-3 text-sm font-semibold tracking-wide text-white">
+                <span className="pointer-events-none absolute bottom-3 left-3 text-sm font-semibold tracking-wide text-white drop-shadow-md">
                   {camera.manufacturer.toLowerCase().includes('tp-link')
                     ? 'tapo'
                     : camera.manufacturer}

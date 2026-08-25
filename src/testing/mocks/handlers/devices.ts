@@ -268,4 +268,91 @@ export const devicesHandlers = [
       data: device,
     });
   }),
+
+  http.get(api('/v1/device-role/role/status'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      has_role: false,
+      role: null,
+    });
+  }),
+
+  http.get(api('/v1/device-role/role/defaults/:role'), async ({ params }) => {
+    await networkDelay();
+    const role = String(params.role || 'master');
+    return HttpResponse.json({
+      device_name: 'test-device',
+      dns: `test-device-${role}.local`,
+      ip: '127.0.0.1',
+      mac: '00:11:22:33:44:55',
+    });
+  }),
+
+  http.get(api('/v1/device-role/role/discover'), async () => {
+    await networkDelay();
+    return HttpResponse.json([]);
+  }),
+
+  http.post(api('/v1/device-role/role'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Role assigned successfully',
+    });
+  }),
+
+  http.post(api('/v1/device-role/role/reset'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Role reset successfully',
+    });
+  }),
+
+  http.get(api('/v1/device-role/devices'), async () => {
+    await networkDelay();
+    return HttpResponse.json([]);
+  }),
+
+  http.post(api('/v1/device-role/devices/join'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      dns: `client-${Date.now().toString(36)}.local`,
+      message: 'Joined master successfully',
+    });
+  }),
+
+  http.post(api('/v1/device-role/devices/remove'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Device removed successfully',
+    });
+  }),
+
+  http.get(api('/v1/devices/roles'), async () => {
+    await networkDelay();
+    return HttpResponse.json([
+      { id: 'master', name: 'Master', description: 'Central control unit' },
+      {
+        id: 'client',
+        name: 'Client / Slave',
+        description: 'Connected processing node',
+      },
+      {
+        id: 'standalone',
+        name: 'Standalone',
+        description: 'Independent single unit',
+      },
+    ]);
+  }),
+
+  http.post(api('/v1/devices/registry'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Device registered successfully',
+    });
+  }),
 ];

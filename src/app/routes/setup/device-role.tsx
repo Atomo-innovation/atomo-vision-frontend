@@ -1,15 +1,8 @@
-import { useNavigate } from 'react-router';
-
-import { Button } from '@/components/ui/button';
-import { paths } from '@/config/paths';
 import { DeviceRoleSelect } from '@/features/devices/roles/components/device-role-select';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
-import { completeSetupStep } from '@/features/setup/config';
 
 const SetupDeviceRoleRoute = () => {
-  const navigate = useNavigate();
-
   return (
     <SetupStepGuard step={1}>
       <SetupLayout currentStep={1} title="Device Role">

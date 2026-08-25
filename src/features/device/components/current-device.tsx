@@ -1,26 +1,13 @@
+import { useNavigate } from 'react-router';
+
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
+import { paths } from '@/config/paths';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
 import { DeviceRegistryTable } from '@/features/devices/registry/components/device-registry-table';
 import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep } from '@/features/setup/config';
-import { useNavigate } from 'react-router';
-import { paths } from '@/config/paths';
-
-const InfoRow = ({ label, value }: { label: string; value: string }) => {
-  if (!value) return null;
-
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <span className="text-sm text-slate-500">{label}</span>
-      <strong className="break-all text-right text-sm font-medium text-slate-900">
-        {value}
-      </strong>
-    </div>
-  );
-};
 
 type CurrentDeviceProps = {
   onContinue: () => void;
@@ -30,13 +17,17 @@ type CurrentDeviceProps = {
 export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const query = useCurrentDevice();
   const device = query.data;
-  const { data: roleStatus } = useDeviceRoleStatus();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const resetRoleMutation = useResetDeviceRole();
 
   const handleReset = () => {
-    if (!window.confirm('Are you sure you want to reset the device role and start over?')) return;
+    if (
+      !window.confirm(
+        'Are you sure you want to reset the device role and start over?',
+      )
+    )
+      return;
 
     resetRoleMutation.mutate(undefined, {
       onSuccess: () => {
@@ -93,7 +84,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
 
   return (
     <div className="space-y-6">
-      <div className="p-6 border border-slate-200 rounded-md shadow-sm bg-white text-slate-900 space-y-4 font-medium">
+      <div className="space-y-4 rounded-md border border-slate-200 bg-white p-6 font-medium text-slate-900 shadow-sm">
         <div>Device name: {device.name}</div>
         <div>DNS: {device.dns}</div>
         <div>IP: {device.ip}</div>
@@ -103,7 +94,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         <Button
           type="button"
           variant="destructive"
-          className="uppercase shadow-sm bg-[#f44336] hover:bg-[#d32f2f]"
+          className="bg-[#f44336] uppercase shadow-sm hover:bg-[#d32f2f]"
           onClick={handleReset}
           disabled={resetRoleMutation.isPending}
         >
@@ -115,7 +106,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         <DeviceRegistryTable />
       </div>
 
-      <div className="flex justify-between mt-6 pt-4 border-t">
+      <div className="mt-6 flex justify-between border-t pt-4">
         <div className="flex gap-2">
           {onBack && (
             <Button type="button" variant="outline" onClick={onBack}>
