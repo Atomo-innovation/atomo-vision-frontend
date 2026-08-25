@@ -17,6 +17,7 @@ export type RegisterCompanyInput = {
   contactPersonDesignation: string;
   contactPersonEmail: string;
   contactPersonMobile: string;
+  deviceId?: string;
 };
 
 const toCreatePayload = (data: RegisterCompanyInput): CompanyCreatePayload => ({
@@ -26,6 +27,7 @@ const toCreatePayload = (data: RegisterCompanyInput): CompanyCreatePayload => ({
   contact_person_designation: data.contactPersonDesignation,
   contact_person_email: data.contactPersonEmail,
   contact_person_mobile_no: data.contactPersonMobile,
+  device_id: data.deviceId,
 });
 
 export const registerCompany = async (

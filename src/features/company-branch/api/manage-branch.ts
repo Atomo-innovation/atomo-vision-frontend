@@ -43,6 +43,7 @@ export const updateBranch = async ({
     branch_contact_person_email?: string;
     branch_contact_person_mobile_no?: string;
     branch_contact_person_designation?: string;
+    device_id?: string;
   };
 }): Promise<CompanyBranch> => {
   return api.patch(`/v1/branches/${branchId}`, data);

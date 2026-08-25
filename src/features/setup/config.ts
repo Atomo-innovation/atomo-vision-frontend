@@ -212,6 +212,9 @@ const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
     case 'address':
       return Boolean(state.companyAddress?.addressId?.trim());
     case 'user':
+      if (state.deviceRole?.roleSelected && (state.device?.deviceRole === 'slave' || state.device?.deviceRole === 'client')) {
+        return true;
+      }
       return Boolean(state.user?.userId?.trim());
     default:
       return false;

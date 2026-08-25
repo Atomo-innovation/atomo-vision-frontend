@@ -14,7 +14,12 @@ import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
 import { useBranch, useUpdateBranch } from '@/features/company-branch/api/manage-branch';
 import { useRegisterBranch } from '@/features/company-branch/api/register-branch';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
+import { CompanyBranch } from '@/types/api';
 
 const branchSchema = z.object({
   branchName: z
@@ -67,23 +72,62 @@ export const CompanyBranchForm = ({
 }: CompanyBranchFormProps) => {
   const { addNotification } = useNotifications();
   const resetRef = useRef<UseFormReturn<BranchFormInput>['reset'] | null>(null);
+  const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
+
   const setup = readSetupState();
   const company = setup.company;
+  const companyId = company?.companyId || '';
+  const deviceId = setup.device?.deviceId;
+
+  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
+  const masterIp = masters?.[0]?.ip;
+  const masterDeviceName = masters?.[0]?.device_name;
+
+  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
+    queryKey: ['master-config', masterIp, masterDeviceName],
+    queryFn: async () => {
+      const res = await axios.get(`http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`);
+      return res.data;
+    },
+    enabled: isSlave && !!masterIp && !!masterDeviceName,
+    refetchInterval: isSlave ? 3000 : false,
+  });
+
+  const masterBranchId = masterConfig?.branch_id;
+
+  const { data: exactMasterBranch, isLoading: isLoadingExactMasterBranch } = useQuery({
+    queryKey: ['exact-master-branch', masterIp, masterBranchId],
+    queryFn: async () => {
+      const res = await axios.get(`http://${masterIp}:8000/v1/branches/${masterBranchId}`);
+      return (res.data?.data || res.data) as CompanyBranch;
+    },
+    enabled: isSlave && !!masterIp && !!masterBranchId,
+    refetchInterval: isSlave ? 3000 : false,
+  });
+
   const branchId = setup.companyBranch?.branchId;
 
-  const { data: branchData, isLoading: isLoadingBranch } = useBranch(branchId || '');
+  const { data: localBranchData, isLoading: isLoadingBranch } = useBranch(
+    (!isSlave && branchId) ? branchId : '',
+  );
+
+  const displayedBranch = isSlave ? exactMasterBranch : localBranchData;
 
   useEffect(() => {
-    if (branchData) {
+    if (displayedBranch) {
       resetRef.current?.({
-        branchName: branchData.branch_name,
-        branchContactPersonName: branchData.branch_contact_person_name || '',
-        branchContactPersonDesignation: branchData.branch_contact_person_designation || '',
-        branchContactPersonEmail: branchData.branch_contact_person_email || '',
-        branchContactPersonPhone: branchData.branch_contact_person_mobile_no || '',
+        branchName: displayedBranch.branch_name,
+        branchContactPersonName: displayedBranch.branch_contact_person_name || '',
+        branchContactPersonDesignation:
+          displayedBranch.branch_contact_person_designation || '',
+        branchContactPersonEmail:
+          displayedBranch.branch_contact_person_email || '',
+        branchContactPersonPhone:
+          displayedBranch.branch_contact_person_mobile_no || '',
       });
     }
-  }, [branchData]);
+  }, [displayedBranch]);
 
   const updateBranch = useUpdateBranch();
 
@@ -117,7 +161,11 @@ export const CompanyBranchForm = ({
     return null;
   }
 
-  if (branchId && isLoadingBranch) {
+  if (
+    isLoadingRole ||
+    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingExactMasterBranch)) ||
+    (!isSlave && branchId && isLoadingBranch)
+  ) {
     return (
       <div className="flex h-48 items-center justify-center">
         <Spinner size="lg" />
@@ -147,6 +195,18 @@ export const CompanyBranchForm = ({
             return;
           }
 
+          if (isSlave) {
+            completeSetupStep('branch', {
+              companyBranch: {
+                branchId: String(displayedBranch?.branch_id || ''),
+                companyId: company.companyId,
+                branchName: displayedBranch?.branch_name || '',
+              },
+            });
+            onSuccess();
+            return;
+          }
+
           if (branchId) {
             updateBranch.mutate(
               {
@@ -157,6 +217,7 @@ export const CompanyBranchForm = ({
                   branch_contact_person_email: values.branchContactPersonEmail,
                   branch_contact_person_mobile_no: values.branchContactPersonPhone,
                   branch_contact_person_designation: values.branchContactPersonDesignation,
+                  device_id: deviceId,
                 }
               },
               {
@@ -182,6 +243,7 @@ export const CompanyBranchForm = ({
           } else {
             registerBranch.mutate({
               companyId: company.companyId,
+              deviceId,
               ...values,
             });
           }
@@ -199,6 +261,7 @@ export const CompanyBranchForm = ({
                 label="Branch Name"
                 error={formState.errors['branchName']}
                 registration={register('branchName')}
+                disabled={isSlave}
               />
 
               <div className="border-t border-slate-100 pt-4">
@@ -210,11 +273,13 @@ export const CompanyBranchForm = ({
                     label="Contact Person Name"
                     error={formState.errors['branchContactPersonName']}
                     registration={register('branchContactPersonName')}
+                    disabled={isSlave}
                   />
                   <Input
                     label="Contact Person Designation"
                     error={formState.errors['branchContactPersonDesignation']}
                     registration={register('branchContactPersonDesignation')}
+                    disabled={isSlave}
                   />
                   <Input
                     type="email"
@@ -222,6 +287,7 @@ export const CompanyBranchForm = ({
                     error={formState.errors['branchContactPersonEmail']}
                     registration={register('branchContactPersonEmail')}
                     autoComplete="email"
+                    disabled={isSlave}
                   />
                   <Input
                     type="tel"
@@ -232,6 +298,7 @@ export const CompanyBranchForm = ({
                     inputMode="numeric"
                     maxLength={10}
                     placeholder="10 digits"
+                    disabled={isSlave}
                   />
                 </div>
               </div>
@@ -240,7 +307,7 @@ export const CompanyBranchForm = ({
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button type="submit" isLoading={isPending}>
+                <Button type="submit" isLoading={isSlave ? false : isPending}>
                   Continue
                 </Button>
               </div>
