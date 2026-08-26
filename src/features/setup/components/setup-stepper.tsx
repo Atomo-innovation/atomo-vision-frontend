@@ -13,7 +13,7 @@
 import { Check } from 'lucide-react';
 
 // SETUP_STEPS = the wizard steps; SetupStepNumber = 1..6
-import { SETUP_STEPS, type SetupStepNumber } from '@/features/setup/config';
+import { SETUP_STEPS, type SetupStepNumber, readSetupState } from '@/features/setup/config';
 // cn = merge Tailwind classes (active / completed / upcoming styles)
 import { cn } from '@/utils/cn';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
@@ -24,7 +24,9 @@ type SetupStepperProps = {
 
 export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
   const { data: roleStatus } = useDeviceRoleStatus();
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
+  const setupState = readSetupState();
+  const localRole = setupState.device?.deviceRole;
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client' || localRole === 'slave' || localRole === 'client';
 
   let activeSteps = [...SETUP_STEPS];
   if (isSlave) {

@@ -201,7 +201,11 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
             return;
           }
 
-          if (companyId) {
+          const isSameCompany =
+            values.companyName ===
+            (displayedCompany?.company_name || setupState.company?.companyName);
+
+          if (companyId && isSameCompany) {
             updateCompany.mutate(
               {
                 companyId,

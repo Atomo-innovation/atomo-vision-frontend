@@ -61,6 +61,11 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const handleContinue = () => {
     if (!device) return;
 
+    // Use roleStatus as the source of truth if available, falling back to device.deviceRole
+    const activeRole = (roleStatus?.role === 'slave' || roleStatus?.role === 'client') 
+      ? 'slave' 
+      : device.deviceRole;
+
     completeSetupStep('device', {
       device: {
         deviceId: device.id,
@@ -68,7 +73,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         branchId: '',
         deviceName: device.name,
         ip: device.ip,
-        deviceRole: device.deviceRole,
+        deviceRole: activeRole as any,
         status: device.status,
         serialNo: device.serialNo,
         macId: device.macId,

@@ -25,6 +25,7 @@ type SetupLayoutProps = {
   title: string; // page heading + browser tab title
   children: React.ReactNode; // the actual form/content for that step
   wide?: boolean; // wider card for device details
+  hideStepper?: boolean;
 };
 
 export const SetupLayout = ({
@@ -32,6 +33,7 @@ export const SetupLayout = ({
   title,
   children,
   wide = false,
+  hideStepper = false,
 }: SetupLayoutProps) => {
   return (
     <>
@@ -41,11 +43,13 @@ export const SetupLayout = ({
       {/* Full-page background */}
       <div className="min-h-screen bg-slate-50">
         {/* Top header with the progress stepper */}
-        <header className="border-b border-slate-200/80 bg-white">
-          <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-            <SetupStepper currentStep={currentStep} />
-          </div>
-        </header>
+        {!hideStepper && (
+          <header className="border-b border-slate-200/80 bg-white">
+            <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+              <SetupStepper currentStep={currentStep} />
+            </div>
+          </header>
+        )}
 
         {/* Main area: title + white card for page content */}
         <main
