@@ -1,71 +1,307 @@
+import { Plus, Server } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { useHomeCameras } from '@/features/home/api/get-home-cameras';
+import { Spinner } from '@/components/ui/spinner';
+import { paths } from '@/config/paths';
+import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
+import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
+import { CameraCardGrid } from '@/features/cameras/adopted/components/camera-card-grid';
+import { CameraDetailsDrawer } from '@/features/cameras/adopted/components/camera-details-drawer';
+import {
+  CameraUIHeader,
+  type CameraDensityMode,
+} from '@/features/cameras/components/camera-ui-header';
+import { CameraUIRoomFilter } from '@/features/cameras/components/camera-ui-room-filter';
+import { SnapshotGalleryModal } from '@/features/cameras/components/snapshot-gallery-modal';
+import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
+import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-live-modal';
+import { CameraMatrixGrid } from '@/features/cameras/matrix/components/camera-matrix-grid';
 import { useRecentEvents } from '@/features/home/api/get-recent-events';
-import { CameraFeedGrid } from '@/features/home/components/camera-feed-grid';
 import { RecentEvents } from '@/features/home/components/recent-events';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 
-export const HomePage = () => {
+export const HomePage: React.FC = () => {
+  const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const camerasQuery = useHomeCameras();
+  const devicesQuery = useCameraDevices();
+  const cameraDevices = useMemo(
+    () => devicesQuery.data ?? [],
+    [devicesQuery.data],
+  );
+
+  const [selectedCompanyDeviceId, setSelectedCompanyDeviceId] = useState('');
+  const adoptedQuery = useAdoptedCameras({
+    companyDeviceId: selectedCompanyDeviceId || undefined,
+    queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
+  });
   const eventsQuery = useRecentEvents();
 
-  const refresh = () => {
-    void camerasQuery.refetch();
-    void eventsQuery.refetch();
+  const rawCameras = useMemo(
+    () => adoptedQuery.data ?? [],
+    [adoptedQuery.data],
+  );
+
+  // Local UI and Filtering State
+  const [selectedRoom, setSelectedRoom] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [densityMode, setDensityMode] = useLocalStorage<CameraDensityMode>(
+    'atomo_home_camera_density',
+    'comfortable',
+  );
+  const [isGlobalMuted, setIsGlobalMuted] = useState(true);
+  const [isSnapshotGalleryOpen, setIsSnapshotGalleryOpen] = useState(false);
+
+  // Dialog & Drawer Targets
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailsCamera, setDetailsCamera] = useState<AdoptedCamera | null>(
+    null,
+  );
+  const [liveModalCamera, setLiveModalCamera] = useState<AdoptedCamera | null>(
+    null,
+  );
+
+  // Auto-select first device
+  useEffect(() => {
+    if (selectedCompanyDeviceId) return;
+    const firstDeviceId = cameraDevices[0]?.companyDeviceId;
+    if (firstDeviceId) {
+      setSelectedCompanyDeviceId(firstDeviceId);
+    }
+  }, [cameraDevices, selectedCompanyDeviceId]);
+
+  useEffect(() => {
+    setSelectedId(null);
+  }, [selectedCompanyDeviceId]);
+
+  useEffect(() => {
+    const firstCameraId = rawCameras[0]?.id;
+    if (!selectedId && firstCameraId) {
+      setSelectedId(firstCameraId);
+    }
+  }, [rawCameras, selectedId]);
+
+  // Filtered cameras based on room tabs and search query
+  const filteredCameras = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rawCameras.filter((cam) => {
+      // Room / Zone Filter
+      if (selectedRoom && selectedRoom !== 'all') {
+        const camRoom = cam.room?.trim() || cam.zone?.trim() || 'General';
+        if (camRoom.toLowerCase() !== selectedRoom.toLowerCase()) {
+          return false;
+        }
+      }
+
+      // Search Query Filter
+      if (q) {
+        const matchName = cam.name?.toLowerCase().includes(q);
+        const matchRoom = cam.room?.toLowerCase().includes(q);
+        const matchZone = cam.zone?.toLowerCase().includes(q);
+        const matchDept = cam.department?.toLowerCase().includes(q);
+        const matchMfr = cam.manufacturer?.toLowerCase().includes(q);
+        const matchModel = cam.model?.toLowerCase().includes(q);
+        if (
+          !matchName &&
+          !matchRoom &&
+          !matchZone &&
+          !matchDept &&
+          !matchMfr &&
+          !matchModel
+        ) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [rawCameras, selectedRoom, searchQuery]);
+
+  // Counts for top status pill
+  const onlineCount = useMemo(
+    () => rawCameras.filter((c) => c.status === 'Online').length,
+    [rawCameras],
+  );
+  const alertCount = useMemo(
+    () => rawCameras.filter((c) => c.status === 'Error').length,
+    [rawCameras],
+  );
+
+  const handleAddCameraRedirect = () => {
+    navigate(paths.app.cameras.getHref());
   };
 
-  return (
-    <div className="space-y-6 p-6 sm:px-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Home
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Recent events and camera snapshots.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              addNotification({
-                type: 'info',
-                title: 'Change layout',
-                message: 'Stub action for now.',
-              })
-            }
-          >
-            Change layout
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              addNotification({
-                type: 'info',
-                title: 'Lock order',
-                message: 'Stub action for now.',
-              })
-            }
-          >
-            Lock order
-          </Button>
-        </div>
+  if (devicesQuery.isLoading || adoptedQuery.isLoading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center p-8">
+        <Spinner size="lg" />
       </div>
+    );
+  }
 
-      <RecentEvents
-        events={eventsQuery.data ?? []}
-        isLoading={eventsQuery.isLoading}
+  return (
+    <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
+      {/* ────────────────────────────────────────────────────────
+          1. CameraUI Top Command Header
+          ──────────────────────────────────────────────────────── */}
+      <CameraUIHeader
+        cameraCount={rawCameras.length}
+        onlineCount={onlineCount}
+        alertCount={alertCount}
+        densityMode={densityMode}
+        onDensityModeChange={setDensityMode}
+        isGlobalMuted={isGlobalMuted}
+        onToggleGlobalMute={() => setIsGlobalMuted((prev) => !prev)}
+        onOpenSnapshotGallery={() => setIsSnapshotGalleryOpen(true)}
+        onAddCamera={handleAddCameraRedirect}
+        onScanNetwork={() => navigate(paths.app.cameras.getHref())}
+        selectedDeviceId={selectedCompanyDeviceId}
+        onDeviceChange={setSelectedCompanyDeviceId}
+        devices={cameraDevices}
       />
-      <CameraFeedGrid
-        cameras={camerasQuery.data ?? []}
-        isLoading={camerasQuery.isLoading}
-        onRefresh={refresh}
+
+      {/* ────────────────────────────────────────────────────────
+          2. CameraUI Room / Zone Horizontal Filter Strip
+          ──────────────────────────────────────────────────────── */}
+      <CameraUIRoomFilter
+        cameras={rawCameras}
+        selectedRoom={selectedRoom}
+        onSelectRoom={setSelectedRoom}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
+
+      {/* ────────────────────────────────────────────────────────
+          3. Main Surveillance Feed Display (Comfortable / Compact / Matrix Wall)
+          ──────────────────────────────────────────────────────── */}
+      {densityMode === 'matrix' ? (
+        <section aria-label="Surveillance Matrix View">
+          <CameraMatrixGrid
+            cameras={filteredCameras}
+            onOpenDetails={setDetailsCamera}
+            onOpenLiveDialog={setLiveModalCamera}
+            emptyStateLabel={
+              selectedRoom
+                ? `No active cameras found in ${selectedRoom}`
+                : 'No cameras available for surveillance matrix'
+            }
+            onSwitchToAllDevices={() => setSelectedRoom('')}
+            onManageCameras={handleAddCameraRedirect}
+          />
+        </section>
+      ) : filteredCameras.length === 0 ? (
+        /* Contextual Empty State */
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+            <Server className="size-7 text-slate-800" aria-hidden="true" />
+          </div>
+          <h3 className="mt-4 text-base font-bold text-slate-900">
+            {selectedRoom
+              ? `No active feeds in ${selectedRoom}`
+              : cameraDevices.length === 0
+                ? 'Add a Device First'
+                : 'No Cameras Configured'}
+          </h3>
+          <p className="mt-1 max-w-md text-xs text-slate-500">
+            {selectedRoom
+              ? `There are no video feeds assigned to the room "${selectedRoom}". You can clear the filter or assign new cameras to this room.`
+              : 'Add network RTSP cameras or run a network scan to populate the surveillance dashboard.'}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            {selectedRoom || searchQuery ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedRoom('');
+                  setSearchQuery('');
+                }}
+                className="border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                View All Cameras
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAddCameraRedirect}
+              className="bg-slate-900 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
+            >
+              <Plus className="mr-1 size-3.5" aria-hidden="true" />
+              Add New Camera
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <section aria-label="Camera Streams Grid">
+          <CameraCardGrid
+            cameras={filteredCameras}
+            selectedId={selectedId}
+            density={densityMode}
+            isGlobalMuted={isGlobalMuted}
+            groupBy="none"
+            onSelect={setSelectedId}
+            onOpenDetails={setDetailsCamera}
+            onOpenCamera={setLiveModalCamera}
+            onDelete={(cam) => {
+              addNotification({
+                type: 'info',
+                title: 'Manage in Cameras tab',
+                message: `Navigate to Cameras tab to modify or delete ${cam.name}.`,
+              });
+            }}
+          />
+        </section>
+      )}
+
+      {/* ────────────────────────────────────────────────────────
+          4. Security Intelligence & Recent Events Feed
+          ──────────────────────────────────────────────────────── */}
+      <section aria-label="Recent Intelligence Events">
+        <RecentEvents
+          events={eventsQuery.data ?? []}
+          isLoading={eventsQuery.isLoading}
+        />
+      </section>
+
+      {/* ────────────────────────────────────────────────────────
+          4b. Historical Detection Events (REST)
+          ──────────────────────────────────────────────────────── */}
+      <section aria-label="Detection Event History">
+        <DetectionEventHistory />
+      </section>
+
+      {/* ────────────────────────────────────────────────────────
+          5. Dialogs, Modals, and Drawers
+          ──────────────────────────────────────────────────────── */}
+
+      {/* CameraUI Full-Bleed Live View & PTZ Modal */}
+      <CameraUILiveModal
+        camera={liveModalCamera}
+        open={Boolean(liveModalCamera)}
+        onClose={() => setLiveModalCamera(null)}
+        onSwitchCamera={setLiveModalCamera}
+        allCameras={rawCameras}
+      />
+
+      {/* Forensic Snapshot Gallery Modal */}
+      <SnapshotGalleryModal
+        open={isSnapshotGalleryOpen}
+        onClose={() => setIsSnapshotGalleryOpen(false)}
+      />
+
+      {/* Camera Details Drawer */}
+      <CameraDetailsDrawer
+        camera={detailsCamera}
+        open={Boolean(detailsCamera)}
+        onClose={() => setDetailsCamera(null)}
+        onDeleted={() => setDetailsCamera(null)}
       />
     </div>
   );

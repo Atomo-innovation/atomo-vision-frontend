@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router';
+
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
@@ -10,19 +12,13 @@ import { useDiscoverMasters } from '@/features/devices/roles/api/discover-master
 import { completeSetupStep } from '@/features/setup/config';
 import { useNavigate } from 'react-router';
 import { paths } from '@/config/paths';
+import { useCurrentDevice } from '@/features/device/api/get-current-device';
 
-const InfoRow = ({ label, value }: { label: string; value: string }) => {
-  if (!value) return null;
-
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <span className="text-sm text-slate-500">{label}</span>
-      <strong className="break-all text-right text-sm font-medium text-slate-900">
-        {value}
-      </strong>
-    </div>
-  );
-};
+import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
+import { useUpdateDevice } from '@/features/device/api/update-device';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { completeSetupStep } from '@/features/setup/config';
 
 type CurrentDeviceProps = {
   onContinue: () => void;
@@ -44,7 +40,12 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const updateDeviceMutation = useUpdateDevice();
 
   const handleReset = () => {
-    if (!window.confirm('Are you sure you want to reset the device role and start over?')) return;
+    if (
+      !window.confirm(
+        'Are you sure you want to reset the device role and start over?',
+      )
+    )
+      return;
 
     resetRoleMutation.mutate(undefined, {
       onSuccess: () => {
@@ -136,7 +137,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         <Button
           type="button"
           variant="destructive"
-          className="uppercase shadow-sm bg-[#f44336] hover:bg-[#d32f2f]"
+          className="bg-[#f44336] uppercase shadow-sm hover:bg-[#d32f2f]"
           onClick={handleReset}
           disabled={resetRoleMutation.isPending}
         >

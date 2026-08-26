@@ -50,16 +50,16 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
       {/* Top text: "Device setup" + "Step 3 of 5 · Company" */}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-            Device setup
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+            Node Configuration Wizard
           </p>
-          <p className="mt-1 text-sm text-slate-700">
-            <span className="font-semibold text-slate-900">
+          <p className="mt-0.5 text-xs text-slate-600">
+            <span className="font-bold text-slate-900">
               Step {currentStep} of {total}
             </span>
             {/* Show current step label if found */}
             {currentMeta ? (
-              <span className="text-slate-500"> · {currentMeta.label}</span>
+              <span className="text-slate-500"> — {currentMeta.label}</span>
             ) : null}
           </p>
         </div>
@@ -82,7 +82,7 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
               {!isLast ? (
                 <div
                   aria-hidden
-                  className="absolute left-[calc(50%+18px)] right-[calc(-50%+18px)] top-4 h-px bg-slate-200"
+                  className="absolute left-[calc(50%+18px)] right-[calc(-50%+18px)] top-4 h-[2px] bg-slate-200/80"
                 >
                   {/* Dark fill grows when this step is completed */}
                   <div
@@ -97,18 +97,23 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
               {/* Circle: check / number / empty style */}
               <span
                 className={cn(
-                  'relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-semibold transition-colors',
-                  isCompleted && 'bg-slate-900 text-white',
+                  'relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200',
+                  isCompleted &&
+                    'bg-slate-900 text-white shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
                   isActive &&
-                    'bg-slate-900 text-white shadow-[0_0_0_4px_rgba(15,23,42,0.12)]',
+                    'bg-slate-900 text-white ring-4 ring-slate-900/15 shadow-sm',
                   isUpcoming &&
-                    'border border-slate-300 bg-white text-slate-400',
+                    'border border-slate-200/90 bg-white text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
                 )}
                 aria-current={isActive ? 'step' : undefined}
               >
                 {/* Completed steps show a check icon; others show the step number */}
                 {isCompleted ? (
-                  <Check className="size-3.5" strokeWidth={2.5} aria-hidden />
+                  <Check
+                    className="size-3.5 text-emerald-400"
+                    strokeWidth={3}
+                    aria-hidden
+                  />
                 ) : (
                   step
                 )}
@@ -118,8 +123,8 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
               <span
                 className={cn(
                   'mt-2 max-w-[7rem] truncate text-center text-xs leading-tight sm:max-w-none',
-                  isActive && 'font-semibold text-slate-900',
-                  isCompleted && 'font-medium text-slate-600',
+                  isActive && 'font-bold text-slate-900',
+                  isCompleted && 'font-semibold text-slate-600',
                   isUpcoming && 'font-medium text-slate-400',
                 )}
               >

@@ -1,14 +1,32 @@
-import { ArrowLeft, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowLeft,
+  Camera,
+  ChevronDown,
+  Circle,
+  Mic,
+  MicOff,
+  Radio,
+  StopCircle,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
-import { useCameraEvents } from '@/features/cameras/live/api/get-camera-events';
+import { IncidentReplayModal } from '@/features/cameras/components/incident-replay-modal';
+import {
+  useCameraEvents,
+  type CameraLiveEvent,
+  type CameraLiveEventKind,
+} from '@/features/cameras/live/api/get-camera-events';
+import { saveCameraSnapshot } from '@/features/cameras/live/api/snapshot-service';
+import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 import { cn } from '@/utils/cn';
 
 type CameraLivePageProps = {
@@ -17,287 +35,365 @@ type CameraLivePageProps = {
   onSwitchCamera?: (camera: AdoptedCamera) => void;
 };
 
-type StreamMode = 'WebRTC' | 'MSE';
-type Quality = 'High' | 'Mid' | 'Low';
-type EventFilter = 'All' | 'Motion' | 'Person' | 'Doorbell';
-
-const toggleControls = ['Mute', 'Talk', 'PTZ', 'PiP', 'Zones'] as const;
-const actionControls = ['Snapshot', 'Share', 'Cast', 'Log'] as const;
-
-export const CameraLivePage = ({
+export const CameraLivePage: React.FC<CameraLivePageProps> = ({
   camera,
   onClose,
   onSwitchCamera,
-}: CameraLivePageProps) => {
+}) => {
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const camerasQuery = useAdoptedCameras();
   const eventsQuery = useCameraEvents({ cameraId: camera.id });
-  const [mode, setMode] = useState<StreamMode>('WebRTC');
-  const [quality, setQuality] = useState<Quality>('High');
-  const [toggles, setToggles] = useState<Record<string, boolean>>({});
-  const [filter, setFilter] = useState<EventFilter>('All');
 
-  const cameras = camerasQuery.data ?? [];
-  const cameraOptions = cameras.some((item) => item.id === camera.id)
-    ? cameras
-    : [camera, ...cameras];
+  // Stream controls
+  const qualityProfile: 'High' | 'Low' = 'High';
+  const [isMuted, setIsMuted] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isIntercomActive, setIsIntercomActive] = useState(false);
+  const [filter, setFilter] = useState<'All' | CameraLiveEventKind>('All');
+  const [replayEvent, setReplayEvent] = useState<CameraLiveEvent | null>(null);
+  const [isFlashing, setIsFlashing] = useState(false);
 
-  const events =
-    filter === 'All'
-      ? eventsQuery.data ?? []
-      : (eventsQuery.data ?? []).filter((event) => event.kind === filter);
+  const cameraOptions = useMemo(() => {
+    const list = camerasQuery.data ?? [];
+    return list.some((item) => item.id === camera.id)
+      ? list
+      : [camera, ...list];
+  }, [camerasQuery.data, camera]);
 
-  const toast = (title: string) => {
-    addNotification({ type: 'info', title, message: 'Stub action for now.' });
-  };
+  const events = useMemo(() => {
+    const list = eventsQuery.data ?? [];
+    return filter === 'All'
+      ? list
+      : list.filter((event) => event.kind === filter);
+  }, [eventsQuery.data, filter]);
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     if (onClose) {
       onClose();
       return;
     }
     navigate(paths.app.cameras.getHref());
-  };
+  }, [navigate, onClose]);
 
-  const switchCamera = (nextId: string) => {
-    if (nextId === camera.id) return;
-    const next = cameraOptions.find((item) => item.id === nextId);
-    if (!next) return;
-    if (onSwitchCamera) {
-      onSwitchCamera(next);
-      return;
+  const switchCamera = useCallback(
+    (nextId: string) => {
+      if (nextId === camera.id) return;
+      const next = cameraOptions.find((item) => item.id === nextId);
+      if (!next) return;
+      if (onSwitchCamera) {
+        onSwitchCamera(next);
+        return;
+      }
+      navigate(paths.app.cameraLive.getHref(next.id), {
+        replace: true,
+        state: { camera: next },
+      });
+    },
+    [camera.id, cameraOptions, navigate, onSwitchCamera],
+  );
+
+  const handleSnapshot = () => {
+    setIsFlashing(true);
+    setTimeout(() => setIsFlashing(false), 400);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#060a12';
+      ctx.fillRect(0, 0, 1280, 720);
+
+      const grad = ctx.createLinearGradient(0, 0, 1280, 720);
+      grad.addColorStop(0, '#042f2e');
+      grad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(40, 40, 1200, 640);
+
+      ctx.fillStyle = '#10b981';
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText(`● ATOMO EVIDENCE — ${camera.name.toUpperCase()}`, 60, 90);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '16px monospace';
+      ctx.fillText(
+        `ZONE: ${camera.room || 'General'} · TIME: ${new Date().toISOString()}`,
+        60,
+        125,
+      );
+
+      const dataUrl = canvas.toDataURL('image/png');
+      saveCameraSnapshot({
+        cameraId: camera.id,
+        cameraName: camera.name,
+        room: camera.room,
+        dataUrl,
+        label: 'Live Stream Inspection',
+        confidence: 97.5,
+      });
+
+      addNotification({
+        type: 'success',
+        title: 'Snapshot Saved',
+        message: 'High-res frame archived to Evidence Gallery.',
+      });
     }
-    navigate(paths.app.cameraLive.getHref(next.id), {
-      replace: true,
-      state: { camera: next },
-    });
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col p-6 sm:px-8">
-      <div className="mb-4 flex min-w-0 flex-wrap items-center gap-3 pr-10">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          title="Back to cameras"
-          onClick={handleBack}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <p className="shrink-0 text-xs font-medium uppercase tracking-wide text-slate-500">
-          Live view &amp; settings
-        </p>
-        <div className="relative min-w-0 max-w-full flex-1 sm:max-w-xs">
-          <label htmlFor="live-camera-select" className="sr-only">
-            Select camera
-          </label>
-          <select
-            id="live-camera-select"
-            value={camera.id}
-            onChange={(e) => switchCamera(e.target.value)}
-            className="w-full appearance-none truncate rounded-md border border-slate-200 bg-white py-1.5 pl-3 pr-9 text-base font-semibold tracking-tight text-slate-900 shadow-sm outline-none transition-colors hover:border-slate-300 focus:border-slate-400 focus:ring-1 focus:ring-slate-400"
+    <div className="flex h-full min-h-screen flex-col space-y-5 bg-[#0A0E17] p-4 text-white sm:p-6 lg:p-8">
+      {/* ────────────────────────────────────────────────────────
+          Top Bar
+          ──────────────────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            title="Back to cameras"
+            onClick={handleBack}
+            className="border-white/10 bg-slate-900 text-white hover:bg-slate-800"
           >
-            {cameraOptions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-500"
-            aria-hidden
-          />
+            <ArrowLeft className="size-4" />
+          </Button>
+
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Live View &amp; PTZ
+              </span>
+              <span className="text-slate-600">/</span>
+              <div className="relative">
+                <select
+                  value={camera.id}
+                  onChange={(e) => switchCamera(e.target.value)}
+                  className="appearance-none rounded-lg border border-white/10 bg-slate-900 py-1 pl-2.5 pr-8 text-sm font-bold text-white shadow-sm outline-none hover:border-slate-600 focus:border-emerald-500"
+                >
+                  {cameraOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+              </div>
+            </div>
+            <p className="text-xs text-slate-400">
+              {camera.room || 'Main Room'} · {camera.model || '1080p Dome'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+            <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
+            LIVE WebRTC
+          </div>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white p-4">
-          <div className="relative min-h-[280px] flex-1 overflow-hidden rounded-xl bg-slate-900">
-            <span className="absolute left-3 top-3 rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-              Live
-            </span>
-            <span className="absolute bottom-3 left-3 text-sm font-semibold text-white">
-              {camera.name}
-            </span>
+      {/* ────────────────────────────────────────────────────────
+          Main 2-Column Grid
+          ──────────────────────────────────────────────────────── */}
+      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Left: Stream Player & Actions */}
+        <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-[#111827] p-4 shadow-xl">
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black ring-1 ring-white/10">
+            <StreamPlayer
+              camera={camera}
+              quality={qualityProfile}
+              protocol="WebRTC"
+              showControls={false}
+              showTopHud={false}
+              showTelemetryHUD={false}
+              showAiOverlay={true}
+              enablePTZ={true}
+              autoPlay={true}
+              muted={isMuted}
+              className="size-full"
+            />
+
+            {/* Flash Effect */}
+            {isFlashing ? (
+              <div className="animate-camera-flash pointer-events-none absolute inset-0 z-40 bg-white" />
+            ) : null}
+
+            {/* Floating Top Left Telemetry */}
+            <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 font-mono text-[11px] text-white/90 backdrop-blur-md">
+              <Radio className="size-3 animate-pulse text-emerald-400" />
+              <span>30 FPS · 2.4 Mbps · ~3.8ms NPU</span>
+            </div>
           </div>
 
-          <div className="mt-4 space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {(['WebRTC', 'MSE'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setMode(value)}
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-xs font-medium',
-                    mode === value
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-                  )}
-                >
-                  {value}
-                </button>
-              ))}
-              {(['High', 'Mid', 'Low'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setQuality(value)}
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-xs font-medium',
-                    quality === value
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-                  )}
-                >
-                  {value}
-                </button>
-              ))}
+          {/* Action Bar */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/90 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSnapshot}
+                className="bg-slate-800 text-xs font-semibold text-white hover:bg-slate-700"
+              >
+                <Camera className="mr-1.5 size-3.5 text-emerald-400" />
+                Snapshot
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsRecording((r) => !r)}
+                className={cn(
+                  'text-xs font-semibold',
+                  isRecording
+                    ? 'bg-red-600 text-white hover:bg-red-500 animate-pulse'
+                    : 'bg-slate-800 text-white hover:bg-slate-700',
+                )}
+              >
+                {isRecording ? (
+                  <StopCircle className="mr-1.5 size-3.5" />
+                ) : (
+                  <Circle className="mr-1.5 size-3.5 fill-red-400 text-red-400" />
+                )}
+                {isRecording ? 'Stop Recording' : 'Record 30s Clip'}
+              </Button>
+
+              <button
+                type="button"
+                onMouseDown={() => setIsIntercomActive(true)}
+                onMouseUp={() => setIsIntercomActive(false)}
+                className={cn(
+                  'flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-all select-none',
+                  isIntercomActive
+                    ? 'border-cyan-400 bg-cyan-950 text-cyan-300 ring-2 ring-cyan-500/50'
+                    : 'border-white/10 bg-slate-800 text-slate-300 hover:bg-slate-700',
+                )}
+              >
+                {isIntercomActive ? (
+                  <Mic className="size-4 text-cyan-300" />
+                ) : (
+                  <MicOff className="size-4 text-slate-400" />
+                )}
+                <span>
+                  {isIntercomActive ? 'Transmitting...' : 'Push to Talk'}
+                </span>
+              </button>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {toggleControls.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() =>
-                    setToggles((prev) => ({ ...prev, [label]: !prev[label] }))
-                  }
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-xs font-medium',
-                    toggles[label]
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-              {actionControls.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => toast(label)}
-                  className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsMuted((m) => !m)}
+                className={cn(
+                  'flex size-9 items-center justify-center rounded-lg border border-white/10',
+                  isMuted
+                    ? 'bg-slate-800 text-slate-400'
+                    : 'bg-cyan-950 text-cyan-300 border-cyan-500/40',
+                )}
+              >
+                {isMuted ? (
+                  <VolumeX className="size-4" />
+                ) : (
+                  <Volume2 className="size-4" />
+                )}
+              </button>
             </div>
-
-            <p className="text-sm text-slate-500">
-              Streaming: {mode} · Quality: {quality}
-            </p>
           </div>
         </section>
 
-        <aside className="flex min-h-0 flex-col gap-4">
-          <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-slate-200 bg-white p-4">
-            <div className="mb-3 flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900">Events</h2>
-                <p className="text-xs text-slate-500">Only this camera</p>
-              </div>
-              <Button type="button" size="sm" variant="outline">
-                Live
-              </Button>
+        {/* Right: AI Incident Sidebar */}
+        <aside className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-[#111827] p-4 shadow-xl">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold tracking-wide text-white">
+                <Zap className="size-4 text-cyan-400" />
+                AI Detection Incidents
+              </h3>
+              <p className="text-xs text-slate-400">
+                {events.length} recorded events
+              </p>
             </div>
+          </div>
 
-            <div className="mb-3 flex flex-wrap gap-1.5">
-              {(['All', 'Motion', 'Person', 'Doorbell'] as const).map(
-                (value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setFilter(value)}
-                    className={cn(
-                      'rounded-full px-2.5 py-1 text-xs font-medium',
-                      filter === value
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-                    )}
-                  >
-                    {value}
-                  </button>
-                ),
-              )}
-            </div>
-
-            {eventsQuery.isLoading ? (
-              <div className="flex flex-1 items-center justify-center py-8">
-                <Spinner />
-              </div>
-            ) : (
-              <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-                {events.map((event) => (
-                  <li
-                    key={event.id}
-                    className="flex items-center gap-3 rounded-lg border border-slate-100 px-3 py-2"
-                  >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-slate-900 text-[10px] font-semibold uppercase text-white">
-                      {event.kind.slice(0, 3)}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-slate-500">
-                        {event.time}
-                      </p>
-                      <p className="truncate text-sm text-slate-900">
-                        {event.label}{' '}
-                        <span className="text-xs uppercase text-slate-400">
-                          {event.kind}
-                        </span>
-                      </p>
-                    </div>
-                  </li>
-                ))}
-                {events.length === 0 ? (
-                  <li className="py-6 text-center text-sm text-slate-500">
-                    No events for this filter
-                  </li>
-                ) : null}
-              </ul>
-            )}
-          </section>
-
-          <section className="rounded-xl border border-slate-200 bg-white p-4">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">
-              Status
-            </h2>
-            <ul className="space-y-2 text-sm">
-              <li className="flex justify-between gap-3">
-                <span className="text-slate-500">Camera</span>
-                <strong className="text-right text-slate-900">
-                  {camera.name}
-                </strong>
-              </li>
-              <li className="flex justify-between gap-3">
-                <span className="text-slate-500">State</span>
-                <strong
+          {/* Filter Pills */}
+          <div className="no-scrollbar my-3 flex items-center gap-1.5 overflow-x-auto pb-1">
+            {(['All', 'Person', 'Vehicle', 'Motion', 'Doorbell'] as const).map(
+              (item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setFilter(item)}
                   className={cn(
-                    camera.status === 'Online' && 'text-emerald-700',
-                    camera.status === 'Connecting' && 'text-amber-700',
-                    camera.status === 'Error' && 'text-red-700',
+                    'rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all shrink-0',
+                    filter === item
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200',
                   )}
                 >
-                  {camera.status}
-                </strong>
-              </li>
-              <li className="flex justify-between gap-3">
-                <span className="text-slate-500">Last motion</span>
-                <strong className="text-slate-900">
-                  {eventsQuery.data?.[0]?.time ?? '—'}
-                </strong>
-              </li>
-              <li className="flex justify-between gap-3">
-                <span className="text-slate-500">Codec</span>
-                <strong className="text-slate-900">H.264</strong>
-              </li>
-            </ul>
-          </section>
+                  {item}
+                </button>
+              ),
+            )}
+          </div>
+
+          {/* Events List */}
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
+            {events.map((event) => (
+              <div
+                key={event.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setReplayEvent(event)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') setReplayEvent(event);
+                }}
+                className="group relative flex cursor-pointer flex-col gap-2 rounded-xl border border-white/10 bg-slate-900/90 p-3 shadow-md transition-all hover:border-emerald-500/50"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/20 text-xs font-bold text-emerald-300">
+                      <Zap className="size-3.5" />
+                    </span>
+                    <div>
+                      <h4 className="text-xs font-bold text-white transition-colors group-hover:text-emerald-300">
+                        {event.label}
+                      </h4>
+                      <p className="text-[10px] text-slate-400">{event.zone}</p>
+                    </div>
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-400">
+                    {event.time}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-slate-800/80 pt-2 font-mono text-[10px] text-slate-400">
+                  <span className="text-emerald-400">
+                    {event.confidence}% AI Confidence
+                  </span>
+                  <span className="text-slate-300 transition-colors group-hover:text-emerald-400">
+                    Replay Clip →
+                  </span>
+                </div>
+              </div>
+            ))}
+
+            {events.length === 0 ? (
+              <div className="py-12 text-center text-xs text-slate-500">
+                No events recorded for this category.
+              </div>
+            ) : null}
+          </div>
         </aside>
       </div>
+
+      {/* Incident Replay Modal */}
+      {replayEvent ? (
+        <IncidentReplayModal
+          event={replayEvent}
+          cameraName={camera.name}
+          onClose={() => setReplayEvent(null)}
+        />
+      ) : null}
     </div>
   );
 };

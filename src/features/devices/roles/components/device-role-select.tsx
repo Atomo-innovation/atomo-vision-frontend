@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
@@ -18,18 +17,25 @@ export const DeviceRoleSelect = () => {
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
 
-  const { data: roleStatus, isLoading: isLoadingStatus } = useDeviceRoleStatus();
-  
+  const { data: roleStatus, isLoading: isLoadingStatus } =
+    useDeviceRoleStatus();
+
   // Only discover if we don't already have a role
   const shouldDiscover = roleStatus && !roleStatus.has_role;
-  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(shouldDiscover);
+  const { data: masters, isLoading: isLoadingMasters } =
+    useDiscoverMasters(shouldDiscover);
 
   const assignRoleMutation = useAssignDeviceRole();
   const resetRoleMutation = useResetDeviceRole();
   const joinMasterMutation = useJoinMaster();
 
   // If a role is already assigned
-  if (isLoadingStatus) return <div className="py-8 text-center"><Spinner /></div>;
+  if (isLoadingStatus)
+    return (
+      <div className="py-8 text-center">
+        <Spinner />
+      </div>
+    );
 
   if (roleStatus?.has_role) {
     return (
@@ -37,7 +43,8 @@ export const DeviceRoleSelect = () => {
         <div className="rounded-md border border-green-200 bg-green-50 p-4 text-green-800">
           <p className="mb-1 font-semibold">Role Initialized</p>
           <p className="text-sm">
-            This device is currently operating as: <strong>{roleStatus.role}</strong>
+            This device is currently operating as:{' '}
+            <strong>{roleStatus.role}</strong>
           </p>
         </div>
         <div className="flex justify-end gap-3">
@@ -45,7 +52,11 @@ export const DeviceRoleSelect = () => {
             type="button"
             variant="outline"
             onClick={() => {
-              if (window.confirm('Are you sure you want to reset the device role?')) {
+              if (
+                window.confirm(
+                  'Are you sure you want to reset the device role?',
+                )
+              ) {
                 resetRoleMutation.mutate(undefined, {
                   onSuccess: () => {
                     addNotification({
@@ -63,7 +74,9 @@ export const DeviceRoleSelect = () => {
           </Button>
           <Button
             onClick={() => {
-              completeSetupStep('device-role', { deviceRole: { roleSelected: true } });
+              completeSetupStep('device-role', {
+                deviceRole: { roleSelected: true },
+              });
               navigate(paths.setup.device.getHref());
             }}
           >
@@ -101,7 +114,7 @@ export const DeviceRoleSelect = () => {
               message: 'Device is now the Master.',
             });
           },
-        }
+        },
       );
     } catch (e) {
       addNotification({
@@ -128,11 +141,11 @@ export const DeviceRoleSelect = () => {
 
       // 2. Set role locally using the assigned DNS from the master
       assignRoleMutation.mutate(
-        { 
-          dns: joinResponse.dns, 
+        {
+          dns: joinResponse.dns,
           role: 'client',
           device_name: defaults.device_name,
-          ip: defaults.ip 
+          ip: defaults.ip,
         },
         {
           onSuccess: () => {
@@ -142,7 +155,7 @@ export const DeviceRoleSelect = () => {
               message: 'Successfully joined the master device.',
             });
           },
-        }
+        },
       );
     } catch (e) {
       addNotification({
@@ -162,10 +175,11 @@ export const DeviceRoleSelect = () => {
               No Master Discovered
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              There is no master device on the network. You can either refresh the scan or initialize this device as the Master.
+              There is no master device on the network. You can either refresh
+              the scan or initialize this device as the Master.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <Button
               onClick={() => window.location.reload()}
               className="w-full sm:w-auto"

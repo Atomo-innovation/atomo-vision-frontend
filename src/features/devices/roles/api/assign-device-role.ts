@@ -9,7 +9,9 @@ export type AssignDeviceRoleInput = {
   ip?: string;
 };
 
-export const assignDeviceRole = (input: AssignDeviceRoleInput): Promise<any> => {
+export const assignDeviceRole = (
+  input: AssignDeviceRoleInput,
+): Promise<any> => {
   return api.post(`/v1/device-role/role`, input);
 };
 
@@ -22,6 +24,7 @@ export const useAssignDeviceRole = () => {
       // Invalidate relevant queries when a role is successfully assigned
       queryClient.invalidateQueries({ queryKey: ['device', variables.dns] });
       queryClient.invalidateQueries({ queryKey: ['device-registry'] });
+      queryClient.invalidateQueries({ queryKey: ['device-role-status'] });
     },
   });
 };

@@ -8,7 +8,12 @@ import { paths } from '@/config/paths';
 
 // --- Wizard step list (used by SetupStepper) ---
 export const SETUP_STEPS = [
-  { step: 1, key: 'device-role', label: 'Device Role', path: '/setup/device-role' },
+  {
+    step: 1,
+    key: 'device-role',
+    label: 'Device Role',
+    path: '/setup/device-role',
+  },
   { step: 2, key: 'device', label: 'Device', path: '/setup/device' },
   {
     step: 3,
@@ -188,7 +193,12 @@ const SETUP_STEP_DATA_KEYS: Record<
   SetupProgressKey,
   keyof Pick<
     SetupState,
-    'deviceRole' | 'device' | 'company' | 'companyBranch' | 'companyAddress' | 'user'
+    | 'deviceRole'
+    | 'device'
+    | 'company'
+    | 'companyBranch'
+    | 'companyAddress'
+    | 'user'
   >
 > = {
   'device-role': 'deviceRole',

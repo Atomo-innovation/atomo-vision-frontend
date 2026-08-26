@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { api } from '@/lib/api-client';
 import { useNotifications } from '@/components/ui/notifications';
+import { api } from '@/lib/api-client';
 
 export const removeDevice = (dns: string): Promise<any> => {
   // Pass the dns in the body, as the backend expects it: @router.post("/remove") with dns: str = Body(...)
   return api.post('/v1/device-role/devices/remove', dns, {
     headers: {
-      'Content-Type': 'application/json'
-    }
+      'Content-Type': 'application/json',
+    },
   });
 };
 
@@ -32,6 +32,6 @@ export const useRemoveDevice = () => {
         title: 'Error',
         message: 'Failed to remove the device.',
       });
-    }
+    },
   });
 };

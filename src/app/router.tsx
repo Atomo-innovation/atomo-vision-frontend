@@ -28,7 +28,8 @@ export const createAppRouter = (queryClient: QueryClient) =>
     },
     {
       path: paths.setup.deviceRole.path,
-      lazy: () => import('./routes/setup/device-role').then(convert(queryClient)),
+      lazy: () =>
+        import('./routes/setup/device-role').then(convert(queryClient)),
     },
     {
       path: paths.setup.company.path,
