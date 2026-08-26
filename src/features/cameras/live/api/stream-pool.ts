@@ -21,9 +21,9 @@
 export type StreamPriority = 'high' | 'medium' | 'low';
 
 const PRIORITY_WEIGHT: Record<StreamPriority, number> = {
-  high: 100,   // Modal, fullscreen, focused 1x1 matrix
-  medium: 50,  // Visible viewport tiles in 2x2/3x3/4x4 grids
-  low: 10,     // Off-screen, background, dormant inventory
+  high: 100, // Modal, fullscreen, focused 1x1 matrix
+  medium: 50, // Visible viewport tiles in 2x2/3x3/4x4 grids
+  low: 10, // Off-screen, background, dormant inventory
 };
 
 export type StreamLease = {
@@ -215,8 +215,7 @@ class WebRTCStreamPoolImpl {
     ) {
       // Sort queue by priority descending to grant highest first
       this.pendingQueue.sort(
-        (a, b) =>
-          PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority],
+        (a, b) => PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority],
       );
 
       const next = this.pendingQueue.shift();
@@ -269,5 +268,7 @@ export const streamPool = new WebRTCStreamPoolImpl(16);
 export function setMaxDecoders(count: number): void {
   // Create a new pool would lose state; instead expose on the class
   // For now, the pool is initialized with 16 which is universally safe.
-  console.info(`[stream-pool] Max decoders configured: ${count} (effective on next session)`);
+  console.info(
+    `[stream-pool] Max decoders configured: ${count} (effective on next session)`,
+  );
 }

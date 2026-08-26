@@ -115,9 +115,7 @@ export function useDetectionStream({
       wsRef.current = null;
     }
 
-    setStatus(
-      reconnectAttemptsRef.current > 0 ? 'reconnecting' : 'connecting',
-    );
+    setStatus(reconnectAttemptsRef.current > 0 ? 'reconnecting' : 'connecting');
     isManuallyClosedRef.current = false;
 
     try {
@@ -155,7 +153,11 @@ export function useDetectionStream({
 
           // Support both wrapped { action: "detection", data: {...} } and direct DetectionEvent
           let detectionPayload: DetectionData | null = null;
-          if (payload.action === 'detection' && (payload as any).data) {
+          if (
+            'action' in payload &&
+            payload.action === 'detection' &&
+            (payload as any).data
+          ) {
             detectionPayload = (payload as any).data;
           } else if (
             'camera_id' in (payload as any) &&

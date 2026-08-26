@@ -364,7 +364,8 @@ export const StreamPlayer = React.memo(
     // are scrolled off-screen in large camera inventories.
     useEffect(() => {
       const video = videoRef.current;
-      if (!video || status !== 'live' || activeMode !== 'webrtc' || !isVisible) return;
+      if (!video || status !== 'live' || activeMode !== 'webrtc' || !isVisible)
+        return;
 
       const driftInterval = setInterval(() => {
         if (!video.buffered || video.buffered.length === 0) return;

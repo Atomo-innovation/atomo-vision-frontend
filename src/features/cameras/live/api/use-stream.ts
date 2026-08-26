@@ -9,10 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import {
-  streamPool,
-  type StreamPriority,
-} from './stream-pool';
+import { streamPool, type StreamPriority } from './stream-pool';
 import {
   createStreamConnection,
   getDefaultGatewayUrl,
@@ -122,22 +119,18 @@ export function useStream(options: UseStreamOptions) {
 
     if (isVisible) {
       // Request a decoder lease from the pool
-      const granted = streamPool.requestLease(
-        cameraId,
-        streamPriority,
-        () => {
-          // Eviction callback — pool is reclaiming this decoder for a
-          // higher-priority camera. Disconnect our stream gracefully.
-          if (connectionRef.current) {
-            connectionRef.current.disconnect();
-            connectionRef.current = null;
-          }
-          setConnection(IDLE_CONNECTION);
-          setStatus('idle');
-          setTier('preview-standby');
-          hasLeaseRef.current = false;
-        },
-      );
+      const granted = streamPool.requestLease(cameraId, streamPriority, () => {
+        // Eviction callback — pool is reclaiming this decoder for a
+        // higher-priority camera. Disconnect our stream gracefully.
+        if (connectionRef.current) {
+          connectionRef.current.disconnect();
+          connectionRef.current = null;
+        }
+        setConnection(IDLE_CONNECTION);
+        setStatus('idle');
+        setTier('preview-standby');
+        hasLeaseRef.current = false;
+      });
 
       if (granted) {
         hasLeaseRef.current = true;

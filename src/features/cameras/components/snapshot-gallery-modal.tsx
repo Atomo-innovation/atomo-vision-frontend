@@ -73,7 +73,7 @@ export const SnapshotGalleryModal: React.FC<SnapshotGalleryModalProps> = ({
       <button
         type="button"
         aria-label="Close snapshot gallery"
-        className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity"
         onClick={onClose}
       />
 
@@ -81,12 +81,12 @@ export const SnapshotGalleryModal: React.FC<SnapshotGalleryModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Evidence Snapshot Gallery"
-        className="relative z-10 flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] duration-150 animate-in zoom-in-95"
+        className="relative z-10 flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.25)] duration-150 animate-in zoom-in-95"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-200/90 bg-slate-50/80 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-200/80 bg-slate-50/80 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-slate-900 text-white shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]">
               <Camera className="size-5" aria-hidden="true" />
             </div>
             <div>
@@ -114,7 +114,7 @@ export const SnapshotGalleryModal: React.FC<SnapshotGalleryModalProps> = ({
                     setSelectedSnapshot(null);
                   }
                 }}
-                className="h-8 border-red-200 bg-red-50/60 text-xs font-semibold text-red-700 transition-transform hover:bg-red-100 hover:text-red-800 active:scale-[0.97]"
+                className="h-8 border-red-200 bg-red-50/70 text-xs font-bold text-red-700 hover:bg-red-100 hover:text-red-800 active:scale-[0.97]"
               >
                 <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
                 Clear All
@@ -124,7 +124,7 @@ export const SnapshotGalleryModal: React.FC<SnapshotGalleryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-[transform,background-color,color] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.95]"
+              className="flex size-8 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-500 shadow-sm transition-[transform,background-color,color] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.95]"
               title="Close gallery"
               aria-label="Close gallery"
             >
@@ -137,7 +137,7 @@ export const SnapshotGalleryModal: React.FC<SnapshotGalleryModalProps> = ({
         <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/40 p-6">
           {snapshots.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="flex size-16 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm">
+              <div className="flex size-16 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
                 <ImageIcon className="size-8" aria-hidden="true" />
               </div>
               <h3 className="mt-4 text-sm font-bold text-slate-800">
@@ -153,7 +153,7 @@ export const SnapshotGalleryModal: React.FC<SnapshotGalleryModalProps> = ({
               {snapshots.map((snap) => (
                 <div
                   key={snap.id}
-                  className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                  className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
                 >
                   <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
                     <img
@@ -165,13 +165,15 @@ export const SnapshotGalleryModal: React.FC<SnapshotGalleryModalProps> = ({
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40 opacity-80" />
 
                     <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                      <span className="rounded-md border border-white/10 bg-black/70 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-400 backdrop-blur-sm">
+                      <span className="rounded-md border border-white/15 bg-black/75 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-400 shadow-sm backdrop-blur-sm">
                         {snap.cameraName}
                       </span>
                     </div>
 
                     <div className="absolute inset-x-2.5 bottom-2 flex items-center justify-between text-[11px] text-slate-200">
-                      <span className="font-semibold">{snap.room}</span>
+                      <span className="font-semibold text-white">
+                        {snap.room}
+                      </span>
                       <span className="font-mono text-[10px] tabular-nums text-slate-300">
                         {snap.timestamp}
                       </span>

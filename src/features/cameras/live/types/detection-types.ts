@@ -83,5 +83,9 @@ export type IncomingWebSocketMessage =
 /** Alias for IncomingWebSocketMessage */
 export type ServerWebSocketMessage = IncomingWebSocketMessage;
 
-export type ConnectionStatus = 'connected' | 'connecting' | 'reconnecting' | 'disconnected';
+export type ConnectionStatus =
+  | 'connected'
+  | 'connecting'
+  | 'reconnecting'
+  | 'disconnected';
 export type StreamConnectionStatus = ConnectionStatus;

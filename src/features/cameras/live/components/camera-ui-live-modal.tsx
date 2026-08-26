@@ -219,14 +219,14 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={`${camera.name} Live View`}
-        className="relative z-10 flex size-full max-h-[95vh] max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0A0E17] text-white shadow-2xl duration-150 animate-in zoom-in-95"
+        className="relative z-10 flex size-full max-h-[95vh] max-w-7xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950 text-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7)] duration-150 animate-in zoom-in-95"
       >
         {/* ────────────────────────────────────────────────────────
             Top Bar
             ──────────────────────────────────────────────────────── */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#111827] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-5 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+            <div className="flex size-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
               <Video className="size-5" aria-hidden="true" />
             </div>
 
@@ -243,7 +243,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                         if (target) onSwitchCamera(target);
                       }}
                       aria-label="Switch camera view"
-                      className="appearance-none rounded-xl border border-white/10 bg-slate-900 py-1.5 pl-3 pr-8 text-xs font-bold text-white shadow-sm outline-none transition-colors hover:border-slate-600 focus-visible:border-emerald-500"
+                      className="appearance-none rounded-xl border border-slate-700/80 bg-slate-950 py-1.5 pl-3 pr-8 text-xs font-bold text-white shadow-sm outline-none transition-colors hover:border-slate-500 focus-visible:border-emerald-500"
                     >
                       {allCameras.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -262,12 +262,12 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                   </h2>
                 )}
 
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 shadow-sm">
                   <span
-                    className="size-1.5 animate-pulse rounded-full bg-emerald-400"
+                    className="size-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"
                     aria-hidden="true"
                   />
-                  Live WebRTC
+                  LIVE WEBRTC
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-400">
@@ -279,7 +279,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
           <div className="flex items-center gap-2.5">
             {/* Stream Quality Switcher Capsule */}
             <div
-              className="flex rounded-xl border border-white/10 bg-slate-950 p-0.5"
+              className="flex rounded-xl border border-slate-700/80 bg-slate-950 p-0.5 shadow-inner"
               role="group"
               aria-label="Stream quality switcher"
             >
@@ -288,7 +288,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                 onClick={() => setQualityProfile('hd')}
                 aria-pressed={qualityProfile === 'hd'}
                 className={cn(
-                  'rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color] duration-150 active:scale-[0.96]',
+                  'rounded-lg px-2.5 py-1 text-xs font-bold transition-[background-color,color,box-shadow] duration-150 active:scale-[0.97]',
                   qualityProfile === 'hd'
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-white',
@@ -301,7 +301,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                 onClick={() => setQualityProfile('sd')}
                 aria-pressed={qualityProfile === 'sd'}
                 className={cn(
-                  'rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color] duration-150 active:scale-[0.96]',
+                  'rounded-lg px-2.5 py-1 text-xs font-bold transition-[background-color,color,box-shadow] duration-150 active:scale-[0.97]',
                   qualityProfile === 'sd'
                     ? 'bg-amber-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-white',
@@ -315,7 +315,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex size-9 items-center justify-center rounded-xl border border-white/10 bg-slate-900 text-slate-400 transition-[background-color,color,transform] duration-150 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.96]"
+              className="flex size-9 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900 text-slate-400 transition-[background-color,color,transform] duration-150 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.96]"
               title="Close Live Modal"
               aria-label="Close Live Modal"
             >
@@ -329,9 +329,9 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
             ──────────────────────────────────────────────────────── */}
         <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
           {/* ════ LEFT COLUMN: Live Stream & Controls ════ */}
-          <div className="relative flex flex-col justify-between overflow-hidden border-r border-slate-800/80 bg-slate-950 p-4">
+          <div className="relative flex flex-col justify-between overflow-hidden border-r border-slate-800 bg-slate-950 p-4">
             {/* Video Container */}
-            <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
+            <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black ring-1 ring-slate-800">
               <StreamPlayer
                 camera={camera}
                 quality={qualityProfile === 'hd' ? 'High' : 'Low'}
@@ -346,9 +346,52 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                 className="size-full"
               />
 
+              {/* Optical Lens Corner Reticles */}
+              <div className="pointer-events-none absolute inset-3 z-10 opacity-60">
+                <svg
+                  className="absolute left-0 top-0 size-4 text-white/60"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M1 15V1H15" />
+                </svg>
+                <svg
+                  className="absolute right-0 top-0 size-4 text-white/60"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M15 15V1H1" />
+                </svg>
+                <svg
+                  className="absolute bottom-0 left-0 size-4 text-white/60"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M1 1V15H15" />
+                </svg>
+                <svg
+                  className="absolute bottom-0 right-0 size-4 text-white/60"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M15 1V15H1" />
+                </svg>
+              </div>
+
               {/* Live Telemetry Badge */}
-              <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 text-[11px] text-white/90 backdrop-blur-md">
-                <Radio className="size-3 text-emerald-400" aria-hidden="true" />
+              <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 font-mono text-[10px] font-bold text-white/90 shadow-lg backdrop-blur-md">
+                <Radio
+                  className="size-3 animate-pulse text-emerald-400"
+                  aria-hidden="true"
+                />
                 <span>30 FPS · 2.4 Mbps · ~3.8ms Latency</span>
               </div>
 

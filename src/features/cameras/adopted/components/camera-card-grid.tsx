@@ -1,5 +1,5 @@
 import { Tv } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import type { GroupByOption } from '@/features/cameras/common/components/camera-filter-bar';
@@ -28,6 +28,22 @@ const CameraCardGridComponent: React.FC<CameraCardGridProps> = ({
   density = 'comfortable',
   isGlobalMuted = true,
 }) => {
+  // Memoize handlers to prevent re-renders in CameraUICard
+  const handleOpenLive = useCallback(
+    (cam: AdoptedCamera) => onOpenCamera(cam),
+    [onOpenCamera],
+  );
+  const handleOpenDetails = useCallback(
+    (cam: AdoptedCamera) => {
+      onSelect(cam.id);
+      onOpenDetails(cam);
+    },
+    [onSelect, onOpenDetails],
+  );
+  const handleDelete = useCallback(
+    (cam: AdoptedCamera) => onDelete(cam),
+    [onDelete],
+  );
   // Group cameras if grouping is active
   const groupedData = useMemo(() => {
     if (groupBy === 'none') {
@@ -96,12 +112,9 @@ const CameraCardGridComponent: React.FC<CameraCardGridProps> = ({
                 camera={camera}
                 density={density}
                 isGlobalMuted={isGlobalMuted}
-                onOpenLive={onOpenCamera}
-                onOpenDetails={(cam) => {
-                  onSelect(cam.id);
-                  onOpenDetails(cam);
-                }}
-                onDelete={onDelete}
+                onOpenLive={handleOpenLive}
+                onOpenDetails={handleOpenDetails}
+                onDelete={handleDelete}
               />
             ))}
           </div>

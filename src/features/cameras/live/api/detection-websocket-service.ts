@@ -1,5 +1,8 @@
 import type {
+  BoundingBox,
+  Detection,
   DetectionEvent,
+  FrameInfo,
   IncomingWebSocketMessage,
   WebSocketClientAction,
 } from '../types/detection-types';
@@ -604,7 +607,7 @@ class DetectionWebSocketService {
     }
 
     const rawData =
-      (action === 'detection' && (msg as Record<string, unknown>).data)
+      action === 'detection' && (msg as Record<string, unknown>).data
         ? ((msg as Record<string, unknown>).data as Record<string, unknown>)
         : (msg as Record<string, unknown>);
 
@@ -791,13 +794,21 @@ class DetectionWebSocketService {
       } else {
         // Multi-camera matching
         for (const [registeredKey, camListeners] of this.listeners.entries()) {
-          const normReg = normalizeCameraIdentifier(registeredKey).replace(/[^a-z0-9]/g, '');
+          const normReg = normalizeCameraIdentifier(registeredKey).replace(
+            /[^a-z0-9]/g,
+            '',
+          );
           for (const k of keys) {
-            const normK = normalizeCameraIdentifier(k).replace(/[^a-z0-9]/g, '');
+            const normK = normalizeCameraIdentifier(k).replace(
+              /[^a-z0-9]/g,
+              '',
+            );
             if (
               normReg &&
               normK &&
-              (normReg === normK || normReg.includes(normK) || normK.includes(normReg))
+              (normReg === normK ||
+                normReg.includes(normK) ||
+                normK.includes(normReg))
             ) {
               for (const listener of camListeners) {
                 targetListeners.add(listener);

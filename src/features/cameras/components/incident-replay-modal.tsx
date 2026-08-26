@@ -69,25 +69,26 @@ export const IncidentReplayModal: React.FC<IncidentReplayModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={`Incident Replay: ${event.label}`}
-        className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0A0E17] text-white shadow-2xl"
+        className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950 text-white shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7)] duration-150 animate-in zoom-in-95"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 bg-[#111827] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 ring-1 ring-amber-500/30">
-              <Zap className="size-4" aria-hidden="true" />
+        <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-amber-500/30">
+              <Zap className="size-[18px]" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold tracking-tight text-white">
                   {event.label}
                 </h3>
-                <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-300 ring-1 ring-cyan-500/40">
+                <span className="rounded-full bg-cyan-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300 shadow-sm ring-1 ring-cyan-500/40">
                   {event.confidence}% AI Confidence
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
-                {cameraName} · {event.zone} · {event.time}
+              <p className="text-xs font-medium text-slate-400">
+                {cameraName} · {event.zone} ·{' '}
+                <span className="font-mono tabular-nums">{event.time}</span>
               </p>
             </div>
           </div>
@@ -97,7 +98,7 @@ export const IncidentReplayModal: React.FC<IncidentReplayModalProps> = ({
             onClick={onClose}
             title="Close replay dialog"
             aria-label="Close replay dialog"
-            className="flex size-8 items-center justify-center rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white"
+            className="flex size-8 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900 text-slate-400 transition-[background-color,color,transform] duration-150 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.96]"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -115,6 +116,46 @@ export const IncidentReplayModal: React.FC<IncidentReplayModalProps> = ({
             }}
           />
 
+          {/* Optical Lens Corner Reticles */}
+          <div className="pointer-events-none absolute inset-3 z-10 opacity-50">
+            <svg
+              className="absolute left-0 top-0 size-3.5 text-white/60"
+              viewBox="0 0 14 14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="M1 13V1H13" />
+            </svg>
+            <svg
+              className="absolute right-0 top-0 size-3.5 text-white/60"
+              viewBox="0 0 14 14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="M13 13V1H1" />
+            </svg>
+            <svg
+              className="absolute bottom-0 left-0 size-3.5 text-white/60"
+              viewBox="0 0 14 14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="M1 1V13H13" />
+            </svg>
+            <svg
+              className="absolute bottom-0 right-0 size-3.5 text-white/60"
+              viewBox="0 0 14 14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="M13 1V13H1" />
+            </svg>
+          </div>
+
           {/* AI Bounding Box Overlay */}
           <div
             style={{
@@ -123,9 +164,9 @@ export const IncidentReplayModal: React.FC<IncidentReplayModalProps> = ({
               width: '22%',
               height: '52%',
             }}
-            className="absolute rounded-lg border-2 border-amber-400 bg-amber-400/10 shadow-[0_0_15px_rgba(245,158,11,0.3)] transition-all duration-1000"
+            className="absolute rounded-xl border-2 border-amber-400 bg-amber-400/10 shadow-[0_0_15px_rgba(245,158,11,0.3)] transition-all duration-1000"
           >
-            <div className="absolute -top-5 left-0 flex items-center gap-1 rounded bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/40">
+            <div className="absolute -top-5 left-0 flex items-center gap-1 rounded-md bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300 shadow-md ring-1 ring-amber-400/40">
               <Zap className="size-2.5 fill-amber-400" aria-hidden="true" />
               <span>{event.kind}</span>
               <span>{event.confidence}%</span>
@@ -134,7 +175,7 @@ export const IncidentReplayModal: React.FC<IncidentReplayModalProps> = ({
 
           {/* Top HUD */}
           <div className="absolute left-3 top-3 flex items-center gap-2">
-            <span className="rounded bg-red-600/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+            <span className="rounded-md bg-red-600/85 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white shadow-sm backdrop-blur-sm">
               REC EVENT
             </span>
             <span className="font-mono text-xs text-white/90 drop-shadow">
@@ -142,7 +183,7 @@ export const IncidentReplayModal: React.FC<IncidentReplayModalProps> = ({
             </span>
           </div>
 
-          <div className="absolute right-3 top-3 font-mono text-xs text-emerald-400 drop-shadow">
+          <div className="absolute right-3 top-3 font-mono text-xs font-bold text-emerald-400 drop-shadow">
             TRACKING NPU #4
           </div>
         </div>

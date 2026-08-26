@@ -59,31 +59,31 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
   }, []);
 
   return (
-    <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <header className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         {/* Left: App Title & Subtitle */}
         <div className="flex flex-wrap items-center gap-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]">
               <Video className="size-5 text-white" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                  Live Cameras
+                  Live Surveillance
                 </h1>
                 {/* Clean Status Indicator */}
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                  <span className="size-1.5 rounded-full bg-emerald-500" />
-                  <span className="tabular-nums">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 shadow-sm">
+                  <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]" />
+                  <span className="font-mono text-[11px] tabular-nums">
                     {alertCount > 0
-                      ? `${onlineCount}/${cameraCount} Online (${alertCount} Alert)`
-                      : `${onlineCount} of ${cameraCount} Online`}
+                      ? `${onlineCount}/${cameraCount} LIVE (${alertCount} Alert)`
+                      : `${onlineCount} / ${cameraCount} ONLINE`}
                   </span>
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500">
-                WebRTC real-time surveillance feeds and detection analytics
+                WebRTC real-time surveillance feeds and edge neural telemetry
               </p>
             </div>
           </div>
@@ -93,13 +93,15 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Device Switcher */}
           {devices.length > 0 ? (
-            <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
-              <span className="hidden text-slate-500 sm:inline">Device:</span>
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <span className="hidden text-[11px] font-bold uppercase tracking-wider text-slate-400 sm:inline">
+                Node:
+              </span>
               <select
                 value={selectedDeviceId}
                 onChange={(e) => onDeviceChange(e.target.value)}
                 aria-label="Filter cameras by device"
-                className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 shadow-sm outline-none transition-colors hover:border-slate-300 focus-visible:border-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                className="h-9 rounded-xl border border-slate-200/90 bg-slate-50 px-3 text-xs font-semibold text-slate-800 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] outline-none transition-colors hover:border-slate-300 focus-visible:border-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900/20"
               >
                 {devices.map((d) => (
                   <option key={d.companyDeviceId} value={d.companyDeviceId}>
@@ -123,10 +125,10 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
               isGlobalMuted ? 'Unmute all cameras' : 'Mute all cameras'
             }
             className={cn(
-              'flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-sm transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900',
+              'flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900',
               isGlobalMuted
-                ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300'
-                : 'border-cyan-300 bg-cyan-50 text-cyan-800',
+                ? 'border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300'
+                : 'border-cyan-300 bg-cyan-50 text-cyan-800 shadow-sm',
             )}
           >
             {isGlobalMuted ? (
@@ -145,12 +147,12 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
             onClick={onOpenSnapshotGallery}
             title="Open Snapshot Gallery"
             aria-label="Open Snapshot Gallery"
-            className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm transition-[transform,background-color,border-color,color] duration-150 ease-out hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.96]"
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] transition-[transform,background-color,border-color,color] duration-150 ease-out hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.97]"
           >
             <Camera className="size-4 text-slate-600" aria-hidden="true" />
             <span className="hidden sm:inline">Snapshots</span>
             {snapshotCount > 0 ? (
-              <span className="rounded-md bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-white">
+              <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-white shadow-sm">
                 {snapshotCount}
               </span>
             ) : null}
@@ -158,7 +160,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
 
           {/* Density Layout Toggle Capsule */}
           <div
-            className="flex rounded-xl border border-slate-200 bg-slate-100/90 p-1 shadow-sm"
+            className="flex rounded-xl border border-slate-200/80 bg-slate-100/90 p-1 shadow-inner"
             role="group"
             aria-label="Layout density presets"
           >
@@ -169,7 +171,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
               aria-label="Comfortable Grid"
               aria-pressed={densityMode === 'comfortable'}
               className={cn(
-                'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900',
+                'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900',
                 densityMode === 'comfortable'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50',
@@ -186,7 +188,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
               aria-label="Compact Grid"
               aria-pressed={densityMode === 'compact'}
               className={cn(
-                'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900',
+                'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900',
                 densityMode === 'compact'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50',
@@ -203,7 +205,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
               aria-label="Matrix Wall"
               aria-pressed={densityMode === 'matrix'}
               className={cn(
-                'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900',
+                'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900',
                 densityMode === 'matrix'
                   ? 'bg-slate-900 text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50',
@@ -219,7 +221,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
             type="button"
             size="default"
             onClick={onAddCamera}
-            className="h-9 bg-slate-900 px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 active:scale-[0.96]"
+            className="h-9 px-3.5 text-xs font-semibold active:scale-[0.97]"
           >
             <Plus className="mr-1 size-3.5" aria-hidden="true" />
             Add Camera

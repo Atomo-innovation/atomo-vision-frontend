@@ -169,6 +169,16 @@ const CameraMatrixGridComponent: React.FC<CameraMatrixGridProps> = ({
     [setAssignedIds, setLayout],
   );
 
+  // Memoize callbacks for CameraMatrixTile to prevent re-renders
+  const handleOpenDetailsCallback = useCallback(
+    (camera: AdoptedCamera) => onOpenDetails(camera),
+    [onOpenDetails],
+  );
+  const handleOpenLiveDialogCallback = useCallback(
+    (camera: AdoptedCamera) => onOpenLiveDialog?.(camera),
+    [onOpenLiveDialog],
+  );
+
   const toggleKiosk = useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -402,8 +412,8 @@ const CameraMatrixGridComponent: React.FC<CameraMatrixGridProps> = ({
                 onSelectCamera={handleSelectCamera}
                 onClearSlot={handleClearSlot}
                 onFocusSlot={handleFocusSlot}
-                onOpenDetails={onOpenDetails}
-                onOpenLiveDialog={onOpenLiveDialog}
+                onOpenDetails={handleOpenDetailsCallback}
+                onOpenLiveDialog={handleOpenLiveDialogCallback}
                 isFocused={layout === '1x1'}
               />
             );
