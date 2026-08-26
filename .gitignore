@@ -40,6 +40,12 @@ mocked-db.json
 
 # python
 __pycache__/
+*.py
 *.py[cod]
 *$py.class
 .pytest_cache/
+
+# AI IDEs & Extensions
+.gemini/
+.agents/
+.cursor/
