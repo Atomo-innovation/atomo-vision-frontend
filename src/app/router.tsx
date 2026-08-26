@@ -92,7 +92,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
     },
     {
       path: '*',
-      element: <Navigate to={paths.setup.deviceRole.getHref()} replace />,
+      element: <Navigate to={paths.app.home.getHref()} replace />,
     },
   ]);
 

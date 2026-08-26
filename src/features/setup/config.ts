@@ -266,7 +266,7 @@ export const getSetupStepRedirect = (
   const progress = readSetupProgress();
 
   for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
-    if (!progress[key] || !hasStepData(state, key)) {
+    if (!hasStepData(state, key)) {
       return SETUP_STEP_PATHS[key];
     }
   }

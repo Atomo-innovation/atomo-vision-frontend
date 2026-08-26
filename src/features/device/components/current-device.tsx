@@ -3,6 +3,14 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
+import { useCurrentDevice } from '@/features/device/api/get-current-device';
+
+import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
+import { useUpdateDevice } from '@/features/device/api/update-device';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { completeSetupStep } from '@/features/setup/config';
+import { useNavigate } from 'react-router';
 import { paths } from '@/config/paths';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
 
@@ -54,6 +62,11 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const handleContinue = () => {
     if (!device) return;
 
+    // Use roleStatus as the source of truth if available, falling back to device.deviceRole
+    const activeRole = (roleStatus?.role === 'slave' || roleStatus?.role === 'client') 
+      ? 'slave' 
+      : device.deviceRole;
+
     completeSetupStep('device', {
       device: {
         deviceId: device.id,
@@ -61,7 +74,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         branchId: '',
         deviceName: device.name,
         ip: device.ip,
-        deviceRole: device.deviceRole,
+        deviceRole: activeRole as any,
         status: device.status,
         serialNo: device.serialNo,
         macId: device.macId,
