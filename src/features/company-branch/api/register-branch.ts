@@ -17,6 +17,7 @@ export type RegisterBranchInput = {
   branchContactPersonEmail: string;
   branchContactPersonPhone: string;
   branchContactPersonDesignation: string;
+  deviceId?: string;
 };
 
 const toCreatePayload = (
@@ -28,6 +29,7 @@ const toCreatePayload = (
   branch_contact_person_email: data.branchContactPersonEmail,
   branch_contact_person_mobile_no: data.branchContactPersonPhone,
   branch_contact_person_designation: data.branchContactPersonDesignation,
+  device_id: data.deviceId,
 });
 
 export const registerBranch = async (

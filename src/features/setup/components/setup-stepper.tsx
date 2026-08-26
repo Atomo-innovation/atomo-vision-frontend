@@ -16,16 +16,31 @@ import { Check } from 'lucide-react';
 import { SETUP_STEPS, type SetupStepNumber } from '@/features/setup/config';
 // cn = merge Tailwind classes (active / completed / upcoming styles)
 import { cn } from '@/utils/cn';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 type SetupStepperProps = {
   currentStep: SetupStepNumber; // which step the user is on right now
 };
 
 export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
-  // Total number of steps (currently 6)
-  const total = SETUP_STEPS.length;
-  // Find label for current step (e.g. "Company")
-  const currentMeta = SETUP_STEPS.find((s) => s.step === currentStep);
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
+
+  let activeSteps = [...SETUP_STEPS];
+  if (isSlave) {
+    activeSteps = activeSteps.filter(s => s.key !== 'user');
+    // Map remaining steps so they are 1 to 6 visually
+    activeSteps = activeSteps.map((s, idx) => ({
+      ...s,
+      step: (idx + 1) as SetupStepNumber,
+    }));
+  }
+
+  // Total number of steps
+  const total = activeSteps.length;
+  // Find label for current step. Note: Login route passes currentStep=6 for slaves, and 7 for masters.
+  // The remapping above means Login is step 6 when isSlave=true, so this matches perfectly!
+  const currentMeta = activeSteps.find((s) => s.step === currentStep);
 
   return (
     // nav = landmark for accessibility ("Setup progress")
@@ -50,11 +65,11 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
 
       {/* Horizontal list of step circles + labels */}
       <ol className="flex w-full items-start">
-        {SETUP_STEPS.map(({ step, label }, index) => {
+        {activeSteps.map(({ step, label }, index) => {
           const isActive = step === currentStep; // this is the current step
           const isCompleted = step < currentStep; // already finished
           const isUpcoming = step > currentStep; // not reached yet
-          const isLast = index === SETUP_STEPS.length - 1; // last item (no line after)
+          const isLast = index === activeSteps.length - 1; // last item (no line after)
 
           return (
             <li

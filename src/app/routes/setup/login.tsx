@@ -11,14 +11,17 @@ import { LoginForm } from '@/features/auth/components/login-form';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
 import { readSetupState } from '@/features/setup/config';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 const SetupLoginRoute = () => {
   const navigate = useNavigate();
   const createdUser = readSetupState().user;
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
 
   return (
     <SetupStepGuard step={7}>
-      <SetupLayout currentStep={7} title="Login">
+      <SetupLayout currentStep={isSlave ? 6 : 7} title="Login">
         <p className="mb-6 text-sm text-slate-600">
           Sign in with the email and password from the account you just created.
         </p>

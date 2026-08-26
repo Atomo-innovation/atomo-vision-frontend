@@ -34,7 +34,7 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
   id: dto.device_id,
   name: dto.device_name,
   ip: dto.ip,
-  dns: dto.dns ?? 'atomo-master.local',
+  dns: dto.dns ?? '',
   deviceRole: dto.device_role ?? 'standalone',
   status: dto.status ?? 'Active',
   serialNo: dto.serial_no ?? '',
