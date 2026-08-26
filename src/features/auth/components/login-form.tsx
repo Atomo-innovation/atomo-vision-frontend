@@ -122,15 +122,7 @@ export const LoginForm = ({ onSuccess, defaultEmail = '' }: LoginFormProps) => {
               Log in
             </Button>
           </div>
-          <p className="mt-4 text-center text-sm text-slate-600">
-            Don&apos;t have an account?{' '}
-            <Link
-              to={paths.setup.user.getHref()}
-              className="font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700"
-            >
-              Create new account
-            </Link>
-          </p>
+
         </>
       )}
     </Form>

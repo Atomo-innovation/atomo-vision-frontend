@@ -8,16 +8,19 @@ import { paths } from '@/config/paths';
 import { CompanyAddressForm } from '@/features/company-address/components/company-address-form';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 const SetupCompanyAddressRoute = () => {
   const navigate = useNavigate();
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
 
   return (
-    <SetupStepGuard step={4}>
-      <SetupLayout currentStep={4} title="Company Address">
+    <SetupStepGuard step={5}>
+      <SetupLayout currentStep={5} title="Company Address">
         <CompanyAddressForm
           onBack={() => navigate(paths.setup.companyBranch.getHref())}
-          onSuccess={() => navigate(paths.setup.user.getHref())}
+          onSuccess={() => navigate(isSlave ? paths.setup.login.getHref() : paths.setup.user.getHref())}
         />
       </SetupLayout>
     </SetupStepGuard>

@@ -1,4 +1,9 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 import { MutationConfig, QueryConfig } from '@/lib/react-query';
@@ -8,8 +13,10 @@ import {
 } from '@/types/api';
 
 const unwrapList = (
-  response: DeviceModelSubscriptionDto[] | { data?: DeviceModelSubscriptionDto[] },
-) => (Array.isArray(response) ? response : (response.data ?? []));
+  response:
+    | DeviceModelSubscriptionDto[]
+    | { data?: DeviceModelSubscriptionDto[] },
+) => (Array.isArray(response) ? response : response.data ?? []);
 
 export const getModelSubscriptions = async (
   deviceId: string,
@@ -66,20 +73,26 @@ export const useCreateModelSubscription = () => {
   return useMutation({
     mutationFn: createModelSubscription,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['devices', 'subscriptions'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'subscriptions'],
+      });
     },
   });
 };
 
 export const useUpdateModelSubscription = (
-  options: { mutationConfig?: MutationConfig<typeof updateModelSubscription> } = {},
+  options: {
+    mutationConfig?: MutationConfig<typeof updateModelSubscription>;
+  } = {},
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     ...options.mutationConfig,
     mutationFn: updateModelSubscription,
     onSuccess: (...args) => {
-      void queryClient.invalidateQueries({ queryKey: ['devices', 'subscriptions'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'subscriptions'],
+      });
       options.mutationConfig?.onSuccess?.(...args);
     },
   });

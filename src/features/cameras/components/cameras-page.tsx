@@ -1,25 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { Plus, Server, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
 import { useAddCamera } from '@/features/cameras/add/api/add-camera';
 import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { AddCameraDialog } from '@/features/cameras/add/components/add-camera-dialog';
 import type { AddCameraInput } from '@/features/cameras/add/components/add-camera-form';
-import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { useDeleteCamera } from '@/features/cameras/adopted/api/delete-camera';
-import {
-  AdoptedCameras,
-  type AdoptedCamera,
-} from '@/features/cameras/adopted/components/adopted-cameras';
+import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
+import { BatchDeleteDialog } from '@/features/cameras/adopted/components/batch-delete-dialog';
 import { CameraDetailsDrawer } from '@/features/cameras/adopted/components/camera-details-drawer';
+import { CameraManagementCard } from '@/features/cameras/adopted/components/camera-management-card';
+import { CameraTableView } from '@/features/cameras/adopted/components/camera-table-view';
+import {
+  CameraManagementHeader,
+  type ManagementViewMode,
+} from '@/features/cameras/components/camera-management-header';
 import { ConnectCameraForm } from '@/features/cameras/connect/components/connect-camera-form';
 import { useScanNetwork } from '@/features/cameras/discover/api/scan-network';
 import {
   DiscoverCameras,
   type DiscoveredCamera,
 } from '@/features/cameras/discover/components/discover-cameras';
-import { CameraLiveDialog } from '@/features/cameras/live/components/camera-live-dialog';
+import { useLocalStorage } from '@/hooks/use-local-storage';
 
 const formatElapsed = (seconds: number) => {
   const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
@@ -28,25 +34,48 @@ const formatElapsed = (seconds: number) => {
   return `${h}:${m}:${s}`;
 };
 
-export const CamerasPage = () => {
+export const CamerasPage: React.FC = () => {
   const { addNotification } = useNotifications();
   const devicesQuery = useCameraDevices();
-  const cameraDevices = devicesQuery.data ?? [];
+  const cameraDevices = useMemo(
+    () => devicesQuery.data ?? [],
+    [devicesQuery.data],
+  );
+
   const [selectedCompanyDeviceId, setSelectedCompanyDeviceId] = useState('');
   const adoptedQuery = useAdoptedCameras({
     companyDeviceId: selectedCompanyDeviceId || undefined,
     queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
   });
+
   const scanNetwork = useScanNetwork();
   const addCamera = useAddCamera();
   const deleteCamera = useDeleteCamera();
 
-  const cameras = adoptedQuery.data ?? [];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const rawCameras = useMemo(
+    () => adoptedQuery.data ?? [],
+    [adoptedQuery.data],
+  );
+
+  // Local View Mode & Filter State
+  const [viewMode, setViewMode] = useLocalStorage<ManagementViewMode>(
+    'atomo_camera_management_view',
+    'table',
+  );
+  const [selectedRoom, setSelectedRoom] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Multi-Select Checkbox State
+  const [selectedCameraIds, setSelectedCameraIds] = useState<Set<string>>(
+    new Set(),
+  );
+  const [isBatchDeleteDialogOpen, setIsBatchDeleteDialogOpen] = useState(false);
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false);
+
+  // Drawers and Dialogs
   const [detailsCamera, setDetailsCamera] = useState<AdoptedCamera | null>(
     null,
   );
-  const [liveCamera, setLiveCamera] = useState<AdoptedCamera | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [devices, setDevices] = useState<DiscoveredCamera[]>([]);
   const [showHidden, setShowHidden] = useState(false);
@@ -59,13 +88,12 @@ export const CamerasPage = () => {
   const [connectDevice, setConnectDevice] = useState<DiscoveredCamera | null>(
     null,
   );
-  const [addDefaults, setAddDefaults] = useState({
-    name: '',
-  });
+  const [addDefaults, setAddDefaults] = useState({ name: '' });
 
   const scanTimer = useRef<number | null>(null);
   const elapsedTimer = useRef<number | null>(null);
 
+  // Auto-select first device
   useEffect(() => {
     if (selectedCompanyDeviceId) return;
     const firstDeviceId = cameraDevices[0]?.companyDeviceId;
@@ -74,16 +102,10 @@ export const CamerasPage = () => {
     }
   }, [cameraDevices, selectedCompanyDeviceId]);
 
+  // Clear selections when device changes
   useEffect(() => {
-    setSelectedId(null);
+    setSelectedCameraIds(new Set());
   }, [selectedCompanyDeviceId]);
-
-  useEffect(() => {
-    const firstCameraId = adoptedQuery.data?.[0]?.id;
-    if (!selectedId && firstCameraId) {
-      setSelectedId(firstCameraId);
-    }
-  }, [adoptedQuery.data, selectedId]);
 
   const clearScanTimers = () => {
     if (scanTimer.current) window.clearInterval(scanTimer.current);
@@ -94,12 +116,155 @@ export const CamerasPage = () => {
 
   useEffect(() => () => clearScanTimers(), []);
 
+  // Distinct room names
+  const rooms = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of rawCameras) {
+      const r = c.room?.trim() || c.zone?.trim();
+      if (r) set.add(r);
+    }
+    return Array.from(set);
+  }, [rawCameras]);
+
+  // Filtered cameras based on search and room
+  const filteredCameras = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rawCameras.filter((cam) => {
+      // Room Filter
+      if (selectedRoom) {
+        const camRoom = cam.room?.trim() || cam.zone?.trim() || 'General';
+        if (camRoom.toLowerCase() !== selectedRoom.toLowerCase()) {
+          return false;
+        }
+      }
+
+      // Search Query Filter
+      if (q) {
+        const matchName = cam.name?.toLowerCase().includes(q);
+        const matchRoom = cam.room?.toLowerCase().includes(q);
+        const matchZone = cam.zone?.toLowerCase().includes(q);
+        const matchDept = cam.department?.toLowerCase().includes(q);
+        const matchMfr = cam.manufacturer?.toLowerCase().includes(q);
+        const matchModel = cam.model?.toLowerCase().includes(q);
+        const matchRtsp = cam.rtspUrl?.toLowerCase().includes(q);
+        if (
+          !matchName &&
+          !matchRoom &&
+          !matchZone &&
+          !matchDept &&
+          !matchMfr &&
+          !matchModel &&
+          !matchRtsp
+        ) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [rawCameras, selectedRoom, searchQuery]);
+
+  // Counts for status
+  const onlineCount = useMemo(
+    () => rawCameras.filter((c) => c.status === 'Online').length,
+    [rawCameras],
+  );
+  const alertCount = useMemo(
+    () => rawCameras.filter((c) => c.status === 'Error').length,
+    [rawCameras],
+  );
+
+  // Multi-Select Handlers
+  const handleToggleSelectCamera = (id: string) => {
+    setSelectedCameraIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = () => {
+    if (filteredCameras.length === 0) return;
+    const allSelected = filteredCameras.every((c) =>
+      selectedCameraIds.has(c.id),
+    );
+    if (allSelected) {
+      // Deselect all
+      setSelectedCameraIds(new Set());
+    } else {
+      // Select all visible filtered cameras
+      setSelectedCameraIds(new Set(filteredCameras.map((c) => c.id)));
+    }
+  };
+
+  // Selected cameras list
+  const selectedCamerasList = useMemo(
+    () => rawCameras.filter((c) => selectedCameraIds.has(c.id)),
+    [rawCameras, selectedCameraIds],
+  );
+
+  // Batch Delete Execution
+  const handleExecuteBatchDelete = async () => {
+    if (selectedCamerasList.length === 0) return;
+    setIsBatchDeleting(true);
+
+    try {
+      await Promise.all(
+        selectedCamerasList.map((cam) => deleteCamera.mutateAsync(cam.id)),
+      );
+
+      addNotification({
+        type: 'success',
+        title: 'Cameras Deleted',
+        message: `Successfully removed ${selectedCamerasList.length} cameras.`,
+      });
+
+      setSelectedCameraIds(new Set());
+      setIsBatchDeleteDialogOpen(false);
+    } catch (error) {
+      addNotification({
+        type: 'error',
+        title: 'Batch Deletion Failed',
+        message: 'Some cameras could not be removed. Please try again.',
+      });
+    } finally {
+      setIsBatchDeleting(false);
+    }
+  };
+
+  // Single Delete Execution
+  const handleExecuteSingleDelete = (camera: AdoptedCamera) => {
+    if (
+      !window.confirm(
+        `Delete camera "${camera.name}"? This action cannot be undone.`,
+      )
+    )
+      return;
+    deleteCamera.mutate(camera.id, {
+      onSuccess: () => {
+        if (detailsCamera?.id === camera.id) setDetailsCamera(null);
+        setSelectedCameraIds((prev) => {
+          const next = new Set(prev);
+          next.delete(camera.id);
+          return next;
+        });
+        addNotification({
+          type: 'success',
+          title: 'Camera deleted',
+          message: `${camera.name} was removed.`,
+        });
+      },
+    });
+  };
+
   const openAdd = (defaults?: { name: string }) => {
     if (cameraDevices.length === 0) {
       addNotification({
         type: 'error',
         title: 'Add a device first',
-        message: 'Cameras are attached to a device. Add a device, then add cameras.',
+        message:
+          'Cameras are attached to a device. Add a device, then add cameras.',
       });
       return;
     }
@@ -151,96 +316,184 @@ export const CamerasPage = () => {
   const handleSave = (values: AddCameraInput) => {
     addCamera.mutate(values, {
       onSuccess: (camera) => {
-        setSelectedId(camera.id);
         addNotification({
           type: 'success',
           title: 'Camera saved',
-          message: `${camera.name} was added.`,
+          message: `${camera.name} was added successfully.`,
         });
         setAddOpen(false);
       },
     });
   };
 
-  const handleDelete = (camera: AdoptedCamera) => {
-    if (!window.confirm(`Delete ${camera.name}?`)) return;
-    deleteCamera.mutate(camera.id, {
-      onSuccess: () => {
-        if (selectedId === camera.id) setSelectedId(null);
-        if (detailsCamera?.id === camera.id) setDetailsCamera(null);
-        addNotification({
-          type: 'success',
-          title: 'Camera deleted',
-          message: `${camera.name} was removed.`,
-        });
-      },
-    });
-  };
-
   if (devicesQuery.isLoading || adoptedQuery.isLoading) {
     return (
-      <div className="flex justify-center px-6 py-16">
+      <div className="flex min-h-[400px] items-center justify-center p-8">
         <Spinner size="lg" />
       </div>
     );
   }
 
   return (
-    <div className="px-6 py-6 sm:px-8">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Cameras
-          </p>
-          <span className="text-slate-300" aria-hidden>
-            /
-          </span>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Camera list
-          </h1>
-        </div>
-        <label className="block min-w-[220px] text-sm">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">
-            Device
-          </span>
-          <select
-            className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400 disabled:bg-slate-50 disabled:text-slate-400"
-            value={selectedCompanyDeviceId}
-            disabled={cameraDevices.length === 0}
-            onChange={(e) => setSelectedCompanyDeviceId(e.target.value)}
-          >
-            {cameraDevices.length === 0 ? (
-              <option value="">No devices — add one first</option>
-            ) : (
-              cameraDevices.map((device) => (
-                <option
-                  key={device.companyDeviceId}
-                  value={device.companyDeviceId}
-                >
-                  {device.name}
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-      </div>
+    <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
+      {/* ────────────────────────────────────────────────────────
+          1. Camera Management Header with Dual View Toggle
+          ──────────────────────────────────────────────────────── */}
+      <CameraManagementHeader
+        cameraCount={rawCameras.length}
+        onlineCount={onlineCount}
+        alertCount={alertCount}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        selectedDeviceId={selectedCompanyDeviceId}
+        onDeviceChange={setSelectedCompanyDeviceId}
+        devices={cameraDevices}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        selectedRoom={selectedRoom}
+        onRoomChange={setSelectedRoom}
+        rooms={rooms}
+        onAddCamera={() => openAdd()}
+      />
 
-      <div className="space-y-6">
-        <AdoptedCameras
-          cameras={cameras}
-          selectedId={selectedId}
-          canAdd={cameraDevices.length > 0}
-          emptyMessage={
-            cameraDevices.length === 0
-              ? 'Add a device first. Cameras are listed on the device they belong to.'
-              : 'No cameras on this device yet.'
-          }
-          onSelect={setSelectedId}
-          onOpenDetails={setDetailsCamera}
-          onOpenCamera={setLiveCamera}
-          onAdd={() => openAdd()}
-          onDelete={handleDelete}
-        />
+      {/* ────────────────────────────────────────────────────────
+          2. Camera Endpoints Display (Tabular View vs Camera Cards View)
+          ──────────────────────────────────────────────────────── */}
+      {filteredCameras.length === 0 ? (
+        /* Empty State */
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+            <Server className="size-7 text-slate-800" aria-hidden="true" />
+          </div>
+          <h3 className="mt-4 text-base font-bold text-slate-900">
+            {selectedRoom
+              ? `No cameras found in ${selectedRoom}`
+              : searchQuery
+                ? 'No matching cameras'
+                : cameraDevices.length === 0
+                  ? 'Add a Device First'
+                  : 'No Cameras Configured'}
+          </h3>
+          <p className="mt-1 max-w-md text-xs font-medium text-slate-500">
+            {selectedRoom || searchQuery
+              ? 'Try changing your search or room filter criteria.'
+              : 'Add network RTSP cameras or run a network scan to manage your devices.'}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            {selectedRoom || searchQuery ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedRoom('');
+                  setSearchQuery('');
+                }}
+                className="border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Clear Filters
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => openAdd()}
+              disabled={cameraDevices.length === 0}
+              className="bg-slate-900 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
+            >
+              <Plus className="mr-1 size-3.5" aria-hidden="true" />
+              Add New Camera
+            </Button>
+          </div>
+        </div>
+      ) : viewMode === 'table' ? (
+        /* Tabular View with Master & Row Checkboxes */
+        <section aria-label="Tabular Camera View">
+          <CameraTableView
+            cameras={filteredCameras}
+            selectedCameraIds={selectedCameraIds}
+            onToggleSelectCamera={handleToggleSelectCamera}
+            onToggleSelectAll={handleToggleSelectAll}
+            onEditCamera={setDetailsCamera}
+            onDeleteCamera={handleExecuteSingleDelete}
+            onAddCamera={() => openAdd()}
+          />
+        </section>
+      ) : (
+        /* Camera Cards View with Checkboxes and Quick Edit/Delete */
+        <section aria-label="Camera Cards Grid View">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredCameras.map((camera) => (
+              <CameraManagementCard
+                key={camera.id}
+                camera={camera}
+                isSelected={selectedCameraIds.has(camera.id)}
+                onToggleSelect={handleToggleSelectCamera}
+                onEdit={setDetailsCamera}
+                onDelete={handleExecuteSingleDelete}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ────────────────────────────────────────────────────────
+          3. Floating Multi-Select Batch Actions Bar
+          ──────────────────────────────────────────────────────── */}
+      {selectedCameraIds.size > 0 ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+          <div className="pointer-events-auto flex items-center gap-3.5 rounded-2xl border border-slate-800 bg-slate-900/95 px-5 py-3 text-white shadow-[0_12px_36px_-6px_rgba(0,0,0,0.4)] backdrop-blur-md duration-200 animate-in slide-in-from-bottom-5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+              <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500 font-mono text-[11px] font-bold text-slate-950 shadow-sm">
+                {selectedCameraIds.size}
+              </span>
+              <span>
+                camera{selectedCameraIds.size === 1 ? '' : 's'} selected
+              </span>
+            </div>
+
+            <div className="h-4 w-px bg-slate-700" />
+
+            <button
+              type="button"
+              onClick={handleToggleSelectAll}
+              className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800 hover:text-white active:scale-[0.96]"
+            >
+              {filteredCameras.every((c) => selectedCameraIds.has(c.id))
+                ? 'Deselect All'
+                : 'Select All'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedCameraIds(new Set())}
+              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white active:scale-[0.96]"
+              title="Clear selection"
+              aria-label="Clear selection"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => setIsBatchDeleteDialogOpen(true)}
+              className="ml-1 bg-red-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-transform hover:bg-red-500 active:scale-[0.96]"
+            >
+              <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
+              Delete Selected ({selectedCameraIds.size})
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ────────────────────────────────────────────────────────
+          4. Network Discovery Section
+          ──────────────────────────────────────────────────────── */}
+      <section className="pt-2">
         <DiscoverCameras
           devices={devices}
           showHidden={showHidden}
@@ -255,21 +508,41 @@ export const CamerasPage = () => {
           onConnect={setConnectDevice}
           onToggleHidden={(id) =>
             setDevices((prev) =>
-              prev.map((d) =>
-                d.id === id ? { ...d, hidden: !d.hidden } : d,
-              ),
+              prev.map((d) => (d.id === id ? { ...d, hidden: !d.hidden } : d)),
             )
           }
         />
-      </div>
+      </section>
 
+      {/* ────────────────────────────────────────────────────────
+          5. Dialogs, Modals, and Drawers
+          ──────────────────────────────────────────────────────── */}
+
+      {/* Multi-Select Batch Delete Confirmation Dialog */}
+      <BatchDeleteDialog
+        open={isBatchDeleteDialogOpen}
+        cameras={selectedCamerasList}
+        onClose={() => setIsBatchDeleteDialogOpen(false)}
+        onConfirm={handleExecuteBatchDelete}
+        isDeleting={isBatchDeleting}
+      />
+
+      {/* Camera Details & Edit Drawer */}
       <CameraDetailsDrawer
         camera={detailsCamera}
         open={Boolean(detailsCamera)}
         onClose={() => setDetailsCamera(null)}
-        onDeleted={() => setDetailsCamera(null)}
+        onDeleted={() => {
+          setDetailsCamera(null);
+          setSelectedCameraIds((prev) => {
+            const next = new Set(prev);
+            if (detailsCamera) next.delete(detailsCamera.id);
+            return next;
+          });
+        }}
       />
 
+      {/* Connect Discovered Camera Form */}
       <ConnectCameraForm
         open={Boolean(connectDevice)}
         deviceId={connectDevice?.id ?? ''}
@@ -277,14 +550,13 @@ export const CamerasPage = () => {
         onCancel={() => setConnectDevice(null)}
         onContinue={() => {
           if (!connectDevice) return;
-          const next = {
-            name: connectDevice.name,
-          };
+          const next = { name: connectDevice.name };
           setConnectDevice(null);
           openAdd(next);
         }}
       />
 
+      {/* Add Camera Dialog */}
       <AddCameraDialog
         open={addOpen}
         initialName={addDefaults.name}
@@ -292,13 +564,6 @@ export const CamerasPage = () => {
         devices={cameraDevices}
         onClose={() => setAddOpen(false)}
         onSave={handleSave}
-      />
-
-      <CameraLiveDialog
-        open={Boolean(liveCamera)}
-        camera={liveCamera}
-        onClose={() => setLiveCamera(null)}
-        onSwitchCamera={setLiveCamera}
       />
     </div>
   );

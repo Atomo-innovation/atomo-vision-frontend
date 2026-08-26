@@ -1,3 +1,5 @@
+import React from 'react';
+
 import { Button } from '@/components/ui/button';
 
 export type DiscoveredCamera = {
@@ -25,7 +27,7 @@ type DiscoverCamerasProps = {
   onToggleHidden: (id: string) => void;
 };
 
-export const DiscoverCameras = ({
+export const DiscoverCameras: React.FC<DiscoverCamerasProps> = ({
   devices,
   showHidden,
   onShowHiddenChange,
@@ -38,121 +40,152 @@ export const DiscoverCameras = ({
   onScan,
   onConnect,
   onToggleHidden,
-}: DiscoverCamerasProps) => {
+}) => {
   const visible = devices.filter((d) => showHidden || !d.hidden);
   const hiddenCount = devices.filter((d) => d.hidden).length;
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 bg-slate-50/80 px-6 py-4">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Discover Cameras
+          <h2 className="text-base font-bold tracking-wide text-slate-900">
+            Discover Network Cameras
           </h2>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Scan your network to discover available cameras.
+          <p className="mt-0.5 text-xs text-slate-500">
+            Scan your local subnet to discover ONVIF and RTSP video feeds.
           </p>
         </div>
-        <Button type="button" onClick={onScan} disabled={isScanning}>
-          Scan Network
+        <Button
+          type="button"
+          onClick={onScan}
+          disabled={isScanning}
+          className="bg-slate-900 text-xs font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95"
+        >
+          {isScanning ? 'Scanning Network...' : 'Scan Network'}
         </Button>
       </header>
 
-      <div className="space-y-4 border-b border-slate-200 px-5 py-4">
+      {/* Progress & Stat Cards */}
+      <div className="space-y-4 border-b border-slate-200 bg-white px-6 py-4">
         <div>
-          <div className="mb-1 flex items-center justify-between text-sm">
-            <span className="text-slate-600">{scanLabel}</span>
-            <strong className="text-slate-900">{scanPercent}%</strong>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-600">{scanLabel}</span>
+            <span className="font-mono font-bold text-slate-900">
+              {scanPercent}%
+            </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-2 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
             <div
-              className="h-full rounded-full bg-slate-900 transition-all"
+              className="h-full rounded-full bg-slate-900 transition-all duration-300"
               style={{ width: `${scanPercent}%` }}
             />
           </div>
         </div>
+
         <ul className="grid gap-3 sm:grid-cols-3">
-          <li className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
-            <span className="block text-xs text-slate-500">IP range</span>
-            <strong className="text-slate-900">{ipRange}</strong>
+          <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <span className="block text-[11px] font-semibold text-slate-500">
+              IP Subnet
+            </span>
+            <strong className="font-mono text-sm text-slate-900">
+              {ipRange}
+            </strong>
           </li>
-          <li className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
-            <span className="block text-xs text-slate-500">Found</span>
-            <strong className="text-slate-900">{foundCount}</strong>
+          <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <span className="block text-[11px] font-semibold text-slate-500">
+              Cameras Found
+            </span>
+            <strong className="font-mono text-sm text-emerald-600">
+              {foundCount}
+            </strong>
           </li>
-          <li className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
-            <span className="block text-xs text-slate-500">Elapsed</span>
-            <strong className="text-slate-900">{elapsed}</strong>
+          <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <span className="block text-[11px] font-semibold text-slate-500">
+              Scan Duration
+            </span>
+            <strong className="font-mono text-sm text-slate-700">
+              {elapsed}
+            </strong>
           </li>
         </ul>
       </div>
 
-      <div className="px-5 py-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-slate-900">
-            Discovered Cameras
+      {/* Discovered Cameras Table */}
+      <div className="px-6 py-5">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-bold tracking-wide text-slate-900">
+            Discovered Feed Results
           </h3>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            Show Hidden Devices
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
             <input
               type="checkbox"
               checked={showHidden}
               onChange={(e) => onShowHiddenChange(e.target.checked)}
-              className="size-4 rounded border-slate-300"
+              className="size-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
             />
+            Show Hidden Devices
           </label>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="w-full min-w-[640px] text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] uppercase tracking-wider text-slate-600">
               <tr>
-                <th className="px-4 py-2">Name</th>
-                <th className="px-4 py-2">Manufacturer / Model</th>
-                <th className="px-4 py-2">IP Address</th>
-                <th className="px-4 py-2">Provider</th>
-                <th className="px-4 py-2">Actions</th>
+                <th className="px-4 py-3 font-semibold">Name</th>
+                <th className="px-4 py-3 font-semibold">
+                  Manufacturer / Model
+                </th>
+                <th className="px-4 py-3 font-semibold">IP Address</th>
+                <th className="px-4 py-3 font-semibold">Protocol</th>
+                <th className="px-4 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {visible.length === 0 ? (
                 <tr>
                   <td
                     colSpan={5}
-                    className="px-4 py-8 text-center text-slate-500"
+                    className="px-4 py-10 text-center text-xs font-medium text-slate-500"
                   >
-                    No cameras found
+                    No cameras discovered on this subnet. Click &ldquo;Scan
+                    Network&rdquo; to probe network feeds.
                   </td>
                 </tr>
               ) : (
                 visible.map((device) => (
-                  <tr key={device.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                  <tr
+                    key={device.id}
+                    className="transition-colors hover:bg-slate-50"
+                  >
+                    <td className="px-4 py-3.5 font-bold text-slate-900">
                       {device.name}
                       {device.hidden ? (
-                        <span className="ml-2 text-xs text-slate-400">
+                        <span className="ml-2 font-mono text-[10px] font-normal text-slate-400">
                           (hidden)
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      <div className="font-medium">{device.manufacturer}</div>
-                      <div className="text-xs text-slate-500">
+                    <td className="px-4 py-3.5 text-slate-700">
+                      <div className="font-semibold text-slate-800">
+                        {device.manufacturer}
+                      </div>
+                      <div className="font-mono text-[11px] text-slate-500">
                         {device.model}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-700">
+                    <td className="px-4 py-3.5 font-mono font-medium text-slate-900">
                       {device.ip}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3.5 font-mono font-semibold text-emerald-700">
                       {device.provider}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-2">
+                    <td className="px-4 py-3.5 text-right">
+                      <div className="flex flex-wrap justify-end gap-2">
                         <Button
                           type="button"
                           size="sm"
                           onClick={() => onConnect(device)}
+                          className="h-8 bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800"
                         >
                           Connect
                         </Button>
@@ -161,6 +194,7 @@ export const DiscoverCameras = ({
                           size="sm"
                           variant="outline"
                           onClick={() => onToggleHidden(device.id)}
+                          className="h-8 border-slate-200 text-xs text-slate-700 hover:bg-slate-100"
                         >
                           {device.hidden ? 'Unhide' : 'Hide'}
                         </Button>
@@ -173,9 +207,9 @@ export const DiscoverCameras = ({
           </table>
         </div>
 
-        <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-          <span>Showing {visible.length} devices</span>
-          <span>Hide {hiddenCount} devices</span>
+        <footer className="mt-3.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-slate-500">
+          <span>Showing {visible.length} discovered devices</span>
+          <span>{hiddenCount} devices hidden</span>
         </footer>
       </div>
     </section>

@@ -10,15 +10,22 @@ import { paths } from '@/config/paths';
 import { LoginForm } from '@/features/auth/components/login-form';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
-import { readSetupState } from '@/features/setup/config';
+import { readSetupState, readSetupProgress } from '@/features/setup/config';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 const SetupLoginRoute = () => {
   const navigate = useNavigate();
   const createdUser = readSetupState().user;
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const setupState = readSetupState();
+  const localRole = setupState.device?.deviceRole;
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client' || localRole === 'slave' || localRole === 'client';
+  const progress = readSetupProgress();
+  const isReturningUser = Object.keys(progress).length === 0;
 
   return (
-    <SetupStepGuard step={6}>
-      <SetupLayout currentStep={6} title="Login">
+    <SetupStepGuard step={7}>
+      <SetupLayout currentStep={isSlave ? 6 : 7} title="Login" hideStepper={isReturningUser}>
         <p className="mb-6 text-sm text-slate-600">
           Sign in with the email and password from the account you just created.
         </p>
@@ -30,32 +37,18 @@ const SetupLoginRoute = () => {
           }}
         />
 
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-4"
-          onClick={() => navigate(paths.setup.user.getHref())}
-        >
-          Back
-        </Button>
+        {!isReturningUser && (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4"
+            onClick={() => navigate(isSlave ? paths.setup.companyAddress.getHref() : paths.setup.user.getHref())}
+          >
+            Back
+          </Button>
+        )}
 
-        {import.meta.env.DEV ? (
-          <div className="mt-6 border-t border-slate-200 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() =>
-                navigate(paths.app.cameras.getHref(), { replace: true })
-              }
-            >
-              Skip to dashboard (dev)
-            </Button>
-            <p className="mt-2 text-center text-xs text-slate-500">
-              Dev only — jumps to Cameras without setup.
-            </p>
-          </div>
-        ) : null}
+
       </SetupLayout>
     </SetupStepGuard>
   );

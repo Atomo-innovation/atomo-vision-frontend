@@ -15,6 +15,7 @@ import {
   createCameraSource,
   type CameraSourceDraft,
 } from '@/features/cameras/adopted/components/camera-sources-editor';
+import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 import { cn } from '@/utils/cn';
 
 type DrawerTab = 'overview' | 'sources' | 'settings' | 'plugins';
@@ -172,7 +173,7 @@ export const CameraDetailsDrawer = ({
       <button
         type="button"
         aria-label="Close camera details"
-        className="absolute inset-0 bg-slate-900/40"
+        className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-150"
         onClick={onClose}
       />
 
@@ -180,13 +181,13 @@ export const CameraDetailsDrawer = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="camera-drawer-title"
-        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col bg-white shadow-xl"
+        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col border-l border-slate-200/80 bg-white shadow-2xl duration-200 animate-in slide-in-from-right"
       >
-        <div className="shrink-0 border-b border-slate-200">
-          <header className="flex items-center gap-3 px-5 py-4">
+        <div className="shrink-0 border-b border-slate-200/80 bg-slate-50/50">
+          <header className="flex items-center gap-3 px-6 py-4">
             <h2
               id="camera-drawer-title"
-              className="min-w-0 flex-1 truncate text-lg font-semibold text-slate-900"
+              className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-slate-900"
             >
               {camera.name}
             </h2>
@@ -195,13 +196,13 @@ export const CameraDetailsDrawer = ({
               onClick={onClose}
               title="Close"
               aria-label="Close"
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-400 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.95]"
             >
-              <X className="size-5" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           </header>
 
-          <nav className="flex px-2">
+          <nav className="flex px-3" aria-label="Camera drawer tabs">
             {tabs.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -211,13 +212,13 @@ export const CameraDetailsDrawer = ({
                   type="button"
                   onClick={() => setTab(item.id)}
                   className={cn(
-                    'flex flex-1 flex-col items-center gap-1.5 px-2 pb-3 pt-1 text-xs font-medium transition-colors',
+                    'flex flex-1 flex-col items-center gap-1.5 px-2 pb-3 pt-1.5 text-xs font-semibold tracking-tight transition-[color,border-color] duration-150',
                     active
                       ? 'border-b-2 border-slate-900 text-slate-900'
-                      : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800',
+                      : 'border-b-2 border-transparent text-slate-400 hover:text-slate-700',
                   )}
                 >
-                  <Icon className="size-4" aria-hidden />
+                  <Icon className="size-4" aria-hidden="true" />
                   {item.label}
                 </button>
               );
@@ -228,12 +229,22 @@ export const CameraDetailsDrawer = ({
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           {tab === 'overview' ? (
             <div className="space-y-5">
-              <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-900">
-                <span className="absolute left-3 top-3 text-xs text-white/90">
+              <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-950 shadow-inner">
+                <StreamPlayer
+                  camera={camera}
+                  protocol="WebRTC"
+                  quality="High"
+                  showControls={false}
+                  showTelemetry={false}
+                  autoPlay={true}
+                  muted={true}
+                  className="size-full"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/20" />
+                <span className="pointer-events-none absolute left-3 top-3 text-xs text-white/90 drop-shadow-md">
                   {now}
                 </span>
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
-                <span className="absolute bottom-3 left-3 text-sm font-semibold tracking-wide text-white">
+                <span className="pointer-events-none absolute bottom-3 left-3 text-sm font-semibold tracking-wide text-white drop-shadow-md">
                   {camera.manufacturer.toLowerCase().includes('tp-link')
                     ? 'tapo'
                     : camera.manufacturer}

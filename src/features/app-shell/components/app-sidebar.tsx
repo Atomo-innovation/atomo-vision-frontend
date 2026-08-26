@@ -1,4 +1,5 @@
-import { Camera, Cpu, Home, Settings } from 'lucide-react';
+import { Camera, Cpu, Home, Radio, Settings, ShieldCheck } from 'lucide-react';
+import React from 'react';
 import { NavLink } from 'react-router';
 
 import { paths } from '@/config/paths';
@@ -28,14 +29,26 @@ const navItems = [
   },
 ] as const;
 
-export const AppSidebar = () => {
+export const AppSidebar: React.FC = () => {
   return (
-    <aside className="flex h-screen w-60 shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white">
-      <div className="flex h-16 shrink-0 items-center border-b border-slate-200 px-5">
+    <aside className="flex h-screen w-64 shrink-0 select-none flex-col overflow-hidden border-r border-slate-200/80 bg-white shadow-[1px_0_4px_0_rgba(0,0,0,0.02)]">
+      {/* Brand Header */}
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-5">
         <AtomoLogo className="text-slate-900" />
+        <span className="flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 shadow-sm">
+          <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]" />
+          LIVE
+        </span>
       </div>
 
-      <nav aria-label="App" className="flex flex-1 flex-col gap-1 p-3">
+      {/* Main Navigation Links */}
+      <nav
+        aria-label="App Navigation"
+        className="flex flex-1 flex-col gap-1.5 p-3.5"
+      >
+        <div className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+          Console Navigation
+        </div>
         {navItems.map((item) => {
           const Icon = item.icon;
 
@@ -46,19 +59,58 @@ export const AppSidebar = () => {
               end={item.to === paths.app.home.getHref()}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                  'group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold tracking-tight transition-[transform,background-color,color,box-shadow] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2',
                   isActive
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                    ? 'bg-slate-900 text-white shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.14)] ring-1 ring-slate-900'
+                    : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900',
                 )
               }
             >
-              <Icon className="size-4 shrink-0" aria-hidden />
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  <Icon
+                    className={cn(
+                      'size-4.5 shrink-0 transition-colors duration-150',
+                      isActive
+                        ? 'text-white'
+                        : 'text-slate-500 group-hover:text-slate-900',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="flex-1">{item.label}</span>
+                  {isActive ? (
+                    <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                  ) : null}
+                </>
+              )}
             </NavLink>
           );
         })}
       </nav>
+
+      {/* Bottom Status Card */}
+      <div className="border-t border-slate-200/80 bg-slate-50/70 p-3.5">
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200/90 bg-white p-3 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)]">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white shadow-sm">
+            <ShieldCheck
+              className="size-4 text-emerald-400"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-bold tracking-tight text-slate-900">
+              Atomo Vision Engine
+            </p>
+            <p className="flex items-center gap-1.5 truncate text-[10px] font-medium text-slate-500">
+              <Radio
+                className="size-2.5 animate-pulse text-emerald-600"
+                aria-hidden="true"
+              />
+              <span>NVR v2.4 · WebRTC Active</span>
+            </p>
+          </div>
+        </div>
+      </div>
     </aside>
   );
 };

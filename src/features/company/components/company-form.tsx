@@ -4,7 +4,7 @@
  * Form always starts empty (no older values shown when revisiting).
  */
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -12,8 +12,15 @@ import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { FieldWrapper } from '@/components/ui/form/field-wrapper';
 import { useNotifications } from '@/components/ui/notifications';
+import { Spinner } from '@/components/ui/spinner';
+import { useCompany, useUpdateCompany } from '@/features/company/api/manage-company';
 import { useRegisterCompany } from '@/features/company/api/register-company';
-import { completeSetupStep } from '@/features/setup/config';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { completeSetupStep, readSetupState } from '@/features/setup/config';
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
+import { Company } from '@/types/api';
 
 const companySchema = z.object({
   companyName: z
@@ -72,6 +79,61 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     null,
   );
 
+  const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
+  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
+
+  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
+  const masterIp = masters?.[0]?.ip;
+
+  const masterDeviceName = masters && masters.length > 0 ? masters[0].device_name : null;
+
+  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
+    queryKey: ['master-config', masterIp, masterDeviceName],
+    queryFn: async () => {
+      const res = await axios.get(`http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`);
+      return res.data;
+    },
+    enabled: isSlave && !!masterIp && !!masterDeviceName,
+    refetchInterval: isSlave ? 3000 : false,
+  });
+
+  const masterCompanyId = masterConfig?.company_id;
+
+  const { data: exactMasterCompany, isLoading: isLoadingExactMasterCompany } = useQuery({
+    queryKey: ['exact-master-company', masterIp, masterCompanyId],
+    queryFn: async () => {
+      const res = await axios.get(`http://${masterIp}:8000/v1/companies/${masterCompanyId}`);
+      return (res.data?.data || res.data) as Company;
+    },
+    enabled: isSlave && !!masterIp && !!masterCompanyId,
+    refetchInterval: isSlave ? 3000 : false,
+  });
+
+  const setupState = readSetupState();
+  let companyId = setupState.company?.companyId;
+  const deviceId = setupState.device?.deviceId;
+
+  const { data: localCompanyData, isLoading: isLoadingCompany } = useCompany(
+    (!isSlave && companyId) ? companyId : '',
+  );
+
+  const displayedCompany = isSlave ? exactMasterCompany : localCompanyData;
+
+  useEffect(() => {
+    if (displayedCompany) {
+      resetRef.current?.({
+        companyName: displayedCompany.company_name,
+        companyDescription: displayedCompany.company_description || '',
+        contactPersonName: displayedCompany.contact_person_name || '',
+        contactPersonDesignation: displayedCompany.contact_person_designation || '',
+        contactPersonEmail: displayedCompany.contact_person_email || '',
+        contactPersonMobile: displayedCompany.contact_person_mobile_no || '',
+      });
+    }
+  }, [displayedCompany]);
+
+  const updateCompany = useUpdateCompany();
+
   const registerCompany = useRegisterCompany({
     mutationConfig: {
       onSuccess: (company, variables) => {
@@ -100,6 +162,20 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     },
   });
 
+  if (
+    isLoadingRole ||
+    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingExactMasterCompany)) ||
+    (!isSlave && companyId && isLoadingCompany)
+  ) {
+    return (
+      <div className="flex h-48 items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  const isPending = registerCompany.isPending || updateCompany.isPending;
+
   return (
     <>
       <p className="mb-6 text-sm text-slate-600">
@@ -109,7 +185,67 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
       <Form
         schema={companySchema}
         onSubmit={(values: CompanyFormInput) => {
-          registerCompany.mutate(values);
+          if (isSlave) {
+            completeSetupStep('company', {
+              company: {
+                companyId: String(displayedCompany?.company_id || ''),
+                companyName: displayedCompany?.company_name || '',
+                companyDescription: displayedCompany?.company_description || '',
+                contactPersonName: displayedCompany?.contact_person_name || '',
+                contactPersonDesignation: displayedCompany?.contact_person_designation || '',
+                contactPersonEmail: displayedCompany?.contact_person_email || '',
+                contactPersonMobile: displayedCompany?.contact_person_mobile_no || '',
+              },
+            });
+            onSuccess();
+            return;
+          }
+
+          const isSameCompany =
+            values.companyName ===
+            (displayedCompany?.company_name || setupState.company?.companyName);
+
+          if (companyId && isSameCompany) {
+            updateCompany.mutate(
+              {
+                companyId,
+                data: {
+                  company_name: values.companyName,
+                  company_description: values.companyDescription,
+                  contact_person_name: values.contactPersonName,
+                  contact_person_designation: values.contactPersonDesignation,
+                  contact_person_email: values.contactPersonEmail,
+                  contact_person_mobile_no: values.contactPersonMobile,
+                  device_id: deviceId,
+                },
+              },
+              {
+                onSuccess: (company) => {
+                  completeSetupStep('company', {
+                    company: {
+                      companyId: String(company.company_id),
+                      companyName: values.companyName,
+                      companyDescription: values.companyDescription,
+                      contactPersonName: values.contactPersonName,
+                      contactPersonDesignation: values.contactPersonDesignation,
+                      contactPersonEmail: values.contactPersonEmail,
+                      contactPersonMobile: values.contactPersonMobile,
+                    },
+                  });
+
+                  addNotification({
+                    type: 'success',
+                    title: 'Company updated',
+                    message: 'Company updated successfully.',
+                  });
+
+                  onSuccess();
+                },
+              },
+            );
+          } else {
+            registerCompany.mutate({ ...values, deviceId });
+          }
         }}
         options={{
           defaultValues: emptyCompany,
@@ -124,6 +260,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 label="Company Name"
                 error={formState.errors['companyName']}
                 registration={register('companyName')}
+                disabled={isSlave}
               />
 
               <FieldWrapper
@@ -131,7 +268,8 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 error={formState.errors['companyDescription']}
               >
                 <textarea
-                  className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={isSlave}
                   {...register('companyDescription')}
                 />
               </FieldWrapper>
@@ -145,11 +283,13 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                     label="Contact Person Name"
                     error={formState.errors['contactPersonName']}
                     registration={register('contactPersonName')}
+                    disabled={isSlave}
                   />
                   <Input
                     label="Contact Person Designation"
                     error={formState.errors['contactPersonDesignation']}
                     registration={register('contactPersonDesignation')}
+                    disabled={isSlave}
                   />
                   <Input
                     type="email"
@@ -157,6 +297,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                     error={formState.errors['contactPersonEmail']}
                     registration={register('contactPersonEmail')}
                     autoComplete="email"
+                    disabled={isSlave}
                   />
                   <Input
                     type="tel"
@@ -167,6 +308,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                     inputMode="numeric"
                     maxLength={10}
                     placeholder="10 digits"
+                    disabled={isSlave}
                   />
                 </div>
               </div>
@@ -175,7 +317,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button type="submit" isLoading={registerCompany.isPending}>
+                <Button type="submit" isLoading={isSlave ? false : isPending}>
                   Continue
                 </Button>
               </div>

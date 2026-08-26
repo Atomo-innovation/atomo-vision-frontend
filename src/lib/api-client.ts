@@ -9,7 +9,23 @@ import { useNotifications } from '@/components/ui/notifications';
 import { env } from '@/config/env';
 import { paths } from '@/config/paths';
 
-import { getAccessToken } from './auth-tokens';
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+} from './auth-tokens';
+
+const _retry = '_retry';
+
+async function refreshAuthTokens(refreshToken: string) {
+  const response = await Axios.post(
+    `${env.API_URL || ''}/v1/auth/refresh-token`,
+    { refresh_token: refreshToken },
+    { headers: { 'Content-Type': 'application/json' } },
+  );
+  return response.data;
+}
 
 function authRequestInterceptor(config: InternalAxiosRequestConfig) {
   if (config.headers) {
@@ -39,7 +55,7 @@ api.interceptors.response.use(
     return response.data;
   },
 
-  (error) => {
+  async (error) => {
     const requestUrl = String(error.config?.url ?? '');
     const method = String(error.config?.method ?? '').toUpperCase();
 
@@ -124,7 +140,43 @@ api.interceptors.response.use(
       !isSilentAuthCheck &&
       !isCurrentDevice
     ) {
-      const searchParams = new URLSearchParams();
+      // Prevent infinite refresh loops
+      if (error.config?.[_retry] === true) {
+        // Refresh token failed or not available, clear tokens and redirect to login
+        clearTokens();
+        const searchParams = new URLSearchParams(window.location.search);
+        const redirectTo =
+          searchParams.get('redirectTo') || window.location.pathname;
+        window.location.href = paths.setup.login.getHref(redirectTo);
+        return Promise.reject(error);
+      }
+
+      const refreshToken = getRefreshToken();
+      if (refreshToken) {
+        // Mark request for retry to prevent infinite loops
+        error.config[_retry] = true;
+
+        try {
+          // Attempt to refresh the access token
+          const newTokens = await refreshAuthTokens(refreshToken);
+
+          // Update tokens in localStorage
+          setTokens({
+            accessToken: newTokens.access_token,
+            refreshToken: newTokens.refresh_token || refreshToken,
+          });
+
+          // Retry the original request with new access token
+          error.config.headers.Authorization = `Bearer ${newTokens.access_token}`;
+          return api(error.config);
+        } catch (refreshError) {
+          // Refresh token failed, clear tokens and redirect to login
+          clearTokens();
+        }
+      }
+
+      // No refresh token available or refresh failed, redirect to login
+      const searchParams = new URLSearchParams(window.location.search);
       const redirectTo =
         searchParams.get('redirectTo') || window.location.pathname;
       window.location.href = paths.setup.login.getHref(redirectTo);
