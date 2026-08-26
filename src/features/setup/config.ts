@@ -222,6 +222,9 @@ const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
     case 'address':
       return Boolean(state.companyAddress?.addressId?.trim());
     case 'user':
+      if (state.deviceRole?.roleSelected && (state.device?.deviceRole === 'slave' || state.device?.deviceRole === 'client')) {
+        return true;
+      }
       return Boolean(state.user?.userId?.trim());
     default:
       return false;
@@ -289,9 +292,9 @@ export const completeSetupStep = (
     ...patch,
   };
 
-  for (let i = stepIndex + 1; i < SETUP_STEP_ORDER.length; i++) {
-    delete next[SETUP_STEP_DATA_KEYS[SETUP_STEP_ORDER[i]]];
-  }
+  // We intentionally do not delete subsequent step data here anymore.
+  // This preserves the user's input if they go back to a previous step
+  // and then navigate forward again.
 
   localStorage.setItem(SETUP_STORAGE_KEY, JSON.stringify(next));
   writeSetupProgress(progress);

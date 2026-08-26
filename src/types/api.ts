@@ -87,6 +87,7 @@ export type Company = {
 
 /** Body for POST /v1/companies */
 export type CompanyCreatePayload = {
+  device_id?: string;
   company_name: string;
   contact_person_name?: string;
   contact_person_email?: string;
@@ -111,6 +112,7 @@ export type CompanyBranch = {
 
 /** Body for POST /v1/companies/{company_id}/branches */
 export type CompanyBranchCreatePayload = {
+  device_id?: string;
   company_id: string;
   branch_name: string;
   branch_contact_person_name?: string;
@@ -139,6 +141,7 @@ export type State = {
 /** POST /v1/addresses — AddressDTO */
 export type CompanyAddress = {
   address_id: string;
+  branch_id?: string | null;
   country_id: string;
   state_id: string;
   city: string;
