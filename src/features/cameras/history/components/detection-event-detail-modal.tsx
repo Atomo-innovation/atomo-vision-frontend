@@ -11,6 +11,30 @@ type DetectionEventDetailModalProps = {
   onClose: () => void;
 };
 
+const formatBoundingBox = (bbox: unknown): string => {
+  if (!bbox) return '(—, —) → (—, —)';
+  if (Array.isArray(bbox) && bbox.length >= 4) {
+    return `(${bbox[0]}, ${bbox[1]}) → (${bbox[2]}, ${bbox[3]})`;
+  }
+  if (typeof bbox === 'object') {
+    const b = bbox as Record<string, unknown>;
+    const x1 = b.x1 ?? b.x_min ?? b.xmin ?? b.x ?? '—';
+    const y1 = b.y1 ?? b.y_min ?? b.ymin ?? b.y ?? '—';
+    const x2 =
+      b.x2 ??
+      b.x_max ??
+      b.xmax ??
+      (typeof b.x === 'number' && typeof b.w === 'number' ? b.x + b.w : '—');
+    const y2 =
+      b.y2 ??
+      b.y_max ??
+      b.ymax ??
+      (typeof b.y === 'number' && typeof b.h === 'number' ? b.y + b.h : '—');
+    return `(${x1}, ${y1}) → (${x2}, ${y2})`;
+  }
+  return '(—, —) → (—, —)';
+};
+
 /** Renders the raw event payload (result JSON) as a readable key/value list */
 const ResultPayload: React.FC<{ event: DetectionEventDto }> = ({ event }) => {
   const result = event.result;
@@ -59,8 +83,7 @@ const ResultPayload: React.FC<{ event: DetectionEventDto }> = ({ event }) => {
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="font-mono text-[10px] tabular-nums text-slate-500">
-                    ({det.bbox?.x1 ?? '—'}, {det.bbox?.y1 ?? '—'}) → (
-                    {det.bbox?.x2 ?? '—'}, {det.bbox?.y2 ?? '—'})
+                    {formatBoundingBox(det.bbox)}
                   </span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-slate-700">
                     {typeof det.confidence === 'number'

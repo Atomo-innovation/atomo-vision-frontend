@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DetectionEvent } from '../../types/detection-types';
-import { detectionWebSocketService } from '../detection-websocket-service';
+import {
+  detectionWebSocketService,
+  parseBoundingBox,
+} from '../detection-websocket-service';
 
 // Mock WebSocket
 class MockWebSocket {
@@ -234,5 +237,134 @@ describe('Detection WebSocket Service', () => {
 
     unsub1();
     unsub2();
+  });
+
+  it('correctly parses pixel array bbox [997, 137, 1336, 507] from topic person.detection', async () => {
+    let receivedEvent: DetectionEvent | null = null;
+    const unsub = detectionWebSocketService.subscribeCamera('Cam-1', (evt) => {
+      receivedEvent = evt;
+    });
+
+    vi.advanceTimersByTime(20);
+    const wsInstance = MockWebSocket.instances[0];
+
+    wsInstance.emitMessage({
+      topic: 'person.detection',
+      camera_id: 'Cam-1',
+      detections: [
+        {
+          class_id: 0,
+          class_name: 'person',
+          confidence: 0.7914,
+          bbox: [997, 137, 1336, 507],
+        },
+      ],
+    });
+
+    expect(receivedEvent).toBeDefined();
+    const event = receivedEvent as unknown as DetectionEvent;
+    expect(event?.topic).toBe('person.detection');
+    expect(event?.detections.length).toBe(1);
+    expect(event?.detections[0].class_name).toBe('person');
+    expect(event?.detections[0].confidence).toBe(0.7914);
+    expect(event?.detections[0].bbox).toEqual({
+      x1: 997,
+      y1: 137,
+      x2: 1336,
+      y2: 507,
+    });
+
+    unsub();
+  });
+
+  it('correctly normalizes ratio array bbox [0.5, 0.2, 0.8, 0.6] based on frame dimensions', () => {
+    const parsed = parseBoundingBox([0.5, 0.2, 0.8, 0.6], 1920, 1080);
+    expect(parsed).toEqual({
+      x1: 960,
+      y1: 216,
+      x2: 1536,
+      y2: 648,
+    });
+  });
+
+  it('handles object bounding boxes with x, y, w, h format', () => {
+    const parsed = parseBoundingBox({ x: 100, y: 150, w: 200, h: 300 });
+    expect(parsed).toEqual({
+      x1: 100,
+      y1: 150,
+      x2: 300,
+      y2: 450,
+    });
+  });
+
+  it('clears stale detections after the balanced default timeout (1200ms)', async () => {
+    let latestEvent: DetectionEvent | null = null;
+    // Do NOT call setStaleTimeout — rely on the new 1200ms default
+    const unsub = detectionWebSocketService.subscribeCamera('Cam-1', (evt) => {
+      latestEvent = evt;
+    });
+
+    vi.advanceTimersByTime(20);
+    const wsInstance = MockWebSocket.instances[0];
+
+    wsInstance.emitMessage({
+      camera_id: 'Cam-1',
+      frame: { id: 500, timestamp: 1720000001.0, width: 1920, height: 1080 },
+      detections: [
+        {
+          class_id: 0,
+          class_name: 'person',
+          confidence: 0.92,
+          bbox: { x1: 100, y1: 100, x2: 300, y2: 400 },
+        },
+      ],
+    });
+
+    expect((latestEvent as DetectionEvent | null)?.detections.length).toBe(1);
+
+    // Advance 1201ms — should trigger stale clearance with 1200ms default
+    vi.advanceTimersByTime(1201);
+
+    expect((latestEvent as DetectionEvent | null)?.detections.length).toBe(0);
+
+    unsub();
+  });
+
+  it('delivers low-confidence detections to listeners (filtering is overlay-side)', async () => {
+    const receivedEvents: DetectionEvent[] = [];
+    const unsub = detectionWebSocketService.subscribeCamera('Cam-1', (evt) => {
+      if (evt) receivedEvents.push(evt);
+    });
+
+    vi.advanceTimersByTime(20);
+    const wsInstance = MockWebSocket.instances[0];
+
+    // Send a detection with very low confidence (0.15)
+    wsInstance.emitMessage({
+      camera_id: 'Cam-1',
+      frame: { id: 600, timestamp: 1720000002.0, width: 1920, height: 1080 },
+      detections: [
+        {
+          class_id: 0,
+          class_name: 'person',
+          confidence: 0.15,
+          bbox: { x1: 50, y1: 50, x2: 200, y2: 300 },
+        },
+        {
+          class_id: 1,
+          class_name: 'car',
+          confidence: 0.88,
+          bbox: { x1: 500, y1: 200, x2: 800, y2: 500 },
+        },
+      ],
+    });
+
+    // Service should deliver ALL detections — filtering is the overlay's job
+    expect(receivedEvents.length).toBe(1);
+    expect(receivedEvents[0].detections.length).toBe(2);
+    expect(receivedEvents[0].detections[0].confidence).toBe(0.15);
+    expect(receivedEvents[0].detections[1].confidence).toBe(0.88);
+
+    unsub();
   });
 });

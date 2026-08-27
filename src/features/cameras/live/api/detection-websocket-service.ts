@@ -30,6 +30,144 @@ export function normalizeCameraIdentifier(id: string): string {
   return lastSegment.replace(/[^a-z0-9_-]/g, '_');
 }
 
+/**
+ * Safely parses and normalizes raw bounding box inputs:
+ * 1. Array tuple format [x1, y1, x2, y2] (e.g. [997, 137, 1336, 507] or [0.5, 0.1, 0.7, 0.5])
+ * 2. Object formats: { x_min, y_min, x_max, y_max }, { xmin, ymin, xmax, ymax }, { x, y, w, h }, { x1, y1, x2, y2 }
+ */
+export function parseBoundingBox(
+  rawBbox: unknown,
+  frameWidth = 1920,
+  frameHeight = 1080,
+): BoundingBox {
+  if (!rawBbox) return { x1: 0, y1: 0, x2: 0, y2: 0 };
+
+  const sourceW = frameWidth > 0 ? frameWidth : 1920;
+  const sourceH = frameHeight > 0 ? frameHeight : 1080;
+
+  // 1. Array format [x1, y1, x2, y2] or [xmin, ymin, xmax, ymax]
+  if (Array.isArray(rawBbox) && rawBbox.length >= 4) {
+    const b0 =
+      typeof rawBbox[0] === 'number' && !Number.isNaN(rawBbox[0])
+        ? rawBbox[0]
+        : 0;
+    const b1 =
+      typeof rawBbox[1] === 'number' && !Number.isNaN(rawBbox[1])
+        ? rawBbox[1]
+        : 0;
+    const b2 =
+      typeof rawBbox[2] === 'number' && !Number.isNaN(rawBbox[2])
+        ? rawBbox[2]
+        : 0;
+    const b3 =
+      typeof rawBbox[3] === 'number' && !Number.isNaN(rawBbox[3])
+        ? rawBbox[3]
+        : 0;
+
+    // Check if normalized (< 1.0)
+    const isNorm =
+      b0 <= 1.0 &&
+      b1 <= 1.0 &&
+      b2 <= 1.0 &&
+      b3 <= 1.0 &&
+      (b0 > 0 || b1 > 0 || b2 > 0 || b3 > 0);
+    return {
+      x1: isNorm ? b0 * sourceW : b0,
+      y1: isNorm ? b1 * sourceH : b1,
+      x2: isNorm ? b2 * sourceW : b2,
+      y2: isNorm ? b3 * sourceH : b3,
+    };
+  }
+
+  if (typeof rawBbox === 'object') {
+    const obj = rawBbox as Record<string, unknown>;
+
+    // 2. { x_min, y_min, x_max, y_max } or { xmin, ymin, xmax, ymax }
+    const xmin =
+      typeof obj.x_min === 'number'
+        ? obj.x_min
+        : typeof obj.xmin === 'number'
+          ? obj.xmin
+          : undefined;
+    const ymin =
+      typeof obj.y_min === 'number'
+        ? obj.y_min
+        : typeof obj.ymin === 'number'
+          ? obj.ymin
+          : undefined;
+    const xmax =
+      typeof obj.x_max === 'number'
+        ? obj.x_max
+        : typeof obj.xmax === 'number'
+          ? obj.xmax
+          : undefined;
+    const ymax =
+      typeof obj.y_max === 'number'
+        ? obj.y_max
+        : typeof obj.ymax === 'number'
+          ? obj.ymax
+          : undefined;
+
+    if (
+      xmin !== undefined &&
+      ymin !== undefined &&
+      xmax !== undefined &&
+      ymax !== undefined
+    ) {
+      const isNorm =
+        xmax <= 1.0 && ymax <= 1.0 && (xmin > 0 || ymin > 0 || xmax > 0 || ymax > 0);
+      return {
+        x1: isNorm ? xmin * sourceW : xmin,
+        y1: isNorm ? ymin * sourceH : ymin,
+        x2: isNorm ? xmax * sourceW : xmax,
+        y2: isNorm ? ymax * sourceH : ymax,
+      };
+    }
+
+    // 3. { x, y, w, h } or { x, y, width, height } or { x1, y1, x2, y2 }
+    const x1 =
+      typeof obj.x1 === 'number'
+        ? obj.x1
+        : typeof obj.x === 'number'
+          ? obj.x
+          : 0;
+    const y1 =
+      typeof obj.y1 === 'number'
+        ? obj.y1
+        : typeof obj.y === 'number'
+          ? obj.y
+          : 0;
+    const w =
+      typeof obj.w === 'number'
+        ? obj.w
+        : typeof obj.width === 'number'
+          ? obj.width
+          : undefined;
+    const h =
+      typeof obj.h === 'number'
+        ? obj.h
+        : typeof obj.height === 'number'
+          ? obj.height
+          : undefined;
+    const x2 =
+      typeof obj.x2 === 'number'
+        ? obj.x2
+        : w !== undefined
+          ? x1 + w
+          : x1;
+    const y2 =
+      typeof obj.y2 === 'number'
+        ? obj.y2
+        : h !== undefined
+          ? y1 + h
+          : y1;
+
+    return { x1, y1, x2, y2 };
+  }
+
+  return { x1: 0, y1: 0, x2: 0, y2: 0 };
+}
+
 class DetectionWebSocketService {
   private ws: WebSocket | null = null;
   private isConnecting = false;
@@ -49,8 +187,21 @@ class DetectionWebSocketService {
 
   // State tracking per camera alias
   private cameraStates = new Map<string, CameraState>();
-  private staleTimeoutMs = 2000;
+  private staleTimeoutMs = 1200;
   private reconnectResetTimer: number | null = null;
+  private isNatsProtocol = false;
+  private natsSid = 1;
+
+  private sendNatsCommand(cmd: string) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      try {
+        const payload = cmd.endsWith('\r\n') ? cmd : `${cmd}\r\n`;
+        this.ws.send(payload);
+      } catch (err) {
+        console.error('[DetectionWS] Failed to send NATS command:', cmd, err);
+      }
+    }
+  }
 
   /**
    * Generates WebSocket URL from VITE_REALTIME_WS_URL, test runner, or explicit config.
@@ -147,6 +298,10 @@ class DetectionWebSocketService {
     this.isConnecting = true;
     console.log(`[DetectionWS] Connecting to ${url}`);
 
+    this.isNatsProtocol = Boolean(
+      url.includes(':9222') || url.includes(':4222') || url.includes('nats'),
+    );
+
     try {
       const socket = new WebSocket(url);
       this.ws = socket;
@@ -156,6 +311,19 @@ class DetectionWebSocketService {
         this.isConnected = true;
         this.notifyStatusListeners(true);
         console.log('[DetectionWS] WebSocket connected');
+
+        // Send NATS CONNECT handshake
+        if (this.isNatsProtocol) {
+          this.sendNatsCommand(
+            'CONNECT ' +
+              JSON.stringify({
+                verbose: false,
+                pedantic: false,
+                tls_required: false,
+                name: 'atomo-vision-frontend',
+              }),
+          );
+        }
 
         // Reset reconnect attempts after staying connected
         if (this.reconnectResetTimer !== null) {
@@ -173,13 +341,114 @@ class DetectionWebSocketService {
         this.syncSubscriptions();
       };
 
-      socket.onmessage = (event: MessageEvent) => {
+      socket.onmessage = async (event: MessageEvent) => {
         try {
-          const data = JSON.parse(event.data) as IncomingWebSocketMessage;
+          let text: string;
+          if (typeof event.data === 'string') {
+            text = event.data;
+          } else if (event.data instanceof Blob) {
+            text = await event.data.text();
+          } else if (event.data instanceof ArrayBuffer) {
+            text = new TextDecoder().decode(event.data);
+          } else {
+            text = String(event.data);
+          }
+
+          if (!text || text.length === 0) return;
+
+          // If NATS protocol or contains NATS control prefixes
+          if (
+            this.isNatsProtocol ||
+            text.startsWith('INFO ') ||
+            text.startsWith('MSG ') ||
+            text.startsWith('PING') ||
+            text.startsWith('+OK') ||
+            text.startsWith('-ERR')
+          ) {
+            const lines = text.split(/\r?\n/);
+            let i = 0;
+            while (i < lines.length) {
+              const line = lines[i].trim();
+              if (!line) {
+                i++;
+                continue;
+              }
+
+              if (line.startsWith('INFO ')) {
+                this.isNatsProtocol = true;
+                this.sendNatsCommand(
+                  'CONNECT ' +
+                    JSON.stringify({
+                      verbose: false,
+                      pedantic: false,
+                      tls_required: false,
+                      name: 'atomo-vision-frontend',
+                    }),
+                );
+                this.syncSubscriptions();
+                i++;
+                continue;
+              }
+
+              if (line === 'PING') {
+                this.sendNatsCommand('PONG');
+                i++;
+                continue;
+              }
+
+              if (line.startsWith('+OK')) {
+                i++;
+                continue;
+              }
+
+              if (line.startsWith('-ERR')) {
+                console.warn('[DetectionWS] NATS Server reported:', line);
+                i++;
+                continue;
+              }
+
+              if (line.startsWith('MSG ')) {
+                const parts = line.split(/\s+/);
+                const subject = parts[1] || 'person.detection';
+                i++;
+                if (i < lines.length) {
+                  const payload = lines[i].trim();
+                  if (payload) {
+                    try {
+                      const data = JSON.parse(payload) as IncomingWebSocketMessage;
+                      this.handleIncomingMessage(data, subject);
+                    } catch (parseErr) {
+                      console.warn(
+                        '[DetectionWS] Failed to parse NATS MSG payload JSON:',
+                        parseErr,
+                      );
+                    }
+                  }
+                  i++;
+                }
+                continue;
+              }
+
+              // Fallback if line is raw JSON
+              if (line.startsWith('{') || line.startsWith('[')) {
+                try {
+                  const data = JSON.parse(line) as IncomingWebSocketMessage;
+                  this.handleIncomingMessage(data);
+                } catch {
+                  // ignore
+                }
+              }
+              i++;
+            }
+            return;
+          }
+
+          // Standard JSON WebSocket stream (FastAPI)
+          const data = JSON.parse(text) as IncomingWebSocketMessage;
           this.handleIncomingMessage(data);
         } catch (err) {
           console.error(
-            '[DetectionWS] Failed to parse detection message JSON:',
+            '[DetectionWS] Error handling incoming WebSocket message:',
             err,
           );
         }
@@ -326,10 +595,20 @@ class DetectionWebSocketService {
     if (!this.isConnected && !this.isConnecting && this.getWebSocketUrl()) {
       this.connect();
     } else if (this.isConnected && newSubscribedIds.length > 0) {
-      this.sendAction({
-        action: 'subscribe',
-        camera_ids: Array.from(new Set(['*', ...newSubscribedIds])),
-      });
+      if (this.isNatsProtocol) {
+        for (const id of newSubscribedIds) {
+          this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
+          const norm = normalizeCameraIdentifier(id);
+          if (norm && norm !== id) {
+            this.sendNatsCommand(`SUB ${norm} ${this.natsSid++}`);
+          }
+        }
+      } else {
+        this.sendAction({
+          action: 'subscribe',
+          camera_ids: Array.from(new Set(['*', ...newSubscribedIds])),
+        });
+      }
     }
 
     return () => {
@@ -537,6 +816,9 @@ class DetectionWebSocketService {
   }
 
   private sendAction(action: WebSocketClientAction) {
+    if (this.isNatsProtocol) {
+      return;
+    }
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       return;
     }
@@ -554,19 +836,50 @@ class DetectionWebSocketService {
 
   private syncSubscriptions() {
     const cameraIds = Array.from(this.activeSubscriptions.keys());
-    if (cameraIds.length > 0) {
+    const allIds = Array.from(new Set(['*', ...cameraIds]));
+    const defaultTopic =
+      (import.meta.env.VITE_REALTIME_DETECTION_TOPIC as string) ||
+      'person.detection';
+
+    if (this.isNatsProtocol) {
+      // Send NATS SUB commands ONLY
+      this.sendNatsCommand(`SUB ${defaultTopic} ${this.natsSid++}`);
+      this.sendNatsCommand(`SUB person.> ${this.natsSid++}`);
+      this.sendNatsCommand(`SUB detections.> ${this.natsSid++}`);
+      this.sendNatsCommand(`SUB * ${this.natsSid++}`);
+
+      for (const id of allIds) {
+        if (id !== '*') {
+          this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
+          const norm = normalizeCameraIdentifier(id);
+          if (norm && norm !== id) {
+            this.sendNatsCommand(`SUB ${norm} ${this.natsSid++}`);
+          }
+        }
+      }
+    } else {
+      // Send standard JSON actions for FastAPI WebSocket servers
       this.sendAction({
         action: 'set_subscriptions',
-        camera_ids: Array.from(new Set(['*', ...cameraIds])),
+        camera_ids: allIds,
+      });
+      this.sendAction({
+        action: 'subscribe',
+        camera_ids: allIds,
       });
     }
   }
 
-  private handleIncomingMessage(msg: IncomingWebSocketMessage) {
+  private handleIncomingMessage(
+    msg: IncomingWebSocketMessage,
+    msgSubject?: string,
+  ) {
     if (!msg || typeof msg !== 'object') return;
 
     const action =
-      (msg as { action?: unknown }).action || (msg as { type?: unknown }).type;
+      (msg as { action?: unknown }).action ||
+      (msg as { type?: unknown }).type ||
+      (msg as { event?: unknown }).event;
     if (action === 'pong') {
       return;
     }
@@ -606,72 +919,127 @@ class DetectionWebSocketService {
       return;
     }
 
+    const msgObj = msg as Record<string, unknown>;
     const rawData =
-      action === 'detection' && (msg as Record<string, unknown>).data
-        ? ((msg as Record<string, unknown>).data as Record<string, unknown>)
-        : (msg as Record<string, unknown>);
+      (action === 'detection' || Boolean(msgObj.topic) || Boolean(msgObj.data)) &&
+      msgObj.data &&
+      typeof msgObj.data === 'object'
+        ? (msgObj.data as Record<string, unknown>)
+        : msgObj;
+
+    const topic =
+      typeof rawData.topic === 'string'
+        ? rawData.topic
+        : typeof msgObj.topic === 'string'
+          ? msgObj.topic
+          : msgSubject || undefined;
+
+    const rawDetections = Array.isArray(rawData.detections)
+      ? rawData.detections
+      : Array.isArray(rawData.objects)
+        ? rawData.objects
+        : Array.isArray(rawData.boxes)
+          ? rawData.boxes
+          : Array.isArray(msgObj.detections)
+            ? (msgObj.detections as unknown[])
+            : Array.isArray(msgObj.objects)
+              ? (msgObj.objects as unknown[])
+              : Array.isArray(msgObj.boxes)
+                ? (msgObj.boxes as unknown[])
+                : Array.isArray(msg)
+                  ? (msg as unknown[])
+                  : [];
+
+    const hasCamera =
+      'camera_id' in rawData ||
+      'camera_id' in msgObj ||
+      'cameraId' in rawData ||
+      'cameraId' in msgObj ||
+      'camera' in rawData;
+    const hasDetections = rawDetections.length > 0 || 'detections' in rawData || 'detections' in msgObj;
+    const hasFrame = 'frame' in rawData || 'frame_id' in rawData || 'frame' in msgObj;
 
     if (
       rawData &&
       typeof rawData === 'object' &&
-      'camera_id' in rawData &&
-      ('frame' in rawData || 'frame_id' in rawData || 'detections' in rawData)
+      (hasCamera || hasDetections || hasFrame || Boolean(topic))
     ) {
       const raw = rawData;
       let frame: FrameInfo;
       if (raw.frame && typeof raw.frame === 'object') {
-        frame = raw.frame as FrameInfo;
+        const rawF = raw.frame as Record<string, unknown>;
+        frame = {
+          id: typeof rawF.id === 'number' ? rawF.id : 1,
+          timestamp:
+            typeof rawF.timestamp === 'number'
+              ? rawF.timestamp
+              : Date.now() / 1000,
+          width: typeof rawF.width === 'number' ? rawF.width : 1920,
+          height: typeof rawF.height === 'number' ? rawF.height : 1080,
+        };
       } else {
         frame = {
-          id: typeof raw.frame_id === 'number' ? raw.frame_id : 1,
+          id:
+            typeof raw.frame_id === 'number'
+              ? raw.frame_id
+              : typeof msgObj.frame_id === 'number'
+                ? msgObj.frame_id
+                : 1,
           timestamp:
             typeof raw.frame_timestamp === 'number'
               ? raw.frame_timestamp
-              : Date.now() / 1000,
-          width: typeof raw.width === 'number' ? raw.width : 1920,
-          height: typeof raw.height === 'number' ? raw.height : 1080,
+              : typeof msgObj.frame_timestamp === 'number'
+                ? msgObj.frame_timestamp
+                : Date.now() / 1000,
+          width:
+            typeof raw.width === 'number'
+              ? raw.width
+              : typeof msgObj.width === 'number'
+                ? msgObj.width
+                : 1920,
+          height:
+            typeof raw.height === 'number'
+              ? raw.height
+              : typeof msgObj.height === 'number'
+                ? msgObj.height
+                : 1080,
         };
       }
 
-      const rawDetections = Array.isArray(raw.detections) ? raw.detections : [];
       const normalizedDetections: Detection[] = rawDetections.map(
         (det: any, idx: number) => {
-          let bbox: BoundingBox;
-          if (det.bbox) {
-            if ('x_min' in det.bbox && !('x1' in det.bbox)) {
-              const sourceW = frame.width || 1920;
-              const sourceH = frame.height || 1080;
-              const isNorm = det.bbox.x_max <= 1.0 && det.bbox.y_max <= 1.0;
-              bbox = {
-                x1: isNorm ? det.bbox.x_min * sourceW : det.bbox.x_min,
-                y1: isNorm ? det.bbox.y_min * sourceH : det.bbox.y_min,
-                x2: isNorm ? det.bbox.x_max * sourceW : det.bbox.x_max,
-                y2: isNorm ? det.bbox.y_max * sourceH : det.bbox.y_max,
-              };
-            } else {
-              bbox = {
-                x1: det.bbox.x1 ?? det.bbox.x ?? 0,
-                y1: det.bbox.y1 ?? det.bbox.y ?? 0,
-                x2: det.bbox.x2 ?? (det.bbox.x ?? 0) + (det.bbox.w ?? 0),
-                y2: det.bbox.y2 ?? (det.bbox.y ?? 0) + (det.bbox.h ?? 0),
-              };
-            }
-          } else {
-            bbox = { x1: 0, y1: 0, x2: 0, y2: 0 };
-          }
-
+          const bbox = parseBoundingBox(det?.bbox || det?.box || det, frame.width, frame.height);
           return {
-            class_id: typeof det.class_id === 'number' ? det.class_id : idx,
-            class_name: String(det.class_name || 'object'),
+            class_id: typeof det?.class_id === 'number' ? det.class_id : idx,
+            class_name: String(
+              det?.class_name || det?.label || det?.name || det?.category || 'person',
+            ),
             confidence:
-              typeof det.confidence === 'number' ? det.confidence : 1.0,
+              typeof det?.confidence === 'number'
+                ? det.confidence
+                : typeof det?.score === 'number'
+                  ? det.score
+                  : 1.0,
             bbox,
           };
         },
       );
 
+      const resolvedCameraId = String(
+        raw.camera_id ||
+          raw.cameraId ||
+          raw.camera ||
+          msgObj.camera_id ||
+          msgObj.cameraId ||
+          (topic && topic.includes('.') && !topic.startsWith('person')
+            ? topic.split('.')[0]
+            : '') ||
+          '*',
+      );
+
       const event: DetectionEvent = {
-        camera_id: String(raw.camera_id),
+        camera_id: resolvedCameraId,
+        topic,
         frame,
         detections: normalizedDetections,
       };
@@ -680,11 +1048,20 @@ class DetectionWebSocketService {
   }
 
   private processDetectionEvent(event: DetectionEvent) {
-    const { camera_id, frame } = event;
+    const { camera_id, topic, frame } = event;
     if (!camera_id || !frame) return;
 
     const normalizedId = normalizeCameraIdentifier(camera_id);
-    const keys = Array.from(new Set([camera_id, normalizedId]));
+    const keys = Array.from(
+      new Set(
+        [
+          camera_id,
+          normalizedId,
+          topic,
+          topic ? normalizeCameraIdentifier(topic) : '',
+        ].filter((k): k is string => Boolean(k)),
+      ),
+    );
     let deliveredKeys: string[] | null = null;
 
     for (const key of keys) {
@@ -841,7 +1218,11 @@ class DetectionWebSocketService {
   private startHeartbeat() {
     this.stopHeartbeat();
     this.pingInterval = window.setInterval(() => {
-      this.sendAction({ action: 'ping' });
+      if (this.isNatsProtocol) {
+        this.sendNatsCommand('PING');
+      } else {
+        this.sendAction({ action: 'ping' });
+      }
     }, 30000);
   }
 
@@ -872,6 +1253,39 @@ class DetectionWebSocketService {
       this.connect();
     }, delay);
   }
+
+  /**
+   * Manually inject a detection event (used for verification or simulated preview)
+   */
+  public injectDetectionEvent(event: DetectionEvent) {
+    this.processDetectionEvent(event);
+  }
 }
 
 export const detectionWebSocketService = new DetectionWebSocketService();
+
+// Attach global helper for quick diagnosis in browser console
+if (typeof window !== 'undefined') {
+  (window as any).__atomo_inject_test_detection = (cameraId = '*') => {
+    detectionWebSocketService.injectDetectionEvent({
+      camera_id: cameraId,
+      topic: 'person.detection',
+      frame: { id: 1, timestamp: Date.now() / 1000, width: 1920, height: 1080 },
+      detections: [
+        {
+          class_id: 0,
+          class_name: 'person',
+          confidence: 0.94,
+          bbox: { x1: 520, y1: 180, x2: 920, y2: 680 },
+        },
+        {
+          class_id: 1,
+          class_name: 'person',
+          confidence: 0.88,
+          bbox: { x1: 980, y1: 220, x2: 1340, y2: 640 },
+        },
+      ],
+    });
+    console.log(`[DetectionWS] Injected test detection boxes for camera '${cameraId}'`);
+  };
+}
