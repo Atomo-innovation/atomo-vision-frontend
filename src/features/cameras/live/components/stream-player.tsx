@@ -31,7 +31,6 @@ import type {
   ResolvedStreamEndpoints,
   StreamProtocol as ServiceStreamProtocol,
 } from '@/features/cameras/live/api/stream-types';
-import { useCameraDetections } from '@/features/cameras/live/api/use-camera-detections';
 import { useStream } from '@/features/cameras/live/api/use-stream';
 import { DetectionOverlay } from '@/features/cameras/live/components/detection-overlay';
 import { cn } from '@/utils/cn';
@@ -398,6 +397,27 @@ export const StreamPlayer = React.memo(
     const [showPtzPad, setShowPtzPad] = useState(false);
     const [showRtspHelp, setShowRtspHelp] = useState(false);
     const [isNpuOverlayActive, setIsNpuOverlayActive] = useState(showAiOverlay);
+    const [confidenceThreshold, setConfidenceThreshold] = useState(0.55);
+    const [activeTargets, setActiveTargets] = useState<{
+      count: number;
+      classes: string[];
+    }>({ count: 0, classes: [] });
+
+    const handleDetectionsChange = useCallback(
+      (count: number, classes: string[]) => {
+        setActiveTargets({ count, classes });
+      },
+      [],
+    );
+
+    const cycleConfidence = useCallback(() => {
+      setConfidenceThreshold((curr) => {
+        if (curr === 0.4) return 0.55;
+        if (curr === 0.55) return 0.7;
+        if (curr === 0.7) return 0.85;
+        return 0.4;
+      });
+    }, []);
 
     useEffect(() => {
       setIsNpuOverlayActive(showAiOverlay);
@@ -439,12 +459,6 @@ export const StreamPlayer = React.memo(
       ids.delete(String(camera.id ?? ''));
       return Array.from(ids).filter(Boolean);
     }, [camera.id, camera.name, camera.rtspUrl, streamName]);
-
-    const { detectionEvent } = useCameraDetections({
-      cameraId: camera.id ? String(camera.id) : [],
-      listenAliases: cameraAliases,
-      enabled: isNpuOverlayActive && status === 'live',
-    });
 
     // Fullscreen change listener
     useEffect(() => {
@@ -587,7 +601,7 @@ export const StreamPlayer = React.memo(
       }
     };
 
-    const toggleAudio = () => {
+    const toggleAudio = useCallback(() => {
       setIsMuted((prev) => {
         const next = !prev;
         if (videoRef.current) {
@@ -598,9 +612,9 @@ export const StreamPlayer = React.memo(
         }
         return next;
       });
-    };
+    }, [setEnableAudio]);
 
-    const captureSnapshot = () => {
+    const captureSnapshot = useCallback(() => {
       setIsFlashing(true);
       window.setTimeout(() => setIsFlashing(false), 200);
 
@@ -652,7 +666,14 @@ export const StreamPlayer = React.memo(
           message: `Saved snapshot to ${filename}`,
         });
       }
-    };
+    }, [
+      camera.name,
+      protocol,
+      quality,
+      activeMode,
+      onSnapshot,
+      addNotification,
+    ]);
 
     return (
       <div
@@ -864,13 +885,19 @@ export const StreamPlayer = React.memo(
           )}
 
           {/* Realtime AI Detection Bounding Box Canvas Overlay */}
-          {isNpuOverlayActive && status === 'live' && (
-            <DetectionOverlay
-              detectionEvent={detectionEvent}
-              objectFit="cover"
-              className="z-10"
-            />
-          )}
+          {isNpuOverlayActive &&
+            status !== 'error' &&
+            status !== 'rtsp_bridge_notice' && (
+              <DetectionOverlay
+                cameraId={camera.id ? String(camera.id) : undefined}
+                listenAliases={cameraAliases}
+                enabled={isNpuOverlayActive}
+                objectFit="cover"
+                minConfidence={confidenceThreshold}
+                onDetectionsChange={handleDetectionsChange}
+                className="z-10"
+              />
+            )}
         </div>
 
         {/* Top HUD Overlay: Stream Status, Protocol, Engine & Telemetry */}
@@ -964,6 +991,34 @@ export const StreamPlayer = React.memo(
                 <span className="rounded border border-slate-700/50 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300 backdrop-blur-sm">
                   {activeProtocolLabel}
                 </span>
+              )}
+
+              {/* AI Detection Sensitivity Filter & Live Target Count */}
+              {isNpuOverlayActive && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    title={`AI Confidence Threshold: ${Math.round(confidenceThreshold * 100)}% (Click to cycle 30% | 50% | 75% | 90%)`}
+                    aria-label={`AI Confidence Threshold: ${Math.round(confidenceThreshold * 100)}%`}
+                    onClick={cycleConfidence}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wider backdrop-blur-sm transition-colors',
+                      confidenceThreshold >= 0.75
+                        ? 'border-fuchsia-500/40 bg-fuchsia-950/80 text-fuchsia-300 hover:bg-fuchsia-900'
+                        : confidenceThreshold >= 0.5
+                          ? 'border-cyan-500/40 bg-cyan-950/80 text-cyan-300 hover:bg-cyan-900'
+                          : 'border-amber-500/40 bg-amber-950/80 text-amber-300 hover:bg-amber-900',
+                    )}
+                  >
+                    <span>🎯 {Math.round(confidenceThreshold * 100)}%</span>
+                  </button>
+
+                  {activeTargets.count > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-emerald-300 backdrop-blur-sm animate-pulse">
+                      <span>⚡ {activeTargets.count}</span>
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 

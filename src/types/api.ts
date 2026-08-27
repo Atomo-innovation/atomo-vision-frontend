@@ -152,7 +152,6 @@ export type CompanyAddress = {
   postal_code?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-  branch_id?: string | null;
   is_deleted?: boolean;
   created_at?: string;
   updated_at?: string;

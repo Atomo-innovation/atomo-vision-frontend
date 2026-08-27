@@ -151,8 +151,9 @@ export function useDetectionStream({
         try {
           const payload = JSON.parse(event.data) as ServerWebSocketMessage;
 
-          // Support both wrapped { action: "detection", data: {...} } and direct DetectionEvent
+          // Support topic-based, wrapped { action: "detection", data: {...} } and direct DetectionEvent
           let detectionPayload: DetectionData | null = null;
+          const msgObj = payload as Record<string, unknown>;
           if (
             'action' in payload &&
             payload.action === 'detection' &&
@@ -160,17 +161,20 @@ export function useDetectionStream({
           ) {
             detectionPayload = (payload as any).data;
           } else if (
-            'camera_id' in (payload as any) &&
-            ('frame' in (payload as any) || 'detections' in (payload as any))
+            ('camera_id' in msgObj || 'topic' in msgObj) &&
+            ('frame' in msgObj || 'detections' in msgObj)
           ) {
             detectionPayload = payload as unknown as DetectionData;
           }
 
           if (detectionPayload) {
             const currentIds = targetCameraIds.current;
+            const topic = (detectionPayload as any).topic;
             const matchesCamera =
               currentIds.includes('*') ||
-              currentIds.includes(detectionPayload.camera_id);
+              (detectionPayload.camera_id &&
+                currentIds.includes(detectionPayload.camera_id)) ||
+              (typeof topic === 'string' && currentIds.includes(topic));
 
             if (matchesCamera) {
               setDetection(detectionPayload);
