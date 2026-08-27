@@ -397,7 +397,7 @@ export const StreamPlayer = React.memo(
     const [showPtzPad, setShowPtzPad] = useState(false);
     const [showRtspHelp, setShowRtspHelp] = useState(false);
     const [isNpuOverlayActive, setIsNpuOverlayActive] = useState(showAiOverlay);
-    const [confidenceThreshold, setConfidenceThreshold] = useState(0.55);
+    const [confidenceThreshold, setConfidenceThreshold] = useState(0.25);
     const [activeTargets, setActiveTargets] = useState<{
       count: number;
       classes: string[];
@@ -412,10 +412,10 @@ export const StreamPlayer = React.memo(
 
     const cycleConfidence = useCallback(() => {
       setConfidenceThreshold((curr) => {
-        if (curr === 0.4) return 0.55;
-        if (curr === 0.55) return 0.7;
-        if (curr === 0.7) return 0.85;
-        return 0.4;
+        if (curr === 0.25) return 0.3;
+        if (curr === 0.3) return 0.5;
+        if (curr === 0.5) return 0.75;
+        return 0.25;
       });
     }, []);
 

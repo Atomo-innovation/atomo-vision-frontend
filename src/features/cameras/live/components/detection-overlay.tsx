@@ -261,7 +261,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     listenAliases,
     enabled = true,
     objectFit = 'cover',
-    minConfidence = 0.55,
+    minConfidence = 0.25,
     showLabels = true,
     onDetectionsChange,
     className,
