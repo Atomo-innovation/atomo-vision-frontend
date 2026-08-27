@@ -28,13 +28,20 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
   const localRole = setupState.device?.deviceRole;
   const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client' || localRole === 'slave' || localRole === 'client';
 
-  let activeSteps = [...SETUP_STEPS];
+  type StepMeta = {
+    step: number;
+    key: string;
+    label: string;
+    path: string;
+  };
+
+  let activeSteps: StepMeta[] = [...SETUP_STEPS];
   if (isSlave) {
-    activeSteps = activeSteps.filter(s => s.key !== 'user');
+    activeSteps = activeSteps.filter((s) => s.key !== 'user');
     // Map remaining steps so they are 1 to 6 visually
     activeSteps = activeSteps.map((s, idx) => ({
       ...s,
-      step: (idx + 1) as SetupStepNumber,
+      step: idx + 1,
     }));
   }
 

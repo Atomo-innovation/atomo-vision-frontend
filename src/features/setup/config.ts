@@ -46,10 +46,10 @@ export const SETUP_STEPS = [
 export type SetupStepNumber = (typeof SETUP_STEPS)[number]['step'];
 
 // Device role chosen on Master / Slave page
-export type DeviceRole = 'master' | 'slave';
+export type DeviceRole = 'master' | 'slave' | 'client';
 
 /** Device role on Device Registration (matches Device table enum). */
-export type DeviceRegistrationRole = 'standalone' | 'master' | 'slave';
+export type DeviceRegistrationRole = 'standalone' | 'master' | 'slave' | 'client';
 
 /** Device status on Device Registration (matches Device table enum). */
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';

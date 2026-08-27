@@ -3,21 +3,12 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
-import { useCurrentDevice } from '@/features/device/api/get-current-device';
-
-import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
-import { useUpdateDevice } from '@/features/device/api/update-device';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
-import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
-import { completeSetupStep } from '@/features/setup/config';
-import { useNavigate } from 'react-router';
 import { paths } from '@/config/paths';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
-
-import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
 import { useUpdateDevice } from '@/features/device/api/update-device';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
 import { completeSetupStep } from '@/features/setup/config';
 
 type CurrentDeviceProps = {

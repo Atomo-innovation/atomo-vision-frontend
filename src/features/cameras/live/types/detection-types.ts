@@ -2,11 +2,45 @@
  * Detection WebSocket protocol and bounding box data types.
  */
 
+export type BoundingBoxTuple = [number, number, number, number];
+
 export interface BoundingBox {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
+}
+
+export type RawBoundingBox =
+  | BoundingBoxTuple
+  | BoundingBox
+  | {
+      x_min?: number;
+      y_min?: number;
+      x_max?: number;
+      y_max?: number;
+      xmin?: number;
+      ymin?: number;
+      xmax?: number;
+      ymax?: number;
+      x?: number;
+      y?: number;
+      w?: number;
+      h?: number;
+      width?: number;
+      height?: number;
+      x1?: number;
+      y1?: number;
+      x2?: number;
+      y2?: number;
+    };
+
+export interface RawDetection {
+  class_id?: number;
+  class_name?: string;
+  confidence?: number;
+  bbox?: RawBoundingBox;
+  [key: string]: unknown;
 }
 
 export interface Detection {
@@ -25,6 +59,7 @@ export interface FrameInfo {
 
 export interface DetectionEvent {
   camera_id: string;
+  topic?: string;
   frame: FrameInfo;
   detections: Detection[];
 }
