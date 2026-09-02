@@ -163,37 +163,40 @@ export const AdoptedDevices = ({
                         variant="ghost"
                         size="icon"
                         title="View"
+                        aria-label={`View ${device.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onOpenDevice(device);
                         }}
                       >
-                        <Eye className="size-4" />
+                        <Eye className="size-4" aria-hidden="true" />
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         title="Delete"
+                        aria-label={`Delete ${device.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onDelete(device);
                         }}
                       >
-                        <Trash2 className="size-4" />
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         title="More"
+                        aria-label={`More details for ${device.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelect(device.id);
                           onOpenDetails(device);
                         }}
                       >
-                        <MoreHorizontal className="size-4" />
+                        <MoreHorizontal className="size-4" aria-hidden="true" />
                       </Button>
                     </div>
                   </td>

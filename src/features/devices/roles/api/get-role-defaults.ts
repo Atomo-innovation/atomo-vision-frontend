@@ -9,7 +9,9 @@ export type DeviceRoleDefaults = {
   mac: string;
 };
 
-export const getDeviceRoleDefaults = (role: string): Promise<DeviceRoleDefaults> => {
+export const getDeviceRoleDefaults = (
+  role: string,
+): Promise<DeviceRoleDefaults> => {
   return api.get(`/v1/device-role/role/defaults/${role}`);
 };
 

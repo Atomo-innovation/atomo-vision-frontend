@@ -1,0 +1,153 @@
+import { Edit2, Trash2 } from 'lucide-react';
+import React from 'react';
+
+import { Button } from '@/components/ui/button';
+import type {
+  AdoptedCamera,
+  CameraStatus,
+} from '@/features/cameras/adopted/components/adopted-cameras';
+import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
+import { cn } from '@/utils/cn';
+
+const statusBadgeClass: Record<CameraStatus, string> = {
+  Online: 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40',
+  Connecting: 'bg-amber-950/80 text-amber-300 border-amber-500/40',
+  Error: 'bg-red-950/80 text-red-300 border-red-500/40',
+};
+
+type CameraManagementCardProps = {
+  camera: AdoptedCamera;
+  isSelected?: boolean;
+  onToggleSelect?: (id: string) => void;
+  onEdit: (camera: AdoptedCamera) => void;
+  onDelete: (camera: AdoptedCamera) => void;
+};
+
+export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
+  camera,
+  isSelected = false,
+  onToggleSelect,
+  onEdit,
+  onDelete,
+}) => {
+  return (
+    <div
+      role="article"
+      aria-label={`Camera card: ${camera.name}`}
+      className={cn(
+        'group relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-md',
+        isSelected
+          ? 'border-slate-900 ring-2 ring-slate-900'
+          : 'border-slate-200 hover:border-slate-300',
+      )}
+    >
+      {/* Top Preview Surface */}
+      <div className="relative aspect-video w-full select-none overflow-hidden bg-slate-950">
+        <StreamPlayer
+          camera={camera}
+          isSubStream={true}
+          showControls={false}
+          showTopHud={false}
+          showTelemetryHUD={false}
+          showAiOverlay={false}
+          enablePTZ={false}
+          autoPlay={true}
+          muted={true}
+          className="pointer-events-none size-full"
+        />
+
+        {/* Top Overlay */}
+        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent p-3">
+          {/* Multi-Select Checkbox */}
+          {onToggleSelect ? (
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-black/60 px-2 py-1 backdrop-blur-sm transition-colors hover:bg-black/80">
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggleSelect(camera.id)}
+                aria-label={`Select ${camera.name}`}
+                className="size-4 cursor-pointer rounded border-white/40 bg-black/50 text-slate-900 focus:ring-1 focus:ring-white"
+              />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white">
+                Select
+              </span>
+            </label>
+          ) : (
+            <div />
+          )}
+
+          {/* Status Badge */}
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md border',
+              statusBadgeClass[camera.status],
+            )}
+          >
+            <span
+              className={cn(
+                'size-1.5 rounded-full',
+                camera.status === 'Online' && 'bg-emerald-400',
+                camera.status === 'Connecting' && 'bg-amber-400',
+                camera.status === 'Error' && 'bg-red-400',
+              )}
+              aria-hidden="true"
+            />
+            {camera.status}
+          </span>
+        </div>
+      </div>
+
+      {/* Card Content & Metadata */}
+      <div className="flex flex-col gap-3 bg-white p-4 text-slate-900">
+        <div>
+          <h3 className="truncate text-sm font-bold text-slate-900">
+            {camera.name}
+          </h3>
+          <p className="mt-0.5 text-xs font-medium text-slate-500">
+            {camera.room || camera.location || 'Default Room'}
+            {camera.zone ? ` · ${camera.zone}` : ''}
+          </p>
+        </div>
+
+        {/* Specs Line */}
+        <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+          <span className="truncate font-medium text-slate-600">
+            {camera.manufacturer || 'Standard IP'}
+          </span>
+          <span className="font-mono text-[11px] text-slate-500">
+            {camera.model || 'ONVIF S'}
+          </span>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onEdit(camera)}
+            title={`Edit ${camera.name}`}
+            aria-label={`Edit ${camera.name}`}
+            className="flex-1 border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-900 hover:bg-slate-900 hover:text-white"
+          >
+            <Edit2 className="mr-1.5 size-3.5" aria-hidden="true" />
+            Edit
+          </Button>
+
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={() => onDelete(camera)}
+            title={`Delete ${camera.name}`}
+            aria-label={`Delete ${camera.name}`}
+            className="border border-red-200 bg-red-50 text-xs font-semibold text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white"
+          >
+            <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
+            Delete
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};

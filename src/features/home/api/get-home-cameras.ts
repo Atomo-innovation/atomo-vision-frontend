@@ -1,47 +1,26 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
+import { mapCameraDto } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { CameraDto } from '@/types/api';
 
-export type HomeCamera = {
-  id: string;
-  name: string;
-  status: 'Online' | 'Connecting' | 'Error';
-  room: string;
+export type HomeCamera = AdoptedCamera & {
   snapshotLabel: string;
   latencyMs: number;
-  lastSeen: string;
 };
 
 const unwrapList = (
   response: CameraDto[] | { data?: CameraDto[] },
 ): CameraDto[] => (Array.isArray(response) ? response : response.data ?? []);
 
-const toUiStatus = (status: string): HomeCamera['status'] => {
-  const value = status.toLowerCase();
-  if (value === 'online') return 'Online';
-  if (value === 'disconnected') return 'Error';
-  return 'Connecting';
-};
-
-const formatLastSeen = (value?: string): string => {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
-};
-
 const toHomeCamera = (dto: CameraDto): HomeCamera => {
-  const room = dto.location?.trim() || dto.zone?.trim() || '—';
+  const base = mapCameraDto(dto);
   return {
-    id: String(dto.camera_id),
-    name: dto.camera_name,
-    status: toUiStatus(dto.camera_status),
-    room,
-    snapshotLabel: room,
+    ...base,
+    snapshotLabel: base.room || base.name,
     latencyMs: 0,
-    lastSeen: formatLastSeen(dto.updated_at),
   };
 };
 

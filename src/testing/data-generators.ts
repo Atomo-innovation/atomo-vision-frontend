@@ -1,11 +1,11 @@
-import { randUserName, randEmail, randUuid, randPassword } from '@ngneat/falso';
+import { userName, email, randomUuid, password } from '@ngneat/falso';
 
 const generateUser = () => ({
-  id: randUuid() + Math.random(),
-  firstName: randUserName({ withAccents: false }),
-  lastName: randUserName({ withAccents: false }),
-  email: randEmail(),
-  password: randPassword(),
+  id: randomUuid() + Math.random(),
+  firstName: userName(),
+  lastName: userName(),
+  email: email(),
+  password: password(),
   createdAt: Date.now(),
 });
 

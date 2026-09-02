@@ -1,11 +1,5 @@
 {
-  "rooms": [
-    "Entrance Lobby",
-    "Default",
-    "Garage",
-    "Garden",
-    "Driveway"
-  ],
+  "rooms": ["Entrance Lobby", "Default", "Garage", "Garden", "Driveway"],
   "adopted": [
     {
       "id": "1",

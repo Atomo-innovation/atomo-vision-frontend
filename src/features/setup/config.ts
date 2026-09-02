@@ -8,7 +8,12 @@ import { paths } from '@/config/paths';
 
 // --- Wizard step list (used by SetupStepper) ---
 export const SETUP_STEPS = [
-  { step: 1, key: 'device-role', label: 'Device Role', path: '/setup/device-role' },
+  {
+    step: 1,
+    key: 'device-role',
+    label: 'Device Role',
+    path: '/setup/device-role',
+  },
   { step: 2, key: 'device', label: 'Device', path: '/setup/device' },
   {
     step: 3,
@@ -41,10 +46,10 @@ export const SETUP_STEPS = [
 export type SetupStepNumber = (typeof SETUP_STEPS)[number]['step'];
 
 // Device role chosen on Master / Slave page
-export type DeviceRole = 'master' | 'slave';
+export type DeviceRole = 'master' | 'slave' | 'client';
 
 /** Device role on Device Registration (matches Device table enum). */
-export type DeviceRegistrationRole = 'standalone' | 'master' | 'slave';
+export type DeviceRegistrationRole = 'standalone' | 'master' | 'slave' | 'client';
 
 /** Device status on Device Registration (matches Device table enum). */
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
@@ -188,7 +193,12 @@ const SETUP_STEP_DATA_KEYS: Record<
   SetupProgressKey,
   keyof Pick<
     SetupState,
-    'deviceRole' | 'device' | 'company' | 'companyBranch' | 'companyAddress' | 'user'
+    | 'deviceRole'
+    | 'device'
+    | 'company'
+    | 'companyBranch'
+    | 'companyAddress'
+    | 'user'
   >
 > = {
   'device-role': 'deviceRole',
