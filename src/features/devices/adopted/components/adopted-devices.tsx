@@ -36,6 +36,8 @@ type AdoptedDevicesProps = {
   onOpenDevice: (device: AdoptedDevice) => void;
   onAdd: () => void;
   onDelete: (device: AdoptedDevice) => void;
+  title?: string;
+  description?: string;
 };
 
 const statusClass: Record<DeviceStatus, string> = {
@@ -53,6 +55,8 @@ export const AdoptedDevices = ({
   onOpenDevice,
   onAdd,
   onDelete,
+  title = "Adopted Devices",
+  description = "List of added devices.",
 }: AdoptedDevicesProps) => {
   const selectedDevice =
     devices.find((device) => device.id === selectedId) ?? null;
@@ -62,10 +66,10 @@ export const AdoptedDevices = ({
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
-            Adopted Devices
+            {title}
           </h2>
           <p className="mt-0.5 text-sm text-slate-600">
-            List of added devices.
+            {description}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
