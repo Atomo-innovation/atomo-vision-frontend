@@ -29,6 +29,7 @@ import {
 } from '@/features/cameras/live/api/stream-service';
 import type {
   ResolvedStreamEndpoints,
+  StreamEngine,
   StreamProtocol as ServiceStreamProtocol,
 } from '@/features/cameras/live/api/stream-types';
 import { useStream } from '@/features/cameras/live/api/use-stream';
@@ -60,6 +61,7 @@ export { resolveStreamEndpoints as resolveStreamSources };
 type StreamPlayerProps = {
   camera: AdoptedCamera;
   protocol?: StreamProtocol;
+  engine?: StreamEngine;
   quality?: StreamQuality;
   showControls?: boolean;
   showTelemetry?: boolean;
@@ -242,6 +244,7 @@ export const StreamPlayer = React.memo(
   ({
     camera,
     protocol = 'WebRTC',
+    engine,
     quality = 'High',
     showControls = true,
     showTelemetry = true,
@@ -283,6 +286,7 @@ export const StreamPlayer = React.memo(
       autoConnect: autoPlay,
       cameraStatus: camera.status,
       cameraErrorMessage: camera.errorMessage,
+      engine,
     });
 
     // Map service status to component status.

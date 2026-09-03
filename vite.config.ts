@@ -306,7 +306,9 @@ export default defineConfig(({ mode }) => {
     'http://localhost:8889';
 
   const go2rtcTarget =
+    env.VITE_APP_GO2RTC_URL ||
     env.VITE_GO2RTC_URL ||
+    process.env.VITE_APP_GO2RTC_URL ||
     process.env.VITE_GO2RTC_URL ||
     'http://localhost:1984';
 

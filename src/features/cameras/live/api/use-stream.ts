@@ -18,6 +18,7 @@ import {
 import type {
   ResolvedStreamEndpoints,
   StreamConnection,
+  StreamEngine,
   StreamProtocol,
   StreamQualityProfile,
   StreamStatus,
@@ -52,7 +53,9 @@ export function useStream(options: UseStreamOptions) {
     pauseOffscreen = true,
     cameraStatus,
     cameraErrorMessage,
-    engine = 'mediamtx',
+    engine = (import.meta.env.VITE_STREAM_ENGINE ||
+      import.meta.env.VITE_APP_STREAM_ENGINE ||
+      'mediamtx') as StreamEngine,
   } = options;
 
   const rawUrl = rtspUrl && rtspUrl.trim() ? rtspUrl.trim() : null;

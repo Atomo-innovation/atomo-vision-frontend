@@ -187,11 +187,17 @@ async function fetchWithTimeout(
   timeoutMs = 1500,
 ): Promise<Response> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  // Pass explicit error so we can distinguish timeouts from intentional component unmount aborts
+  const timeoutId = setTimeout(() => controller.abort(new Error('WHEP request timed out')), timeoutMs);
 
-  // If external signal is aborted, abort our controller
+  // If external signal is aborted, abort our controller with the exact reason
   if (options.signal) {
-    options.signal.addEventListener('abort', () => controller.abort());
+    const externalSignal = options.signal;
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', () => controller.abort(externalSignal.reason));
+    }
   }
 
   try {
@@ -489,6 +495,13 @@ export function createStreamConnection(
           setStatus('live');
           return;
         } catch (e1) {
+          if (
+            e1 instanceof Error &&
+            (e1.name === 'AbortError' || e1.message.includes('aborted without reason'))
+          ) {
+            console.debug('[stream] go2rtc connection aborted by user/unmount.');
+            return;
+          }
           console.error(
             '[stream] go2rtc connection failed:',
             e1 instanceof Error ? e1.message : e1,
@@ -522,6 +535,13 @@ export function createStreamConnection(
         setStatus('live');
         return;
       } catch (e1) {
+        if (
+          e1 instanceof Error &&
+          (e1.name === 'AbortError' || e1.message.includes('aborted without reason'))
+        ) {
+          console.debug('[stream] MediaMTX connection aborted by user/unmount.');
+          return;
+        }
         console.debug(
           '[stream] Primary WHEP failed, checking fallback cascade...',
           e1,
