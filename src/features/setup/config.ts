@@ -49,7 +49,11 @@ export type SetupStepNumber = (typeof SETUP_STEPS)[number]['step'];
 export type DeviceRole = 'master' | 'slave' | 'client';
 
 /** Device role on Device Registration (matches Device table enum). */
-export type DeviceRegistrationRole = 'standalone' | 'master' | 'slave' | 'client';
+export type DeviceRegistrationRole =
+  | 'standalone'
+  | 'master'
+  | 'slave'
+  | 'client';
 
 /** Device status on Device Registration (matches Device table enum). */
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
@@ -189,26 +193,6 @@ const SETUP_STEP_REQUIREMENTS: Record<SetupStepNumber, SetupProgressKey[]> = {
   7: ['device-role', 'device', 'company', 'branch', 'address', 'user'],
 };
 
-const SETUP_STEP_DATA_KEYS: Record<
-  SetupProgressKey,
-  keyof Pick<
-    SetupState,
-    | 'deviceRole'
-    | 'device'
-    | 'company'
-    | 'companyBranch'
-    | 'companyAddress'
-    | 'user'
-  >
-> = {
-  'device-role': 'deviceRole',
-  device: 'device',
-  company: 'company',
-  branch: 'companyBranch',
-  address: 'companyAddress',
-  user: 'user',
-};
-
 const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
   switch (step) {
     case 'device-role':
@@ -222,7 +206,11 @@ const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
     case 'address':
       return Boolean(state.companyAddress?.addressId?.trim());
     case 'user':
-      if (state.deviceRole?.roleSelected && (state.device?.deviceRole === 'slave' || state.device?.deviceRole === 'client')) {
+      if (
+        state.deviceRole?.roleSelected &&
+        (state.device?.deviceRole === 'slave' ||
+          state.device?.deviceRole === 'client')
+      ) {
         return true;
       }
       return Boolean(state.user?.userId?.trim());
@@ -263,7 +251,6 @@ export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
 ): string | null => {
   const state = readSetupState();
-  const progress = readSetupProgress();
 
   for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
     if (!hasStepData(state, key)) {

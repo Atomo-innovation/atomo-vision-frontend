@@ -1,10 +1,10 @@
 import { Plus, Server } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
+import { CameraGridSkeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
@@ -130,14 +130,81 @@ export const HomePage: React.FC = () => {
     [rawCameras],
   );
 
-  const handleAddCameraRedirect = () => {
+  const handleAddCameraRedirect = useCallback(() => {
     navigate(paths.app.cameras.getHref());
-  };
+  }, [navigate]);
+
+  const handleToggleGlobalMute = useCallback(() => {
+    setIsGlobalMuted((prev) => !prev);
+  }, []);
+
+  const handleOpenSnapshotGallery = useCallback(() => {
+    setIsSnapshotGalleryOpen(true);
+  }, []);
+
+  const handleCloseSnapshotGallery = useCallback(() => {
+    setIsSnapshotGalleryOpen(false);
+  }, []);
+
+  const handleScanNetwork = useCallback(() => {
+    navigate(paths.app.cameras.getHref());
+  }, [navigate]);
+
+  const handleSwitchToAllDevices = useCallback(() => {
+    setSelectedRoom('');
+  }, []);
+
+  const handleClearFilters = useCallback(() => {
+    setSelectedRoom('');
+    setSearchQuery('');
+  }, []);
+
+  const handleDeleteCamera = useCallback(
+    (cam: AdoptedCamera) => {
+      addNotification({
+        type: 'info',
+        title: 'Manage in Cameras tab',
+        message: `Navigate to Cameras tab to modify or delete ${cam.name}.`,
+      });
+    },
+    [addNotification],
+  );
+
+  const handleCloseLiveModal = useCallback(() => {
+    setLiveModalCamera(null);
+  }, []);
+
+  const handleCloseDetailsDrawer = useCallback(() => {
+    setDetailsCamera(null);
+  }, []);
 
   if (devicesQuery.isLoading || adoptedQuery.isLoading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center p-8">
-        <Spinner size="lg" />
+      <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
+        <CameraUIHeader
+          cameraCount={0}
+          onlineCount={0}
+          alertCount={0}
+          densityMode={densityMode}
+          onDensityModeChange={setDensityMode}
+          isGlobalMuted={isGlobalMuted}
+          onToggleGlobalMute={handleToggleGlobalMute}
+          onOpenSnapshotGallery={handleOpenSnapshotGallery}
+          onAddCamera={handleAddCameraRedirect}
+          onScanNetwork={handleScanNetwork}
+          selectedDeviceId={selectedCompanyDeviceId}
+          onDeviceChange={setSelectedCompanyDeviceId}
+          devices={cameraDevices}
+        />
+        <section aria-label="Loading Camera Feeds">
+          <CameraGridSkeleton
+            count={6}
+            densityMode={densityMode === 'matrix' ? 'compact' : densityMode}
+          />
+        </section>
+        <section aria-label="Recent Intelligence Events">
+          <RecentEvents events={[]} isLoading={true} />
+        </section>
       </div>
     );
   }
@@ -154,10 +221,10 @@ export const HomePage: React.FC = () => {
         densityMode={densityMode}
         onDensityModeChange={setDensityMode}
         isGlobalMuted={isGlobalMuted}
-        onToggleGlobalMute={() => setIsGlobalMuted((prev) => !prev)}
-        onOpenSnapshotGallery={() => setIsSnapshotGalleryOpen(true)}
+        onToggleGlobalMute={handleToggleGlobalMute}
+        onOpenSnapshotGallery={handleOpenSnapshotGallery}
         onAddCamera={handleAddCameraRedirect}
-        onScanNetwork={() => navigate(paths.app.cameras.getHref())}
+        onScanNetwork={handleScanNetwork}
         selectedDeviceId={selectedCompanyDeviceId}
         onDeviceChange={setSelectedCompanyDeviceId}
         devices={cameraDevices}
@@ -188,24 +255,27 @@ export const HomePage: React.FC = () => {
                 ? `No active cameras found in ${selectedRoom}`
                 : 'No cameras available for surveillance matrix'
             }
-            onSwitchToAllDevices={() => setSelectedRoom('')}
+            onSwitchToAllDevices={handleSwitchToAllDevices}
             onManageCameras={handleAddCameraRedirect}
           />
         </section>
       ) : filteredCameras.length === 0 ? (
         /* Contextual Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
-            <Server className="size-7 text-slate-800" aria-hidden="true" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] px-6 py-16 text-center shadow-sm transition-colors duration-150">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-[#182030] text-slate-700 dark:text-slate-300">
+            <Server
+              className="size-7 text-slate-800 dark:text-slate-200"
+              aria-hidden="true"
+            />
           </div>
-          <h3 className="mt-4 text-base font-bold text-slate-900">
+          <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100">
             {selectedRoom
               ? `No active feeds in ${selectedRoom}`
               : cameraDevices.length === 0
                 ? 'Add a Device First'
                 : 'No Cameras Configured'}
           </h3>
-          <p className="mt-1 max-w-md text-xs text-slate-500">
+          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
             {selectedRoom
               ? `There are no video feeds assigned to the room "${selectedRoom}". You can clear the filter or assign new cameras to this room.`
               : 'Add network RTSP cameras or run a network scan to populate the surveillance dashboard.'}
@@ -217,11 +287,8 @@ export const HomePage: React.FC = () => {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setSelectedRoom('');
-                  setSearchQuery('');
-                }}
-                className="border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                onClick={handleClearFilters}
+                className="border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182030]"
               >
                 View All Cameras
               </Button>
@@ -229,9 +296,10 @@ export const HomePage: React.FC = () => {
 
             <Button
               type="button"
+              variant="brand"
               size="sm"
               onClick={handleAddCameraRedirect}
-              className="bg-slate-900 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
+              className="text-xs font-semibold"
             >
               <Plus className="mr-1 size-3.5" aria-hidden="true" />
               Add New Camera
@@ -249,13 +317,7 @@ export const HomePage: React.FC = () => {
             onSelect={setSelectedId}
             onOpenDetails={setDetailsCamera}
             onOpenCamera={setLiveModalCamera}
-            onDelete={(cam) => {
-              addNotification({
-                type: 'info',
-                title: 'Manage in Cameras tab',
-                message: `Navigate to Cameras tab to modify or delete ${cam.name}.`,
-              });
-            }}
+            onDelete={handleDeleteCamera}
           />
         </section>
       )}
@@ -285,7 +347,7 @@ export const HomePage: React.FC = () => {
       <CameraUILiveModal
         camera={liveModalCamera}
         open={Boolean(liveModalCamera)}
-        onClose={() => setLiveModalCamera(null)}
+        onClose={handleCloseLiveModal}
         onSwitchCamera={setLiveModalCamera}
         allCameras={rawCameras}
       />
@@ -293,15 +355,15 @@ export const HomePage: React.FC = () => {
       {/* Forensic Snapshot Gallery Modal */}
       <SnapshotGalleryModal
         open={isSnapshotGalleryOpen}
-        onClose={() => setIsSnapshotGalleryOpen(false)}
+        onClose={handleCloseSnapshotGallery}
       />
 
       {/* Camera Details Drawer */}
       <CameraDetailsDrawer
         camera={detailsCamera}
         open={Boolean(detailsCamera)}
-        onClose={() => setDetailsCamera(null)}
-        onDeleted={() => setDetailsCamera(null)}
+        onClose={handleCloseDetailsDrawer}
+        onDeleted={handleCloseDetailsDrawer}
       />
     </div>
   );

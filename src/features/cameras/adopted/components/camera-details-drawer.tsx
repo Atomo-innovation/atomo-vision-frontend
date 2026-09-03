@@ -181,13 +181,13 @@ export const CameraDetailsDrawer = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="camera-drawer-title"
-        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col border-l border-slate-200/80 bg-white shadow-2xl duration-200 animate-in slide-in-from-right"
+        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col border-l border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111724] shadow-2xl duration-200 animate-in slide-in-from-right text-slate-900 dark:text-slate-100"
       >
-        <div className="shrink-0 border-b border-slate-200/80 bg-slate-50/50">
+        <div className="shrink-0 border-b border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-[#182030]/50">
           <header className="flex items-center gap-3 px-6 py-4">
             <h2
               id="camera-drawer-title"
-              className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-slate-900"
+              className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-slate-900 dark:text-slate-100"
             >
               {camera.name}
             </h2>
@@ -196,7 +196,7 @@ export const CameraDetailsDrawer = ({
               onClick={onClose}
               title="Close"
               aria-label="Close"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-400 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.95]"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 dark:text-slate-300 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-100 dark:hover:bg-[#202b40] hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.95]"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -214,8 +214,8 @@ export const CameraDetailsDrawer = ({
                   className={cn(
                     'flex flex-1 flex-col items-center gap-1.5 px-2 pb-3 pt-1.5 text-xs font-semibold tracking-tight transition-[color,border-color] duration-150',
                     active
-                      ? 'border-b-2 border-slate-900 text-slate-900'
-                      : 'border-b-2 border-transparent text-slate-400 hover:text-slate-700',
+                      ? 'border-b-2 border-[#1b55f5] text-[#1b55f5] dark:text-[#3b82f6]'
+                      : 'border-b-2 border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300',
                   )}
                 >
                   <Icon className="size-4" aria-hidden="true" />

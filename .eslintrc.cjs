@@ -5,10 +5,7 @@ module.exports = {
     es6: true,
   },
   parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
-  ignorePatterns: [
-    'node_modules/*',
-    'public/mockServiceWorker.js',
-  ],
+  ignorePatterns: ['node_modules/*', 'public/mockServiceWorker.js'],
   extends: ['eslint:recommended'],
   plugins: ['check-file'],
   overrides: [

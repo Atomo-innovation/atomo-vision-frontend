@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { detectionWebSocketService } from '../api/detection-websocket-service';
 import type { DetectionEvent } from '../types/detection-types';
@@ -140,7 +140,10 @@ const LABEL_FONT =
 // Global text measurement cache to eliminate GC allocations
 const textWidthCache = new Map<string, number>();
 
-function getCachedTextWidth(ctx: CanvasRenderingContext2D, text: string): number {
+function getCachedTextWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+): number {
   let w = textWidthCache.get(text);
   if (w === undefined) {
     w = ctx.measureText(text).width;
@@ -271,10 +274,16 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     const containerRef = useRef<HTMLDivElement | null>(null);
 
     // Latest detection event held in ref for 60fps rAF rendering without React state updates
-    const latestEventRef = useRef<DetectionEvent | null>(detectionEvent ?? null);
+    const latestEventRef = useRef<DetectionEvent | null>(
+      detectionEvent ?? null,
+    );
     const lastProcessedEventRef = useRef<DetectionEvent | null>(null);
     const rafIdRef = useRef<number | null>(null);
-    const dimensionsRef = useRef<{ width: number; height: number; dpr: number }>({
+    const dimensionsRef = useRef<{
+      width: number;
+      height: number;
+      dpr: number;
+    }>({
       width: 0,
       height: 0,
       dpr: 1,
@@ -333,7 +342,8 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         // Size Filter: Reject tiny false-positive objects (like bottles/cups) claiming to be 'person'
         if (
           det.class_name === 'person' &&
-          (displayRect.height < 50 || displayRect.width * displayRect.height < 2000)
+          (displayRect.height < 50 ||
+            displayRect.width * displayRect.height < 2000)
         ) {
           continue;
         }
@@ -369,10 +379,15 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
           // Fast distance normalization using squared metrics
           const maxDim = Math.max(displayRect.width, displayRect.height, 100);
-          const maxDistSq = (maxDim * 2.5) ** 2;
-          const normalizedDist = Math.min(1.0, Math.sqrt(distSq) / (maxDim * 2.5));
+          const normalizedDist = Math.min(
+            1.0,
+            Math.sqrt(distSq) / (maxDim * 2.5),
+          );
 
-          const score = iou > 0 ? iou * 0.6 + (1 - normalizedDist) * 0.4 : 1 - normalizedDist;
+          const score =
+            iou > 0
+              ? iou * 0.6 + (1 - normalizedDist) * 0.4
+              : 1 - normalizedDist;
 
           if (score > 0.25 && score > bestScore) {
             bestScore = score;
@@ -503,7 +518,10 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       }
 
       // Report active target count to parent HUD
-      if (onDetectionsChangeRef.current && lastReportedCountRef.current !== tracked.length) {
+      if (
+        onDetectionsChangeRef.current &&
+        lastReportedCountRef.current !== tracked.length
+      ) {
         lastReportedCountRef.current = tracked.length;
         const topClasses = Array.from(new Set(tracked.map((t) => t.className)));
         onDetectionsChangeRef.current(tracked.length, topClasses);
@@ -580,13 +598,8 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           const badgeWidth = textWidth + 14;
 
           const badgeY =
-            box.cy - badgeHeight >= 4
-              ? box.cy - badgeHeight - 2
-              : box.cy + 4;
-          const badgeX = Math.max(
-            4,
-            Math.min(box.cx, width - badgeWidth - 4),
-          );
+            box.cy - badgeHeight >= 4 ? box.cy - badgeHeight - 2 : box.cy + 4;
+          const badgeX = Math.max(4, Math.min(box.cx, width - badgeWidth - 4));
 
           ctx.fillStyle = colors.badgeBg;
           drawRoundedRect(ctx, badgeX, badgeY, badgeWidth, badgeHeight, 3);
@@ -610,17 +623,22 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       }
     };
 
-    const scheduleDraw = () => {
+    const drawRef = useRef(draw);
+    drawRef.current = draw;
+
+    const scheduleDraw = useCallback(() => {
       if (rafIdRef.current === null) {
-        rafIdRef.current = window.requestAnimationFrame(draw);
+        rafIdRef.current = window.requestAnimationFrame(() => {
+          drawRef.current();
+        });
       }
-    };
+    }, []);
 
     // Prop update listener for explicit detectionEvent
     useEffect(() => {
       latestEventRef.current = detectionEvent ?? null;
       scheduleDraw();
-    }, [detectionEvent]);
+    }, [detectionEvent, scheduleDraw]);
 
     // Single-instance ResizeObserver attached once to eliminate observer recreation thrashing
     useEffect(() => {
@@ -658,7 +676,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           rafIdRef.current = null;
         }
       };
-    }, []);
+    }, [scheduleDraw]);
 
     const allIds = useMemo(() => {
       const rawIds = Array.isArray(cameraId)
@@ -674,14 +692,20 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       return Array.from(new Set([...rawIds, ...rawAliases].filter(Boolean)));
     }, [cameraId, listenAliases]);
 
-    const subscriptionKey = useMemo(() => allIds.slice().sort().join('|'), [allIds]);
+    const subscriptionKey = useMemo(
+      () => allIds.slice().sort().join('|'),
+      [allIds],
+    );
 
     // Direct WebSocket subscription to completely isolate canvas draws from parent re-renders
     useEffect(() => {
       if (!enabled || allIds.length === 0) {
         latestEventRef.current = null;
         trackedBoxesRef.current = [];
-        if (onDetectionsChangeRef.current && lastReportedCountRef.current !== 0) {
+        if (
+          onDetectionsChangeRef.current &&
+          lastReportedCountRef.current !== 0
+        ) {
           lastReportedCountRef.current = 0;
           onDetectionsChangeRef.current(0, []);
         }
@@ -700,11 +724,11 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       return () => {
         unsubscribe();
       };
-    }, [subscriptionKey, enabled]);
+    }, [allIds, subscriptionKey, enabled, scheduleDraw]);
 
     useEffect(() => {
       scheduleDraw();
-    }, [objectFit, minConfidence, showLabels]);
+    }, [objectFit, minConfidence, showLabels, scheduleDraw]);
 
     return (
       <div

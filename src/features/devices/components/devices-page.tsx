@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
+import { DeviceGridSkeleton } from '@/components/ui/skeleton';
 import { useAddDevice } from '@/features/devices/add/api/add-device';
 import { AddDeviceDialog } from '@/features/devices/add/components/add-device-dialog';
 import type { AddDeviceInput } from '@/features/devices/add/components/add-device-form';
@@ -179,26 +179,40 @@ export const DevicesPage = () => {
 
   if (adoptedQuery.isLoading) {
     return (
-      <div className="flex justify-center px-6 py-16">
-        <Spinner size="lg" />
+      <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] sm:p-5 transition-colors duration-150">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg font-heading">
+                  Connected Devices & Edge Nodes
+                </h1>
+              </div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Manage NVR clusters, IP gateways, and hardware cameras
+              </p>
+            </div>
+          </div>
+        </div>
+        <DeviceGridSkeleton count={4} />
       </div>
     );
   }
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] sm:p-5">
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] sm:p-5 transition-colors duration-150">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg font-heading">
                 Connected Devices & Edge Nodes
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 shadow-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#182030] px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:text-slate-300 shadow-sm">
                 {devices.length} Nodes
               </span>
             </div>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Manage NVR clusters, IP gateways, and hardware cameras
             </p>
           </div>

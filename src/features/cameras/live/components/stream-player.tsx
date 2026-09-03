@@ -1014,7 +1014,7 @@ export const StreamPlayer = React.memo(
                   </button>
 
                   {activeTargets.count > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-emerald-300 backdrop-blur-sm animate-pulse">
+                    <span className="inline-flex animate-pulse items-center gap-1 rounded border border-emerald-500/40 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-emerald-300 backdrop-blur-sm">
                       <span>⚡ {activeTargets.count}</span>
                     </span>
                   )}

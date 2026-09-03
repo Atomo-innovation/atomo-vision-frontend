@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import {
   useCompanies,
   useCompany,
@@ -20,7 +20,7 @@ export const CompanySettings = ({ companyId }: CompanySettingsProps) => {
   const deleteCompany = useDeleteCompany();
   const company = companyQuery.data;
 
-  if (companyQuery.isLoading) return <Spinner />;
+  if (companyQuery.isLoading) return <SettingsFormSkeleton fields={6} />;
   if (!company) {
     return <p className="text-sm text-slate-500">No company found.</p>;
   }

@@ -4,6 +4,8 @@
  * Form always starts empty and resets after success (no older values shown).
  */
 
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
@@ -11,14 +13,15 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
-import { useBranch, useUpdateBranch } from '@/features/company-branch/api/manage-branch';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
+import {
+  useBranch,
+  useUpdateBranch,
+} from '@/features/company-branch/api/manage-branch';
 import { useRegisterBranch } from '@/features/company-branch/api/register-branch';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 import { CompanyBranch } from '@/types/api';
 
 const branchSchema = z.object({
@@ -77,17 +80,19 @@ export const CompanyBranchForm = ({
 
   const setup = readSetupState();
   const company = setup.company;
-  const companyId = company?.companyId || '';
   const deviceId = setup.device?.deviceId;
 
-  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
+  const { data: masters, isLoading: isLoadingMasters } =
+    useDiscoverMasters(isSlave);
   const masterIp = masters?.[0]?.ip;
   const masterDeviceName = masters?.[0]?.device_name;
 
   const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
     queryKey: ['master-config', masterIp, masterDeviceName],
     queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`);
+      const res = await axios.get(
+        `http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`,
+      );
       return res.data;
     },
     enabled: isSlave && !!masterIp && !!masterDeviceName,
@@ -96,20 +101,23 @@ export const CompanyBranchForm = ({
 
   const masterBranchId = masterConfig?.branch_id;
 
-  const { data: exactMasterBranch, isLoading: isLoadingExactMasterBranch } = useQuery({
-    queryKey: ['exact-master-branch', masterIp, masterBranchId],
-    queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/branches/${masterBranchId}`);
-      return (res.data?.data || res.data) as CompanyBranch;
-    },
-    enabled: isSlave && !!masterIp && !!masterBranchId,
-    refetchInterval: isSlave ? 3000 : false,
-  });
+  const { data: exactMasterBranch, isLoading: isLoadingExactMasterBranch } =
+    useQuery({
+      queryKey: ['exact-master-branch', masterIp, masterBranchId],
+      queryFn: async () => {
+        const res = await axios.get(
+          `http://${masterIp}:8000/v1/branches/${masterBranchId}`,
+        );
+        return (res.data?.data || res.data) as CompanyBranch;
+      },
+      enabled: isSlave && !!masterIp && !!masterBranchId,
+      refetchInterval: isSlave ? 3000 : false,
+    });
 
   const branchId = setup.companyBranch?.branchId;
 
   const { data: localBranchData, isLoading: isLoadingBranch } = useBranch(
-    (!isSlave && branchId) ? branchId : '',
+    !isSlave && branchId ? branchId : '',
   );
 
   const displayedBranch = isSlave ? exactMasterBranch : localBranchData;
@@ -118,7 +126,8 @@ export const CompanyBranchForm = ({
     if (displayedBranch) {
       resetRef.current?.({
         branchName: displayedBranch.branch_name,
-        branchContactPersonName: displayedBranch.branch_contact_person_name || '',
+        branchContactPersonName:
+          displayedBranch.branch_contact_person_name || '',
         branchContactPersonDesignation:
           displayedBranch.branch_contact_person_designation || '',
         branchContactPersonEmail:
@@ -163,14 +172,13 @@ export const CompanyBranchForm = ({
 
   if (
     isLoadingRole ||
-    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingExactMasterBranch)) ||
+    (isSlave &&
+      (isLoadingMasters ||
+        isLoadingMasterConfig ||
+        isLoadingExactMasterBranch)) ||
     (!isSlave && branchId && isLoadingBranch)
   ) {
-    return (
-      <div className="flex h-48 items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <SettingsFormSkeleton fields={5} />;
   }
 
   const hasValidCompanyId = company.companyId.trim().length > 0;
@@ -215,10 +223,12 @@ export const CompanyBranchForm = ({
                   branch_name: values.branchName,
                   branch_contact_person_name: values.branchContactPersonName,
                   branch_contact_person_email: values.branchContactPersonEmail,
-                  branch_contact_person_mobile_no: values.branchContactPersonPhone,
-                  branch_contact_person_designation: values.branchContactPersonDesignation,
+                  branch_contact_person_mobile_no:
+                    values.branchContactPersonPhone,
+                  branch_contact_person_designation:
+                    values.branchContactPersonDesignation,
                   device_id: deviceId,
-                }
+                },
               },
               {
                 onSuccess: (branch) => {
@@ -237,8 +247,8 @@ export const CompanyBranchForm = ({
                   });
 
                   onSuccess();
-                }
-              }
+                },
+              },
             );
           } else {
             registerBranch.mutate({

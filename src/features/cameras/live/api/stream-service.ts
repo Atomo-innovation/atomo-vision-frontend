@@ -365,6 +365,7 @@ export function createStreamConnection(
     qualityProfile = 'hd',
     iceServers = DEFAULT_ICE_SERVERS,
     signal,
+    engine = 'mediamtx',
     onStatusChange,
     onProtocolChange,
   } = config;
@@ -467,6 +468,39 @@ export function createStreamConnection(
 
     if (protocolToTry === 'webrtc') {
       setProtocol('webrtc');
+
+      if (engine === 'go2rtc') {
+        const go2rtcWhepUrl = inBrowser
+          ? `${window.location.origin}/go2rtc/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`
+          : `${resolved.gatewayBaseUrl}/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`;
+
+        console.debug('[stream] Connecting via go2rtc →', go2rtcWhepUrl);
+        try {
+          const whepResult = await connectViaWhep(
+            go2rtcWhepUrl,
+            iceServers,
+            abortController.signal,
+            enableAudio,
+          );
+          bindPeerConnection(whepResult.pc, whepResult.stream);
+          console.debug(
+            `[stream] ✅ Connected via go2rtc (${resolved.streamName})`,
+          );
+          setStatus('live');
+          return;
+        } catch (e1) {
+          console.error(
+            '[stream] go2rtc connection failed:',
+            e1 instanceof Error ? e1.message : e1,
+          );
+          setStatus(
+            'error',
+            `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
+          );
+          return;
+        }
+      }
+
       // Stage 1: Try resolved streamName (e.g. sub-stream if SD, base stream if HD) via proxy
       const primaryWhepUrl = inBrowser
         ? `${window.location.origin}/mediamtx/${encodeURIComponent(resolved.streamName)}/whep`

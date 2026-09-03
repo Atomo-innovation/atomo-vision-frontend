@@ -3,11 +3,11 @@
  * Creates a new account, then continues to login.
  */
 
-import { useNavigate } from 'react-router';
 import { useEffect } from 'react';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useNavigate } from 'react-router';
 
 import { paths } from '@/config/paths';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
 import { readSetupState } from '@/features/setup/config';
@@ -18,7 +18,11 @@ const SetupUserRoute = () => {
   const { data: roleStatus, isLoading } = useDeviceRoleStatus();
   const setupState = readSetupState();
   const localRole = setupState.device?.deviceRole;
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client' || localRole === 'slave' || localRole === 'client';
+  const isSlave =
+    roleStatus?.role === 'slave' ||
+    roleStatus?.role === 'client' ||
+    localRole === 'slave' ||
+    localRole === 'client';
 
   useEffect(() => {
     if (!isLoading && isSlave) {

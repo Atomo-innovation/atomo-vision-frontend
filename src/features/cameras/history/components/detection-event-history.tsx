@@ -8,7 +8,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 
 import type { DetectionEventType } from '../api/detection-types';
 import { useDetectionEvents } from '../api/get-detection-events';
@@ -45,7 +45,7 @@ export interface DetectionEventHistoryProps {
 }
 
 const selectClass =
-  'h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-400';
+  'h-8 rounded-md border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c121e] px-2 text-xs font-medium text-slate-700 dark:text-slate-300 shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1b55f5]';
 
 const formatDateTime = (value?: string) => {
   if (!value) return '—';
@@ -120,20 +120,20 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   >(null);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)]">
+    <section className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] text-slate-900 dark:text-slate-100 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-colors duration-150">
       {/* Header + Filters */}
-      <header className="space-y-3 border-b border-slate-200/90 bg-slate-50/80 px-6 py-4">
+      <header className="space-y-3 border-b border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-[#182030]/60 px-6 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900">
-              <Filter className="size-4 text-emerald-600" aria-hidden="true" />
+            <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 font-heading">
+              <Filter className="size-4 text-[#1b55f5]" aria-hidden="true" />
               Detection Event History
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-slate-500">
+            <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
               Historical AI detections across all cameras.
             </p>
           </div>
-          <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm">
+          <span className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#182030] px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 dark:text-slate-300 shadow-sm">
             {total} Events
           </span>
         </div>
@@ -245,8 +245,25 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
 
       {/* Body states */}
       {eventsQuery.isPending ? (
-        <div className="flex items-center justify-center py-14">
-          <Spinner size="md" />
+        <div className="divide-y divide-slate-100">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-3">
+                <Skeleton width={48} height={36} borderRadius={6} />
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Skeleton width={110} height={15} />
+                    <Skeleton width={50} height={16} borderRadius={9999} />
+                  </div>
+                  <Skeleton width={160} height={12} />
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Skeleton width={80} height={14} />
+                <Skeleton width={65} height={26} borderRadius={6} />
+              </div>
+            </div>
+          ))}
         </div>
       ) : eventsQuery.isError ? (
         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
@@ -277,7 +294,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 dark:divide-white/5">
             {items.map((event) => {
               const color = getEventTypeColor(event.event_type || '');
               return (
@@ -285,7 +302,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedEventId(event.id)}
-                    className="flex w-full cursor-pointer items-center gap-3.5 px-6 py-3.5 text-left transition-[background-color] duration-150 ease-out hover:bg-slate-50/90"
+                    className="flex w-full cursor-pointer items-center gap-3.5 px-6 py-3.5 text-left transition-[background-color] duration-150 ease-out hover:bg-slate-50/90 dark:hover:bg-[#182030]/60"
                   >
                     <span
                       className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ${color.chip}`}
@@ -293,21 +310,21 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                       <Filter className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-slate-900">
+                      <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
                         {event.event_type || 'Unknown event'}
                         {typeof event.acknowledged === 'boolean' && (
                           <span
                             className={`ml-2 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
                               event.acknowledged
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-amber-50 text-amber-700'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
                             }`}
                           >
                             {event.acknowledged ? 'ack' : 'unacked'}
                           </span>
                         )}
                       </p>
-                      <p className="truncate text-[11px] font-medium text-slate-500">
+                      <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         Camera{' '}
                         <span className="font-mono">
                           {event.camera_id || '—'}
@@ -330,8 +347,8 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
           </ul>
 
           {/* Pagination */}
-          <footer className="flex items-center justify-between border-t border-slate-200/90 bg-slate-50/80 px-6 py-3">
-            <p className="text-[11px] font-medium tabular-nums text-slate-500">
+          <footer className="flex items-center justify-between border-t border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-[#182030]/60 px-6 py-3">
+            <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
               Page {data?.page ?? page} of {totalPages} · {total} total
             </p>
             <div className="flex items-center gap-1.5">

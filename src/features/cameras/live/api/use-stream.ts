@@ -52,6 +52,7 @@ export function useStream(options: UseStreamOptions) {
     pauseOffscreen = true,
     cameraStatus,
     cameraErrorMessage,
+    engine = 'mediamtx',
   } = options;
 
   const rawUrl = rtspUrl && rtspUrl.trim() ? rtspUrl.trim() : null;
@@ -187,6 +188,7 @@ export function useStream(options: UseStreamOptions) {
       preferredProtocol,
       enableAudio,
       qualityProfile,
+      engine,
       signal: abortController.signal,
       onStatusChange: (newStatus, newError) => {
         setStatus(newStatus);
@@ -218,6 +220,7 @@ export function useStream(options: UseStreamOptions) {
     autoConnect,
     cameraStatus,
     cameraErrorMessage,
+    engine,
     reconnectKey,
     tier,
   ]);
