@@ -115,7 +115,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
           ) : master ? (
             <div className="space-y-4">
               <div>Master Device name: {master.device_name}</div>
-              <div>Master DNS: {master.device_name}-master.local</div>
+              <div>Master DNS: atomo-master.local</div>
               <div>Master IP: {master.ip}</div>
             </div>
           ) : (

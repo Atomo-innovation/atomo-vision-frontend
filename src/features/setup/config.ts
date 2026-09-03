@@ -222,7 +222,7 @@ const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
     case 'address':
       return Boolean(state.companyAddress?.addressId?.trim());
     case 'user':
-      if (state.deviceRole?.roleSelected && (state.device?.deviceRole === 'slave' || state.device?.deviceRole === 'client')) {
+      if (state.deviceRole?.roleSelected && state.device?.deviceRole === 'slave') {
         return true;
       }
       return Boolean(state.user?.userId?.trim());
@@ -323,4 +323,41 @@ export const writeSetupState = (patch: Partial<SetupState>) => {
 export const clearSetupState = () => {
   localStorage.removeItem(SETUP_STORAGE_KEY);
   sessionStorage.removeItem(SETUP_PROGRESS_KEY);
+};
+
+export const syncSetupStateFromApi = (apiStatus: any) => {
+  const current = readSetupState();
+  const progress = readSetupProgress();
+
+  if (apiStatus.is_role_configured) {
+    current.deviceRole = { roleSelected: true };
+    progress['device-role'] = true;
+    if (apiStatus.current_role) {
+       current.device = { ...current.device, deviceRole: apiStatus.current_role as any } as any;
+    }
+  }
+  if (apiStatus.is_device_configured) {
+    current.device = { ...current.device, deviceId: 'synced-from-api' } as any;
+    progress['device'] = true;
+  }
+  if (apiStatus.is_company_configured) {
+    current.company = { ...current.company, companyId: 'synced-from-api' } as any;
+    progress['company'] = true;
+  }
+  if (apiStatus.is_branch_configured) {
+    current.companyBranch = { ...current.companyBranch, branchId: 'synced-from-api' } as any;
+    progress['branch'] = true;
+  }
+  if (apiStatus.is_address_configured) {
+    current.companyAddress = { ...current.companyAddress, addressId: 'synced-from-api' } as any;
+    progress['address'] = true;
+  }
+  if (apiStatus.is_user_configured) {
+    current.user = { ...current.user, userId: 'synced-from-api' } as any;
+    progress['user'] = true;
+  }
+
+  localStorage.setItem(SETUP_STORAGE_KEY, JSON.stringify(current));
+  writeSetupProgress(progress);
+  return current;
 };

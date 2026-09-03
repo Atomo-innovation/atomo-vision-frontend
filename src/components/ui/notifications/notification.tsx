@@ -1,4 +1,5 @@
 import { Info, CircleAlert, CircleX, CircleCheck, X } from 'lucide-react';
+import { useEffect } from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -32,6 +33,14 @@ export const Notification = ({
   notification: { id, type, title, message },
   onDismiss,
 }: NotificationProps) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onDismiss(id);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [id, onDismiss]);
+
   return (
     <div className="flex w-full flex-col items-center space-y-4 sm:items-end">
       <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] backdrop-blur-md transition-all duration-200 ease-out animate-in fade-in-0 slide-in-from-top-2">

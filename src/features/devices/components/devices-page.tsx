@@ -25,6 +25,7 @@ import {
   DiscoverDevices,
   type DiscoveredDevice,
 } from '@/features/devices/discover/components/discover-devices';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 const formatElapsed = (seconds: number) => {
   const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
@@ -59,6 +60,7 @@ export const DevicesPage = () => {
   const rejectDevice = useRejectDevice();
   const branchId = adoptedQuery.data?.[0]?.branchId ?? '';
   const pendingQuery = usePendingDevices({ branchId });
+  const roleStatusQuery = useDeviceRoleStatus();
 
   const devices = adoptedQuery.data ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -214,6 +216,12 @@ export const DevicesPage = () => {
           onOpenDevice={setOpenDevice}
           onAdd={() => openAdd()}
           onDelete={handleDelete}
+          title={roleStatusQuery.data?.role === 'master' ? 'Slave Devices' : 'Adopted Devices'}
+          description={
+            roleStatusQuery.data?.role === 'master'
+              ? 'List of slave devices connected to this node.'
+              : 'List of added devices.'
+          }
         />
         {(pendingQuery.data ?? []).length > 0 ? (
           <section className="rounded-2xl border border-amber-200/90 bg-amber-50/60 p-5 shadow-[0_1px_3px_0_rgba(0,0,0,0.02)]">

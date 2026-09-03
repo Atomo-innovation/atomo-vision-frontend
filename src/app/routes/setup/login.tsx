@@ -19,7 +19,7 @@ const SetupLoginRoute = () => {
   const { data: roleStatus } = useDeviceRoleStatus();
   const setupState = readSetupState();
   const localRole = setupState.device?.deviceRole;
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client' || localRole === 'slave' || localRole === 'client';
+  const isSlave = roleStatus?.role === 'slave' || localRole === 'slave';
   const progress = readSetupProgress();
   const isReturningUser = Object.keys(progress).length === 0;
 

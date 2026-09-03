@@ -18,7 +18,7 @@ const SetupUserRoute = () => {
   const { data: roleStatus, isLoading } = useDeviceRoleStatus();
   const setupState = readSetupState();
   const localRole = setupState.device?.deviceRole;
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client' || localRole === 'slave' || localRole === 'client';
+  const isSlave = roleStatus?.role === 'slave' || localRole === 'slave';
 
   useEffect(() => {
     if (!isLoading && isSlave) {
