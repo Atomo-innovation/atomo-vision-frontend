@@ -1,25 +1,53 @@
-node_modules
-dist
-build
-.git
+# ==========================================
+# Frontend - .dockerignore
+# ==========================================
+
+# Dependencies and build outputs
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+
+# VCS
+.git/
 .gitignore
 
+# Environment files
 .env
 .env.*
 !.env.example
+*.local
 
-coverage
-playwright-report
-test-results
-e2e
+# Tests and reports
+coverage/
+playwright-report/
+test-results/
+e2e/
 
-.vite
-.vscode
-.idea
+# IDEs & Editor
+.vscode/
+.idea/
+.cursor/
+.gemini/
+.agents/
+*.swp
+*.swo
 
+# Mock databases & temporary files
+mocked-db.json
+*.sqlite
+*.sqlite3
+
+# Docs and markdown
 *.md
 !README.md
 
+# Docker files
 Dockerfile
-docker-compose.yml
+docker-compose*.yml
 .dockerignore
+
+# OS junk
+.DS_Store
+Thumbs.db

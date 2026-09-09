@@ -127,25 +127,27 @@ export const DeviceRoleSelect = () => {
 
   const handleJoinMaster = async (masterIp: string) => {
     try {
-      const defaults = await getDeviceRoleDefaults('client');
+      const defaults = await getDeviceRoleDefaults('slave');
 
       // 1. Send join request to Master
       const joinResponse = await joinMasterMutation.mutateAsync({
         masterIp,
         device_name: defaults.device_name,
         dns: defaults.dns,
-        role: 'client',
+        role: 'slave',
         ip: defaults.ip,
         mac: defaults.mac,
       });
 
-      // 2. Set role locally using the assigned DNS from the master
+      // 2. Set role locally using the assigned DNS and master_ip from the master
       assignRoleMutation.mutate(
         {
           dns: joinResponse.dns,
-          role: 'client',
+          role: 'slave',
           device_name: defaults.device_name,
           ip: defaults.ip,
+          master_ip: masterIp,
+          devices: [{ ip: masterIp }],
         },
         {
           onSuccess: () => {

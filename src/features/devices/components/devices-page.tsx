@@ -26,6 +26,7 @@ import {
   type DiscoveredDevice,
 } from '@/features/devices/discover/components/discover-devices';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { readSetupState } from '@/features/setup/config';
 
 const formatElapsed = (seconds: number) => {
   const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
@@ -60,9 +61,10 @@ export const DevicesPage = () => {
   const rejectDevice = useRejectDevice();
   const branchId = adoptedQuery.data?.[0]?.branchId ?? '';
   const pendingQuery = usePendingDevices({ branchId });
-  const roleStatusQuery = useDeviceRoleStatus();
 
-  const devices = adoptedQuery.data ?? [];
+  const devices = (adoptedQuery.data ?? []).filter(
+    (d) => d.approvalStatus !== 'pending_approval',
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailsDevice, setDetailsDevice] = useState<AdoptedDevice | null>(
     null,
@@ -83,11 +85,11 @@ export const DevicesPage = () => {
   const elapsedTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const firstDeviceId = adoptedQuery.data?.[0]?.id;
+    const firstDeviceId = devices[0]?.id;
     if (!selectedId && firstDeviceId) {
       setSelectedId(firstDeviceId);
     }
-  }, [adoptedQuery.data, selectedId]);
+  }, [devices, selectedId]);
 
   const clearScanTimers = () => {
     if (scanTimer.current) window.clearInterval(scanTimer.current);
@@ -164,7 +166,28 @@ export const DevicesPage = () => {
     });
   };
 
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const setupState = readSetupState();
+  const currentRole = (roleStatus?.role || setupState.device?.deviceRole || '').toLowerCase().trim();
+  const isCurrentNodeMaster = currentRole === 'master';
+
   const handleDelete = (device: AdoptedDevice) => {
+    if (!isCurrentNodeMaster) {
+      addNotification({
+        type: 'error',
+        title: 'Action Prohibited',
+        message: 'Slave devices cannot delete devices. Deletions must be performed from the Master node.',
+      });
+      return;
+    }
+    if ((device.deviceRole || '').toLowerCase().trim() === 'master') {
+      addNotification({
+        type: 'error',
+        title: 'Action Prohibited',
+        message: 'Master device cannot be deleted.',
+      });
+      return;
+    }
     if (!window.confirm(`Delete ${device.name}?`)) return;
     deleteDevice.mutate(device.id, {
       onSuccess: () => {
@@ -178,6 +201,20 @@ export const DevicesPage = () => {
       },
     });
   };
+
+  const pendingSlaves = (pendingQuery.data ?? [])
+    .filter((d) => d.deviceRole === 'slave')
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      ip: d.ip,
+      deviceRole: d.deviceRole,
+      serialNo: d.serialNo,
+      macId: d.macId,
+      hidden: false,
+      isPending: true,
+    }));
+  const allDiscovered = [...discovered, ...pendingSlaves];
 
   if (adoptedQuery.isLoading) {
     return (
@@ -216,62 +253,9 @@ export const DevicesPage = () => {
           onOpenDevice={setOpenDevice}
           onAdd={() => openAdd()}
           onDelete={handleDelete}
-          title={roleStatusQuery.data?.role === 'master' ? 'Slave Devices' : 'Adopted Devices'}
-          description={
-            roleStatusQuery.data?.role === 'master'
-              ? 'List of slave devices connected to this node.'
-              : 'List of added devices.'
-          }
         />
-        {(pendingQuery.data ?? []).length > 0 ? (
-          <section className="rounded-2xl border border-amber-200/90 bg-amber-50/60 p-5 shadow-[0_1px_3px_0_rgba(0,0,0,0.02)]">
-            <h2 className="text-sm font-bold tracking-tight text-slate-900">
-              Pending Device Authorizations
-            </h2>
-            <p className="mt-0.5 text-xs text-amber-800/80">
-              The following hardware devices require administrative approval to
-              join the surveillance cluster.
-            </p>
-            <ul className="mt-3.5 space-y-2">
-              {(pendingQuery.data ?? []).map((device) => (
-                <li
-                  key={device.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-white p-3 shadow-sm transition-[box-shadow,border-color] duration-150"
-                >
-                  <div>
-                    <span className="text-xs font-bold text-slate-900">
-                      {device.name}
-                    </span>
-                    <span className="ml-2 font-mono text-[11px] text-slate-500">
-                      {device.ip}
-                    </span>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => approveDevice.mutate(device.id)}
-                      className="bg-emerald-600 hover:bg-emerald-500 active:scale-[0.97]"
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => rejectDevice.mutate(device.id)}
-                      className="text-red-700 hover:border-red-200 hover:bg-red-50 active:scale-[0.97]"
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
         <DiscoverDevices
-          devices={discovered}
+          devices={allDiscovered}
           showHidden={showHidden}
           onShowHiddenChange={setShowHidden}
           scanLabel={scanLabel}
@@ -281,6 +265,8 @@ export const DevicesPage = () => {
           ipRange={ipRange}
           isScanning={isScanning || scanDevices.isPending}
           onScan={startScan}
+          onApproveDevice={(id) => approveDevice.mutate(id)}
+          onRejectDevice={(id) => rejectDevice.mutate(id)}
           onAddDevice={(device) =>
             openAdd({
               name: device.name,

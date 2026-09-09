@@ -9,6 +9,7 @@ export type DiscoveredDevice = {
   serialNo: string;
   macId: string;
   hidden: boolean;
+  isPending?: boolean;
 };
 
 type DiscoverDevicesProps = {
@@ -24,6 +25,8 @@ type DiscoverDevicesProps = {
   onScan: () => void;
   onAddDevice: (device: DiscoveredDevice) => void;
   onToggleHidden: (id: string) => void;
+  onApproveDevice?: (id: string) => void;
+  onRejectDevice?: (id: string) => void;
 };
 
 export const DiscoverDevices = ({
@@ -39,6 +42,8 @@ export const DiscoverDevices = ({
   onScan,
   onAddDevice,
   onToggleHidden,
+  onApproveDevice,
+  onRejectDevice,
 }: DiscoverDevicesProps) => {
   const visible = devices.filter((d) => showHidden || !d.hidden);
   const hiddenCount = devices.filter((d) => d.hidden).length;
@@ -151,13 +156,35 @@ export const DiscoverDevices = ({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => onAddDevice(device)}
-                        >
-                          Add Device
-                        </Button>
+                        {device.isPending ? (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="bg-emerald-600 hover:bg-emerald-500 active:scale-[0.97]"
+                              onClick={() => onApproveDevice?.(device.id)}
+                            >
+                              Approve
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="text-red-700 hover:border-red-200 hover:bg-red-50 active:scale-[0.97]"
+                              onClick={() => onRejectDevice?.(device.id)}
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => onAddDevice(device)}
+                          >
+                            Add Device
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"

@@ -67,6 +67,10 @@ api.interceptors.response.use(
     const isCurrentDevice =
       requestUrl.includes('/v1/devices/current') ||
       requestUrl.includes('/api/v1/devices/current');
+    // Do not redirect on login endpoint 401s (let the form handle invalid credentials)
+    const isAuthEndpoint =
+      requestUrl.includes('/v1/auth/login') ||
+      requestUrl.includes('/api/v1/auth/login');
     const isSilentHealthMiss =
       method === 'GET' &&
       requestUrl.includes('/health/latest') &&
@@ -138,15 +142,19 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       !isSilentAuthCheck &&
-      !isCurrentDevice
+      !isCurrentDevice &&
+      !isAuthEndpoint
     ) {
       // Prevent infinite refresh loops
       if (error.config?.[_retry] === true) {
         // Refresh token failed or not available, clear tokens and redirect to login
         clearTokens();
         const searchParams = new URLSearchParams(window.location.search);
-        const redirectTo =
+        let redirectTo =
           searchParams.get('redirectTo') || window.location.pathname;
+        if (redirectTo.includes('/setup/login')) {
+          redirectTo = paths.app.home.getHref();
+        }
         window.location.href = paths.setup.login.getHref(redirectTo);
         return Promise.reject(error);
       }
@@ -177,8 +185,11 @@ api.interceptors.response.use(
 
       // No refresh token available or refresh failed, redirect to login
       const searchParams = new URLSearchParams(window.location.search);
-      const redirectTo =
+      let redirectTo =
         searchParams.get('redirectTo') || window.location.pathname;
+      if (redirectTo.includes('/setup/login')) {
+        redirectTo = paths.app.home.getHref();
+      }
       window.location.href = paths.setup.login.getHref(redirectTo);
     }
 

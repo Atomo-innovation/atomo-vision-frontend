@@ -18,31 +18,36 @@ export const getDevicesByBranch = async (
   return unwrapDeviceList(response).map(mapDeviceDto);
 };
 
-export const getPendingDevicesByBranch = async (
-  branchId: string,
+export const getPendingDevices = async (
+  branchId?: string,
 ): Promise<AdoptedDevice[]> => {
+  const url = branchId
+    ? `/v1/branches/${branchId}/devices/pending-approval`
+    : `/v1/devices/pending`;
   const response = await api.get<unknown, DeviceDto[] | { data?: DeviceDto[] }>(
-    `/v1/branches/${branchId}/devices/pending-approval`,
+    url,
   );
   return unwrapDeviceList(response).map(mapDeviceDto);
 };
 
-export const getPendingDevicesQueryOptions = (branchId: string) =>
+export const getPendingDevicesByBranch = getPendingDevices;
+
+export const getPendingDevicesQueryOptions = (branchId?: string) =>
   queryOptions({
-    queryKey: ['devices', 'pending', branchId],
-    queryFn: () => getPendingDevicesByBranch(branchId),
-    enabled: Boolean(branchId),
+    queryKey: ['devices', 'pending', branchId ?? 'all'],
+    queryFn: () => getPendingDevices(branchId),
+    enabled: true,
   });
 
 type UsePendingDevicesOptions = {
-  branchId: string;
+  branchId?: string;
   queryConfig?: QueryConfig<typeof getPendingDevicesQueryOptions>;
 };
 
 export const usePendingDevices = ({
   branchId,
   queryConfig,
-}: UsePendingDevicesOptions) => {
+}: UsePendingDevicesOptions = {}) => {
   return useQuery({
     ...getPendingDevicesQueryOptions(branchId),
     ...queryConfig,

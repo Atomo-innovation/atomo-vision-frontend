@@ -2,6 +2,7 @@ import { Eye, MoreHorizontal, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/utils/cn';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 export type DeviceRole = 'standalone' | 'master' | 'slave';
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
@@ -36,8 +37,6 @@ type AdoptedDevicesProps = {
   onOpenDevice: (device: AdoptedDevice) => void;
   onAdd: () => void;
   onDelete: (device: AdoptedDevice) => void;
-  title?: string;
-  description?: string;
 };
 
 const statusClass: Record<DeviceStatus, string> = {
@@ -45,6 +44,11 @@ const statusClass: Record<DeviceStatus, string> = {
   Inactive: 'bg-slate-100 text-slate-600 ring-slate-500/20',
   Maintenance: 'bg-amber-50 text-amber-700 ring-amber-600/20',
   offline: 'bg-red-50 text-red-700 ring-red-600/20',
+};
+
+export const isMasterDevice = (device?: AdoptedDevice | null): boolean => {
+  if (!device) return false;
+  return (device.deviceRole || '').toLowerCase().trim() === 'master';
 };
 
 export const AdoptedDevices = ({
@@ -55,21 +59,22 @@ export const AdoptedDevices = ({
   onOpenDevice,
   onAdd,
   onDelete,
-  title = "Adopted Devices",
-  description = "List of added devices.",
 }: AdoptedDevicesProps) => {
   const selectedDevice =
     devices.find((device) => device.id === selectedId) ?? null;
+
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const isCurrentNodeMaster = (roleStatus?.role || '').toLowerCase().trim() === 'master';
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
-            {title}
+            Adopted Devices
           </h2>
           <p className="mt-0.5 text-sm text-slate-600">
-            {description}
+            List of added devices.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -86,16 +91,19 @@ export const AdoptedDevices = ({
           <Button type="button" onClick={onAdd}>
             + Add Device
           </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={!selectedDevice}
-            onClick={() => {
-              if (selectedDevice) onDelete(selectedDevice);
-            }}
-          >
-            Delete
-          </Button>
+          {isCurrentNodeMaster && (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!selectedDevice || isMasterDevice(selectedDevice)}
+              title={isMasterDevice(selectedDevice) ? 'Master device cannot be deleted' : undefined}
+              onClick={() => {
+                if (selectedDevice && !isMasterDevice(selectedDevice)) onDelete(selectedDevice);
+              }}
+            >
+              Delete
+            </Button>
+          )}
         </div>
       </header>
 
@@ -175,19 +183,21 @@ export const AdoptedDevices = ({
                       >
                         <Eye className="size-4" aria-hidden="true" />
                       </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        title="Delete"
-                        aria-label={`Delete ${device.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(device);
-                        }}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </Button>
+                      {isCurrentNodeMaster && !isMasterDevice(device) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Delete"
+                          aria-label={`Delete ${device.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(device);
+                          }}
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"
