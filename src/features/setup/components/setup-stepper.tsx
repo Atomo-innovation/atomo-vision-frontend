@@ -26,7 +26,8 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
   const { data: roleStatus } = useDeviceRoleStatus();
   const setupState = readSetupState();
   const localRole = setupState.device?.deviceRole;
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client' || localRole === 'slave' || localRole === 'client';
+  const isSlave = roleStatus?.role === 'slave' || localRole === 'slave';
+
 
   type StepMeta = {
     step: number;
@@ -35,7 +36,12 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
     path: string;
   };
 
-  let activeSteps: StepMeta[] = [...SETUP_STEPS];
+  let activeSteps: StepMeta[] = SETUP_STEPS.map(s => ({
+    step: s.step as SetupStepNumber,
+    key: s.key,
+    label: s.label,
+    path: s.path,
+  }));
   if (isSlave) {
     activeSteps = activeSteps.filter((s) => s.key !== 'user');
     // Map remaining steps so they are 1 to 6 visually
