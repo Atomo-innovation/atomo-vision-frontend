@@ -8,6 +8,7 @@ export type DeviceRoleStatus = {
   device_name?: string;
   dns?: string;
   ip?: string;
+  master_ip?: string | null;
 };
 
 export const getDeviceRoleStatus = (): Promise<DeviceRoleStatus> => {

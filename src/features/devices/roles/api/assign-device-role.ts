@@ -7,6 +7,8 @@ export type AssignDeviceRoleInput = {
   role: string;
   device_name?: string;
   ip?: string;
+  master_ip?: string;
+  devices?: Array<{ ip: string }>;
 };
 
 export const assignDeviceRole = (

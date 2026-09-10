@@ -186,7 +186,7 @@ const SETUP_STEP_REQUIREMENTS: Record<SetupStepNumber, SetupProgressKey[]> = {
   4: ['device-role', 'device', 'company'],
   5: ['device-role', 'device', 'company', 'branch'],
   6: ['device-role', 'device', 'company', 'branch', 'address'],
-  7: ['device-role', 'device', 'company', 'branch', 'address', 'user'],
+  7: [],
 };
 
 const SETUP_STEP_DATA_KEYS: Record<

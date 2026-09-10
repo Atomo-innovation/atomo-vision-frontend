@@ -13,7 +13,7 @@ export type SetupStatusResponse = {
 };
 
 export const getSetupStatus = async (): Promise<SetupStatusResponse> => {
-  const { data } = await api.get('/setup/status');
+  const { data } = await api.get('/v1/setup/status');
   return data;
 };
 

@@ -22,6 +22,9 @@ import { completeSetupStep, readSetupState } from '@/features/setup/config';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { api } from '@/lib/api-client';
+import { useCompanies } from '@/features/company/api/manage-company';
+import { useBranches } from '@/features/company-branch/api/manage-branch';
 
 const addressSchema = z.object({
   countryId: z.string().min(1, 'Required'),
@@ -89,18 +92,35 @@ export const CompanyAddressForm = ({
   const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
   const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
 
+  const { data: companies, isLoading: isLoadingCompanies } = useCompanies();
+  const defaultCompany = companies?.[0];
+
   const setup = readSetupState();
-  const company = setup.company;
-  const branch = setup.companyBranch;
-  
-  // Note: Since we don't have a useAddresses list API available here, 
-  // we rely on the addressId being synced into setupState, or we might just use branchId to fetch address if an API existed.
-  // For now, if it's not in setupState, it will be empty.
+  const company = setup.company || (defaultCompany ? {
+    companyId: String(defaultCompany.company_id),
+    companyName: defaultCompany.company_name,
+    companyDescription: defaultCompany.company_description || '',
+    contactPersonName: defaultCompany.contact_person_name || '',
+    contactPersonDesignation: defaultCompany.contact_person_designation || '',
+    contactPersonEmail: defaultCompany.contact_person_email || '',
+    contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
+  } : undefined);
+  const companyId = company?.companyId || '';
+
+  const { data: existingBranches, isLoading: isLoadingBranches } = useBranches(companyId);
+  const defaultBranch = existingBranches?.[0];
+  const branch = setup.companyBranch || (defaultBranch ? {
+    branchId: String(defaultBranch.branch_id),
+    companyId,
+    branchName: defaultBranch.branch_name,
+  } : undefined);
+  const branchId = branch?.branchId || '';
+
   const addressId = setup.companyAddress?.addressId;
 
   const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
-  const masterIp = masters?.[0]?.ip;
-  const masterDeviceName = masters?.[0]?.device_name;
+  const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
+  const masterDeviceName = roleStatus?.device_name || masters?.[0]?.device_name;
 
   const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
     queryKey: ['master-config', masterIp, masterDeviceName],
@@ -123,9 +143,24 @@ export const CompanyAddressForm = ({
     refetchInterval: isSlave ? 3000 : false,
   });
 
-  const { data: localAddressData, isLoading: isLoadingAddress } = useAddress(addressId || '');
+  const { data: localBranchAddress, isLoading: isLoadingLocalBranchAddress } = useQuery({
+    queryKey: ['address-by-branch', branchId],
+    queryFn: async () => {
+      try {
+        const res = await api.get<never, any>(`/v1/addresses/by-branch/${branchId}`);
+        return res?.data || res;
+      } catch {
+        return null;
+      }
+    },
+    enabled: !isSlave && !!branchId && !addressId,
+  });
 
-  const addressData = isSlave ? masterAddress : localAddressData;
+  const { data: localAddressData, isLoading: isLoadingAddress } = useAddress(
+    (!isSlave && addressId) ? addressId : '',
+  );
+
+  const addressData = isSlave ? masterAddress : (localAddressData || localBranchAddress);
 
   const countriesQuery = useCountries();
   const statesQuery = useStatesByCountry({
@@ -153,7 +188,14 @@ export const CompanyAddressForm = ({
     }
   }, [addressData]);
 
-  if (isLoadingRole || (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingMasterAddress)) || (!isSlave && addressId && isLoadingAddress)) {
+  if (
+    isLoadingRole ||
+    isLoadingCompanies ||
+    isLoadingBranches ||
+    isLoadingLocalBranchAddress ||
+    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingMasterAddress)) ||
+    (!isSlave && addressId && isLoadingAddress)
+  ) {
     return (
       <div className="flex h-48 items-center justify-center">
         <Spinner size="lg" />
@@ -186,12 +228,8 @@ export const CompanyAddressForm = ({
 
   return (
     <>
-      <p className="mb-6 text-sm text-slate-600">
-        Add the address for {company.companyName} / {branch.branchName}.
-      </p>
-
-      <div className="mb-6 space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-        <div>
+      <div className="mb-6 rounded-lg border border-slate-200 bg-slate-50/50 p-4">
+        <div className="mb-3">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Company ID
           </p>
@@ -244,10 +282,11 @@ export const CompanyAddressForm = ({
             return;
           }
 
-          if (addressId) {
+          const resolvedAddressId = addressId || (addressData ? String(addressData.address_id) : '');
+          if (resolvedAddressId) {
             updateAddress.mutate(
               {
-                addressId,
+                addressId: resolvedAddressId,
                 data: {
                   branch_id: branch.branchId,
                   country_id: values.countryId,
@@ -263,10 +302,10 @@ export const CompanyAddressForm = ({
                 },
               },
               {
-                onSuccess: (address) => {
+                onSuccess: () => {
                   completeSetupStep('address', {
                     companyAddress: {
-                      addressId: String(address.address_id),
+                      addressId: resolvedAddressId,
                       companyId: company.companyId,
                       branchId: branch.branchId,
                       countryId: values.countryId,
@@ -285,7 +324,7 @@ export const CompanyAddressForm = ({
                   addNotification({
                     type: 'success',
                     title: 'Address updated',
-                    message: 'Company address updated successfully.',
+                    message: 'Address saved successfully.',
                   });
 
                   onSuccess();
@@ -372,12 +411,12 @@ export const CompanyAddressForm = ({
                 <p className="-mt-2 text-xs text-slate-500">
                   Loading countries…
                 </p>
-              ) : countriesQuery.isError ? (
+              ) : countriesQuery.isError && !isSlave ? (
                 <p className="-mt-2 text-xs text-red-600">
                   Could not load countries. Check that FastAPI is running on
                   port 8000.
                 </p>
-              ) : (countriesQuery.data?.length ?? 0) === 0 ? (
+              ) : !isSlave && (countriesQuery.data?.length ?? 0) === 0 ? (
                 <p className="-mt-2 text-xs text-red-600">
                   No countries returned from GET /v1/countries.
                 </p>
