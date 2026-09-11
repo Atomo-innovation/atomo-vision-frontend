@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { z } from 'zod';
+import { v4 as uuidv4 } from 'uuid';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
@@ -46,7 +47,7 @@ type AddCameraFormProps = {
 };
 
 const newSource = (): CameraSource => ({
-  id: crypto.randomUUID(),
+  id: uuidv4(),
   name: 'Main stream',
   role: 'high',
   url: '',

@@ -1,5 +1,5 @@
 import { Head } from '@/components/seo';
-import { Spinner } from '@/components/ui/spinner';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import { ProfileSettings } from '@/features/auth/components/profile-settings';
 import { SecuritySettings } from '@/features/auth/components/security-settings';
 import { CompanySettings } from '@/features/company/components/company-settings';
@@ -17,8 +17,8 @@ const SettingsRoute = () => {
 
   if (userQuery.isLoading) {
     return (
-      <div className="flex justify-center px-6 py-16">
-        <Spinner size="lg" />
+      <div className="p-4 sm:p-6 lg:p-8">
+        <SettingsFormSkeleton fields={5} />
       </div>
     );
   }

@@ -4,6 +4,8 @@
  * Form always starts empty (no older values shown when revisiting).
  */
 
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import { useEffect, useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
@@ -12,14 +14,16 @@ import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { FieldWrapper } from '@/components/ui/form/field-wrapper';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
-import { useCompanies, useCompany, useUpdateCompany } from '@/features/company/api/manage-company';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
+import {
+  useCompanies,
+  useCompany,
+  useUpdateCompany,
+} from '@/features/company/api/manage-company';
 import { useRegisterCompany } from '@/features/company/api/register-company';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 import { Company } from '@/types/api';
 
 const companySchema = z.object({
@@ -87,7 +91,9 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
   const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
     queryKey: ['master-config', masterIp, masterDeviceName],
     queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`);
+      const res = await axios.get(
+        `http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`,
+      );
       return res.data;
     },
     enabled: isSlave && !!masterIp && !!masterDeviceName,
@@ -114,7 +120,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
   const deviceId = setupState.device?.deviceId;
 
   const { data: localCompanyData, isLoading: isLoadingCompany } = useCompany(
-    (!isSlave && companyId) ? companyId : '',
+    !isSlave && companyId ? companyId : '',
   );
 
   const displayedCompany = isSlave ? exactMasterCompany : (localCompanyData || existingCompany);
@@ -153,11 +159,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingExactMasterCompany)) ||
     (!isSlave && companyId && isLoadingCompany)
   ) {
-    return (
-      <div className="flex h-48 items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <SettingsFormSkeleton fields={5} />;
   }
 
   const isPending = registerCompany.isPending || updateCompany.isPending;
@@ -178,9 +180,12 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 companyName: displayedCompany?.company_name || '',
                 companyDescription: displayedCompany?.company_description || '',
                 contactPersonName: displayedCompany?.contact_person_name || '',
-                contactPersonDesignation: displayedCompany?.contact_person_designation || '',
-                contactPersonEmail: displayedCompany?.contact_person_email || '',
-                contactPersonMobile: displayedCompany?.contact_person_mobile_no || '',
+                contactPersonDesignation:
+                  displayedCompany?.contact_person_designation || '',
+                contactPersonEmail:
+                  displayedCompany?.contact_person_email || '',
+                contactPersonMobile:
+                  displayedCompany?.contact_person_mobile_no || '',
               },
             });
             onSuccess();
@@ -191,8 +196,8 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
           const isSameCompany =
             Boolean(targetCompanyId) &&
             (values.companyName === displayedCompany?.company_name ||
-             values.companyName === setupState.company?.companyName ||
-             values.companyName === existingCompany?.company_name);
+              values.companyName === setupState.company?.companyName ||
+              values.companyName === existingCompany?.company_name);
 
           if (targetCompanyId && isSameCompany) {
             updateCompany.mutate(

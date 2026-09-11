@@ -5,6 +5,8 @@
  * Form always starts empty and resets after success.
  */
 
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
@@ -12,16 +14,19 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useCountries } from '@/features/company-address/api/get-countries';
 import { useStatesByCountry } from '@/features/company-address/api/get-states';
-import { useAddress, useUpdateAddress } from '@/features/company-address/api/manage-address';
+import {
+  useAddress,
+  useUpdateAddress,
+} from '@/features/company-address/api/manage-address';
 import { useRegisterAddress } from '@/features/company-address/api/register-address';
+import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
-import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+
 import { api } from '@/lib/api-client';
 import { useCompanies } from '@/features/company/api/manage-company';
 import { useBranches } from '@/features/company-branch/api/manage-branch';
@@ -125,7 +130,9 @@ export const CompanyAddressForm = ({
   const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
     queryKey: ['master-config', masterIp, masterDeviceName],
     queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`);
+      const res = await axios.get(
+        `http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`,
+      );
       return res.data;
     },
     enabled: isSlave && !!masterIp && !!masterDeviceName,
@@ -136,7 +143,9 @@ export const CompanyAddressForm = ({
   const { data: masterAddress, isLoading: isLoadingMasterAddress } = useQuery({
     queryKey: ['master-address', masterIp, masterBranchId],
     queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/addresses/by-branch/${masterBranchId}`);
+      const res = await axios.get(
+        `http://${masterIp}:8000/v1/addresses/by-branch/${masterBranchId}`,
+      );
       return (res.data?.data || res.data) as any;
     },
     enabled: isSlave && !!masterIp && !!masterBranchId,
@@ -274,8 +283,12 @@ export const CompanyAddressForm = ({
                 landmark: addressData?.landmark || '',
                 street: addressData?.street || '',
                 postalCode: addressData?.postal_code || '',
-                latitude: addressData?.latitude ? String(addressData?.latitude) : '',
-                longitude: addressData?.longitude ? String(addressData?.longitude) : '',
+                latitude: addressData?.latitude
+                  ? String(addressData?.latitude)
+                  : '',
+                longitude: addressData?.longitude
+                  ? String(addressData?.longitude)
+                  : '',
               },
             });
             onSuccess();
@@ -297,8 +310,12 @@ export const CompanyAddressForm = ({
                   landmark: values.landmark || undefined,
                   street: values.street || undefined,
                   postal_code: values.postalCode,
-                  latitude: values.latitude ? Number(values.latitude) : undefined,
-                  longitude: values.longitude ? Number(values.longitude) : undefined,
+                  latitude: values.latitude
+                    ? Number(values.latitude)
+                    : undefined,
+                  longitude: values.longitude
+                    ? Number(values.longitude)
+                    : undefined,
                 },
               },
               {
@@ -329,7 +346,7 @@ export const CompanyAddressForm = ({
 
                   onSuccess();
                 },
-              }
+              },
             );
           } else {
             registerAddress.mutate(
@@ -426,7 +443,9 @@ export const CompanyAddressForm = ({
                 error={formState.errors['stateId']}
                 registration={register('stateId')}
                 options={stateOptions}
-                disabled={!selectedCountryId || statesQuery.isLoading || isSlave}
+                disabled={
+                  !selectedCountryId || statesQuery.isLoading || isSlave
+                }
               />
               <Input
                 label="City"

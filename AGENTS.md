@@ -173,19 +173,19 @@ apps/react-vite/
 
 ## Features (current modules)
 
-| Feature | What it does |
-|---------|----------------|
-| `auth` | Login, register, session |
-| `company` | Company registration |
-| `company-branch` | Branch registration |
-| `company-address` | Address form + countries/states |
-| `device` | Device registration |
-| `user` | User registration |
-| `master-slave` | Master / slave selection |
-| `setup` | Wizard layout, stepper, setup state |
-| `app-shell` | App layout + sidebar (planned; see `home_specs.md`) |
-| `home` | Home page — events + camera grid (planned; see `home_specs.md`) |
-| `cameras` | Cameras — list, discover, connect, add (planned; see `cameras_specs.md`) |
+| Feature           | What it does                                                             |
+| ----------------- | ------------------------------------------------------------------------ |
+| `auth`            | Login, register, session                                                 |
+| `company`         | Company registration                                                     |
+| `company-branch`  | Branch registration                                                      |
+| `company-address` | Address form + countries/states                                          |
+| `device`          | Device registration                                                      |
+| `user`            | User registration                                                        |
+| `master-slave`    | Master / slave selection                                                 |
+| `setup`           | Wizard layout, stepper, setup state                                      |
+| `app-shell`       | App layout + sidebar (planned; see `home_specs.md`)                      |
+| `home`            | Home page — events + camera grid (planned; see `home_specs.md`)          |
+| `cameras`         | Cameras — list, discover, connect, add (planned; see `cameras_specs.md`) |
 
 ## Feature folder template
 
@@ -203,10 +203,10 @@ src/features/<name>/
 
 ## Routes
 
-| Area | Folder | URLs |
-|------|--------|------|
-| Setup wizard | `src/app/routes/setup/` | `/setup/login` … `/setup/user` |
-| App (planned) | `src/app/routes/app/` | `/app/home`, `/app/cameras` |
+| Area          | Folder                  | URLs                           |
+| ------------- | ----------------------- | ------------------------------ |
+| Setup wizard  | `src/app/routes/setup/` | `/setup/login` … `/setup/user` |
+| App (planned) | `src/app/routes/app/`   | `/app/home`, `/app/cameras`    |
 
 - All URLs live in `src/config/paths.ts`
 - Router lives in `src/app/router.tsx`
@@ -220,13 +220,13 @@ src/features/<name>/
 
 ## Naming
 
-| Kind | Style | Example |
-|------|--------|---------|
-| Files and folders | kebab-case | `company-address-form.tsx` |
-| React components | PascalCase | `CompanyAddressForm` |
-| Functions and variables | camelCase | `registerAddress` |
-| Hooks | `use-kebab-case.ts` | `use-countries.ts` |
-| API files | verb + resource | `get-countries.ts`, `register-address.ts` |
+| Kind                    | Style               | Example                                   |
+| ----------------------- | ------------------- | ----------------------------------------- |
+| Files and folders       | kebab-case          | `company-address-form.tsx`                |
+| React components        | PascalCase          | `CompanyAddressForm`                      |
+| Functions and variables | camelCase           | `registerAddress`                         |
+| Hooks                   | `use-kebab-case.ts` | `use-countries.ts`                        |
+| API files               | verb + resource     | `get-countries.ts`, `register-address.ts` |
 
 ## TypeScript
 
@@ -244,12 +244,12 @@ src/features/<name>/
 
 ## State
 
-| Kind of state | Use |
-|---------------|-----|
-| Local UI | `useState` / `useReducer` |
-| Server data | TanStack Query |
-| Forms | React Hook Form + Zod |
-| Toasts | Zustand (`notifications`) |
+| Kind of state         | Use                                           |
+| --------------------- | --------------------------------------------- |
+| Local UI              | `useState` / `useReducer`                     |
+| Server data           | TanStack Query                                |
+| Forms                 | React Hook Form + Zod                         |
+| Toasts                | Zustand (`notifications`)                     |
 | Setup wizard progress | `localStorage` via `features/setup/config.ts` |
 
 Keep state close to where it is used. Do not make it global unless needed.
@@ -349,19 +349,19 @@ yarn build
 
 ## Stack
 
-| Job | Tool |
-|-----|------|
-| App | React 18 + TypeScript + Vite |
-| Routing | React Router 7 |
-| Server state | TanStack Query |
-| HTTP | Axios (`src/lib/api-client.ts`) |
-| Forms | React Hook Form + Zod |
-| Styling | Tailwind CSS |
-| Icons | Lucide React |
-| Client state | Zustand |
-| Tests | Vitest + Testing Library |
-| API mocks | MSW |
-| E2E | Playwright |
+| Job          | Tool                            |
+| ------------ | ------------------------------- |
+| App          | React 18 + TypeScript + Vite    |
+| Routing      | React Router 7                  |
+| Server state | TanStack Query                  |
+| HTTP         | Axios (`src/lib/api-client.ts`) |
+| Forms        | React Hook Form + Zod           |
+| Styling      | Tailwind CSS                    |
+| Icons        | Lucide React                    |
+| Client state | Zustand                         |
+| Tests        | Vitest + Testing Library        |
+| API mocks    | MSW                             |
+| E2E          | Playwright                      |
 
 ## How to add a new screen
 
@@ -370,4 +370,3 @@ yarn build
 3. Create a thin page in `src/app/routes/`
 4. Put UI in `src/features/<name>/components/`
 5. Put API calls in `src/features/<name>/api/`
-

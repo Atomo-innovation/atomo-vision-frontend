@@ -6,7 +6,7 @@
 import { Navigate, useParams } from 'react-router';
 
 import { Head } from '@/components/seo';
-import { Spinner } from '@/components/ui/spinner';
+import { DeviceHealthDetailSkeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useDevice } from '@/features/devices/adopted/api/get-device';
 import { DeviceDetailPage } from '@/features/devices/detail/components/device-detail-page';
@@ -23,8 +23,8 @@ const DeviceDetailRoute = () => {
 
   if (deviceQuery.isLoading || !deviceQuery.data) {
     return (
-      <div className="flex justify-center px-6 py-16">
-        <Spinner size="lg" />
+      <div className="p-4 sm:p-6 lg:p-8">
+        <DeviceHealthDetailSkeleton />
       </div>
     );
   }

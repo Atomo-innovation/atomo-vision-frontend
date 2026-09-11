@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
-import { paths } from '@/config/paths';
 import { MfaRequiredError } from '@/features/auth/api/login';
 import { login2faInputSchema, loginInputSchema, useLogin } from '@/lib/auth';
 
@@ -122,7 +120,6 @@ export const LoginForm = ({ onSuccess, defaultEmail = '' }: LoginFormProps) => {
               Log in
             </Button>
           </div>
-
         </>
       )}
     </Form>

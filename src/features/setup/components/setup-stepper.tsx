@@ -13,10 +13,14 @@
 import { Check } from 'lucide-react';
 
 // SETUP_STEPS = the wizard steps; SetupStepNumber = 1..6
-import { SETUP_STEPS, type SetupStepNumber, readSetupState } from '@/features/setup/config';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import {
+  SETUP_STEPS,
+  type SetupStepNumber,
+  readSetupState,
+} from '@/features/setup/config';
 // cn = merge Tailwind classes (active / completed / upcoming styles)
 import { cn } from '@/utils/cn';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 
 type SetupStepperProps = {
   currentStep: SetupStepNumber; // which step the user is on right now
@@ -66,13 +70,16 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
           <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
             Node Configuration Wizard
           </p>
-          <p className="mt-0.5 text-xs text-slate-600">
-            <span className="font-bold text-slate-900">
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+            <span className="font-bold text-slate-900 dark:text-slate-100">
               Step {currentStep} of {total}
             </span>
             {/* Show current step label if found */}
             {currentMeta ? (
-              <span className="text-slate-500"> — {currentMeta.label}</span>
+              <span className="text-slate-500 dark:text-slate-400">
+                {' '}
+                — {currentMeta.label}
+              </span>
             ) : null}
           </p>
         </div>
@@ -95,12 +102,12 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
               {!isLast ? (
                 <div
                   aria-hidden
-                  className="absolute left-[calc(50%+18px)] right-[calc(-50%+18px)] top-4 h-[2px] bg-slate-200/80"
+                  className="absolute left-[calc(50%+18px)] right-[calc(-50%+18px)] top-4 h-[2px] bg-slate-200/80 dark:bg-white/10"
                 >
                   {/* Dark fill grows when this step is completed */}
                   <div
                     className={cn(
-                      'h-full bg-slate-900 transition-all duration-300',
+                      'h-full bg-slate-900 dark:bg-white transition-all duration-300',
                       isCompleted ? 'w-full' : 'w-0',
                     )}
                   />
@@ -112,18 +119,18 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
                 className={cn(
                   'relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200',
                   isCompleted &&
-                    'bg-slate-900 text-white shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
+                  'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
                   isActive &&
-                    'bg-slate-900 text-white ring-4 ring-slate-900/15 shadow-sm',
+                  'bg-[#1b55f5] text-white ring-4 ring-[#1b55f5]/20 shadow-[0_1px_3px_0_rgba(27,85,245,0.25)]',
                   isUpcoming &&
-                    'border border-slate-200/90 bg-white text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
+                  'border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
                 )}
                 aria-current={isActive ? 'step' : undefined}
               >
                 {/* Completed steps show a check icon; others show the step number */}
                 {isCompleted ? (
                   <Check
-                    className="size-3.5 text-emerald-400"
+                    className="size-3.5 text-emerald-400 dark:text-emerald-600"
                     strokeWidth={3}
                     aria-hidden
                   />
@@ -136,9 +143,11 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
               <span
                 className={cn(
                   'mt-2 max-w-[7rem] truncate text-center text-xs leading-tight sm:max-w-none',
-                  isActive && 'font-bold text-slate-900',
-                  isCompleted && 'font-semibold text-slate-600',
-                  isUpcoming && 'font-medium text-slate-400',
+                  isActive && 'font-bold text-slate-900 dark:text-slate-100',
+                  isCompleted &&
+                  'font-semibold text-slate-600 dark:text-slate-400',
+                  isUpcoming &&
+                  'font-medium text-slate-400 dark:text-slate-500',
                 )}
               >
                 {label}

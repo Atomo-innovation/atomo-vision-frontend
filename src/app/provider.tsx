@@ -13,6 +13,8 @@ import { HelmetProvider } from 'react-helmet-async';
 import { MainErrorFallback } from '@/components/errors/main';
 // Toast notifications (top-right error messages)
 import { Notifications } from '@/components/ui/notifications';
+// Shared loading skeleton provider
+import { AppSkeletonTheme } from '@/components/ui/skeleton';
 // Loading spinner component
 import { Spinner } from '@/components/ui/spinner';
 // AuthLoader checks "who is logged in?" before showing children
@@ -51,24 +53,26 @@ export const AppProvider = ({ children }: AppProviderProps) => {
         <HelmetProvider>
           {/* Make React Query available to all children */}
           <QueryClientProvider client={queryClient}>
-            {/* Show React Query debug panel only in development */}
-            {import.meta.env.DEV && <ReactQueryDevtools />}
-            {/* Global toast container */}
-            <Notifications />
-            {/* Wait for /auth/me before rendering the app routes */}
-            <AuthLoader
-              // While checking login status, show a full-screen spinner
-              renderLoading={() => (
-                <div className="flex h-screen w-screen items-center justify-center">
-                  <Spinner size="xl" />
-                </div>
-              )}
-              // Profile check failed (timeout / network) — still show the app
-              renderError={() => <>{children}</>}
-            >
-              {/* Actual pages / router go here */}
-              {children}
-            </AuthLoader>
+            <AppSkeletonTheme>
+              {/* Show React Query debug panel only in development */}
+              {import.meta.env.DEV && <ReactQueryDevtools />}
+              {/* Global toast container */}
+              <Notifications />
+              {/* Wait for /auth/me before rendering the app routes */}
+              <AuthLoader
+                // While checking login status, show a full-screen spinner
+                renderLoading={() => (
+                  <div className="flex h-screen w-screen items-center justify-center">
+                    <Spinner size="xl" />
+                  </div>
+                )}
+                // Profile check failed (timeout / network) — still show the app
+                renderError={() => <>{children}</>}
+              >
+                {/* Actual pages / router go here */}
+                {children}
+              </AuthLoader>
+            </AppSkeletonTheme>
           </QueryClientProvider>
         </HelmetProvider>
       </ErrorBoundary>

@@ -29,6 +29,7 @@ import {
 } from '@/features/cameras/live/api/stream-service';
 import type {
   ResolvedStreamEndpoints,
+  StreamEngine,
   StreamProtocol as ServiceStreamProtocol,
 } from '@/features/cameras/live/api/stream-types';
 import { useStream } from '@/features/cameras/live/api/use-stream';
@@ -60,6 +61,7 @@ export { resolveStreamEndpoints as resolveStreamSources };
 type StreamPlayerProps = {
   camera: AdoptedCamera;
   protocol?: StreamProtocol;
+  engine?: StreamEngine;
   quality?: StreamQuality;
   showControls?: boolean;
   showTelemetry?: boolean;
@@ -242,6 +244,7 @@ export const StreamPlayer = React.memo(
   ({
     camera,
     protocol = 'WebRTC',
+    engine,
     quality = 'High',
     showControls = true,
     showTelemetry = true,
@@ -283,6 +286,7 @@ export const StreamPlayer = React.memo(
       autoConnect: autoPlay,
       cameraStatus: camera.status,
       cameraErrorMessage: camera.errorMessage,
+      engine,
     });
 
     // Map service status to component status.
@@ -397,7 +401,7 @@ export const StreamPlayer = React.memo(
     const [showPtzPad, setShowPtzPad] = useState(false);
     const [showRtspHelp, setShowRtspHelp] = useState(false);
     const [isNpuOverlayActive, setIsNpuOverlayActive] = useState(showAiOverlay);
-    const [confidenceThreshold, setConfidenceThreshold] = useState(0.55);
+    const [confidenceThreshold, setConfidenceThreshold] = useState(0.25);
     const [activeTargets, setActiveTargets] = useState<{
       count: number;
       classes: string[];
@@ -412,10 +416,10 @@ export const StreamPlayer = React.memo(
 
     const cycleConfidence = useCallback(() => {
       setConfidenceThreshold((curr) => {
-        if (curr === 0.4) return 0.55;
-        if (curr === 0.55) return 0.7;
-        if (curr === 0.7) return 0.85;
-        return 0.4;
+        if (curr === 0.25) return 0.3;
+        if (curr === 0.3) return 0.5;
+        if (curr === 0.5) return 0.75;
+        return 0.25;
       });
     }, []);
 
@@ -1014,7 +1018,7 @@ export const StreamPlayer = React.memo(
                   </button>
 
                   {activeTargets.count > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-emerald-300 backdrop-blur-sm animate-pulse">
+                    <span className="inline-flex animate-pulse items-center gap-1 rounded border border-emerald-500/40 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-emerald-300 backdrop-blur-sm">
                       <span>⚡ {activeTargets.count}</span>
                     </span>
                   )}

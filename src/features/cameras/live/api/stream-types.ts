@@ -7,6 +7,8 @@
 
 export type StreamProtocol = 'webrtc' | 'mjpeg' | 'http';
 
+export type StreamEngine = 'mediamtx' | 'go2rtc';
+
 export type StreamStatus =
   | 'idle'
   | 'connecting'
@@ -37,6 +39,7 @@ export type StreamServiceConfig = {
   lowLatency?: boolean;
   iceServers?: RTCIceServer[];
   signal?: AbortSignal;
+  engine?: StreamEngine;
   onStatusChange?: (status: StreamStatus, error?: string) => void;
   onProtocolChange?: (protocol: StreamProtocol | 'simulated') => void;
 };
@@ -77,4 +80,5 @@ export type UseStreamOptions = {
   pauseOffscreen?: boolean;
   cameraStatus?: string;
   cameraErrorMessage?: string;
+  engine?: StreamEngine;
 };

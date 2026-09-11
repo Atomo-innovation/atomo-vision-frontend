@@ -49,7 +49,11 @@ export type SetupStepNumber = (typeof SETUP_STEPS)[number]['step'];
 export type DeviceRole = 'master' | 'slave' | 'client';
 
 /** Device role on Device Registration (matches Device table enum). */
-export type DeviceRegistrationRole = 'standalone' | 'master' | 'slave' | 'client';
+export type DeviceRegistrationRole =
+  | 'standalone'
+  | 'master'
+  | 'slave'
+  | 'client';
 
 /** Device status on Device Registration (matches Device table enum). */
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
@@ -186,7 +190,7 @@ const SETUP_STEP_REQUIREMENTS: Record<SetupStepNumber, SetupProgressKey[]> = {
   4: ['device-role', 'device', 'company'],
   5: ['device-role', 'device', 'company', 'branch'],
   6: ['device-role', 'device', 'company', 'branch', 'address'],
-  7: [],
+  7: ['device-role', 'device', 'company', 'branch', 'address', 'user'],
 };
 
 const SETUP_STEP_DATA_KEYS: Record<
@@ -263,7 +267,6 @@ export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
 ): string | null => {
   const state = readSetupState();
-  const progress = readSetupProgress();
 
   for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
     if (!hasStepData(state, key)) {
@@ -333,7 +336,7 @@ export const syncSetupStateFromApi = (apiStatus: any) => {
     current.deviceRole = { roleSelected: true };
     progress['device-role'] = true;
     if (apiStatus.current_role) {
-       current.device = { ...current.device, deviceRole: apiStatus.current_role as any } as any;
+      current.device = { ...current.device, deviceRole: apiStatus.current_role as any } as any;
     }
   }
   if (apiStatus.is_device_configured) {

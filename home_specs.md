@@ -44,12 +44,12 @@ Show sidebar (Home | Cameras) + Home content
 
 Sidebar with two links only: **Home**, **Cameras**. Main area shows the page.
 
-| Role | Path |
-|------|------|
-| Layout | `src/features/app-shell/components/app-shell-layout.tsx` |
-| Sidebar | `src/features/app-shell/components/app-sidebar.tsx` |
-| Logo | `src/features/app-shell/components/atomo-logo.tsx` |
-| Route shell | `src/app/routes/app/root.tsx` |
+| Role        | Path                                                     |
+| ----------- | -------------------------------------------------------- |
+| Layout      | `src/features/app-shell/components/app-shell-layout.tsx` |
+| Sidebar     | `src/features/app-shell/components/app-sidebar.tsx`      |
+| Logo        | `src/features/app-shell/components/atomo-logo.tsx`       |
+| Route shell | `src/app/routes/app/root.tsx`                            |
 
 Do not import `home` or `cameras` into `app-shell`. Use `paths.app.*.getHref()` for links.
 
@@ -57,13 +57,13 @@ Do not import `home` or `cameras` into `app-shell`. Use `paths.app.*.getHref()` 
 
 ## Files
 
-| Role | Path |
-|------|------|
-| Route | `src/app/routes/app/home.tsx` |
-| Page | `src/features/home/components/home-page.tsx` |
-| Recent Events | `src/features/home/components/recent-events.tsx` |
-| Camera cards | `src/features/home/components/camera-feed-grid.tsx` |
-| URLs | `src/config/paths.ts` → `paths.app.home` |
+| Role          | Path                                                |
+| ------------- | --------------------------------------------------- |
+| Route         | `src/app/routes/app/home.tsx`                       |
+| Page          | `src/features/home/components/home-page.tsx`        |
+| Recent Events | `src/features/home/components/recent-events.tsx`    |
+| Camera cards  | `src/features/home/components/camera-feed-grid.tsx` |
+| URLs          | `src/config/paths.ts` → `paths.app.home`            |
 
 ---
 
@@ -91,12 +91,12 @@ Do not import `home` or `cameras` into `app-shell`. Use `paths.app.*.getHref()` 
 
 ## Navigation
 
-| Event | Action |
-|-------|--------|
-| Not logged in | → `/setup/login` |
-| Setup finished | → `/app/home` |
-| `/app` | → `/app/home` |
-| More | → `/app/cameras` |
+| Event          | Action           |
+| -------------- | ---------------- |
+| Not logged in  | → `/setup/login` |
+| Setup finished | → `/app/home`    |
+| `/app`         | → `/app/home`    |
+| More           | → `/app/cameras` |
 
 ---
 

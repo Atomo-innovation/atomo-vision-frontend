@@ -18,6 +18,7 @@ import {
 import type {
   ResolvedStreamEndpoints,
   StreamConnection,
+  StreamEngine,
   StreamProtocol,
   StreamQualityProfile,
   StreamStatus,
@@ -52,6 +53,9 @@ export function useStream(options: UseStreamOptions) {
     pauseOffscreen = true,
     cameraStatus,
     cameraErrorMessage,
+    engine = (import.meta.env.VITE_STREAM_ENGINE ||
+      import.meta.env.VITE_APP_STREAM_ENGINE ||
+      'mediamtx') as StreamEngine,
   } = options;
 
   const rawUrl = rtspUrl && rtspUrl.trim() ? rtspUrl.trim() : null;
@@ -187,6 +191,7 @@ export function useStream(options: UseStreamOptions) {
       preferredProtocol,
       enableAudio,
       qualityProfile,
+      engine,
       signal: abortController.signal,
       onStatusChange: (newStatus, newError) => {
         setStatus(newStatus);
@@ -218,6 +223,7 @@ export function useStream(options: UseStreamOptions) {
     autoConnect,
     cameraStatus,
     cameraErrorMessage,
+    engine,
     reconnectKey,
     tier,
   ]);

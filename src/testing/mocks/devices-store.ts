@@ -1,4 +1,5 @@
 import devicesSeed from './data/devices.json';
+import { v4 as uuidv4 } from 'uuid';
 
 export type MockDeviceRole = 'standalone' | 'master' | 'slave';
 export type MockDeviceStatus =
@@ -63,7 +64,7 @@ const healthByDeviceId = structuredClone(devicesSeed.device_health) as Record<
 >;
 
 const defaultHealth = (deviceId: string): MockDeviceHealth => ({
-  device_health_id: crypto.randomUUID(),
+  device_health_id: uuidv4(),
   device_id: deviceId,
   cpu_usage: 12,
   npu_usage: 5,

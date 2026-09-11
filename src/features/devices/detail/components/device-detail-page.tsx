@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useAdoptedDevices } from '@/features/devices/adopted/api/get-adopted-devices';
 import type { AdoptedDevice } from '@/features/devices/adopted/components/adopted-devices';
@@ -216,9 +216,25 @@ export const DeviceDetailPage = ({
       </section>
 
       {healthQuery.isLoading ? (
-        <div className="flex justify-center rounded-xl border border-slate-200 py-10">
-          <Spinner size="lg" />
-        </div>
+        <section className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          {['CPU USAGE', 'NPU USAGE', 'RAM', 'TEMPERATURE'].map(
+            (label, idx) => (
+              <div
+                key={idx}
+                className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5"
+              >
+                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {label}
+                </p>
+                <div className="flex items-baseline justify-between">
+                  <Skeleton width={55} height={22} />
+                  <Skeleton width={35} height={14} />
+                </div>
+                <Skeleton height={6} borderRadius={4} />
+              </div>
+            ),
+          )}
+        </section>
       ) : health ? (
         <section className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
           <UsageBar label="CPU usage" value={health.cpuUsage} />
@@ -276,8 +292,13 @@ export const DeviceDetailPage = ({
             Health record
           </h3>
           {healthQuery.isLoading ? (
-            <div className="flex justify-center py-8">
-              <Spinner />
+            <div className="space-y-3 py-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="flex justify-between py-1">
+                  <Skeleton width={80} height={14} />
+                  <Skeleton width={120} height={14} />
+                </div>
+              ))}
             </div>
           ) : health ? (
             <ul className="divide-y divide-slate-100">

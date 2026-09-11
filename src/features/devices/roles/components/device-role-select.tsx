@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
+import { SetupWizardSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { useJoinMaster } from '@/features/devices/registry/api/join-master';
@@ -30,12 +31,7 @@ export const DeviceRoleSelect = () => {
   const joinMasterMutation = useJoinMaster();
 
   // If a role is already assigned
-  if (isLoadingStatus)
-    return (
-      <div className="py-8 text-center">
-        <Spinner />
-      </div>
-    );
+  if (isLoadingStatus) return <SetupWizardSkeleton />;
 
   if (roleStatus?.has_role) {
     return (
@@ -90,11 +86,17 @@ export const DeviceRoleSelect = () => {
   // If we are discovering
   if (isLoadingMasters) {
     return (
-      <div className="flex flex-col items-center gap-4 py-8">
-        <Spinner />
-        <p className="animate-pulse text-slate-600">
-          Scanning network for existing Master devices...
-        </p>
+      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center gap-3">
+          <Spinner size="sm" />
+          <p className="text-sm font-semibold text-slate-700">
+            Scanning local subnet for active Master nodes…
+          </p>
+        </div>
+        <div className="space-y-2 pt-2">
+          <Skeleton height={42} borderRadius={8} />
+          <Skeleton height={42} borderRadius={8} />
+        </div>
       </div>
     );
   }

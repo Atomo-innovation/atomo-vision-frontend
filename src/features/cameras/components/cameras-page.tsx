@@ -3,7 +3,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
+import {
+  CameraGridSkeleton,
+  DeviceTableSkeleton,
+} from '@/components/ui/skeleton';
 import { useAddCamera } from '@/features/cameras/add/api/add-camera';
 import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { AddCameraDialog } from '@/features/cameras/add/components/add-camera-dialog';
@@ -328,8 +331,28 @@ export const CamerasPage: React.FC = () => {
 
   if (devicesQuery.isLoading || adoptedQuery.isLoading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center p-8">
-        <Spinner size="lg" />
+      <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
+        <CameraManagementHeader
+          cameraCount={0}
+          onlineCount={0}
+          alertCount={0}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          selectedDeviceId={selectedCompanyDeviceId}
+          onDeviceChange={setSelectedCompanyDeviceId}
+          devices={cameraDevices}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedRoom={selectedRoom}
+          onRoomChange={setSelectedRoom}
+          rooms={rooms}
+          onAddCamera={() => openAdd()}
+        />
+        {viewMode === 'table' ? (
+          <DeviceTableSkeleton rows={6} />
+        ) : (
+          <CameraGridSkeleton count={6} densityMode="comfortable" />
+        )}
       </div>
     );
   }
@@ -361,11 +384,14 @@ export const CamerasPage: React.FC = () => {
           ──────────────────────────────────────────────────────── */}
       {filteredCameras.length === 0 ? (
         /* Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
-            <Server className="size-7 text-slate-800" aria-hidden="true" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] px-6 py-16 text-center shadow-sm transition-colors duration-150">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-[#182030] text-slate-700 dark:text-slate-300">
+            <Server
+              className="size-7 text-slate-800 dark:text-slate-200"
+              aria-hidden="true"
+            />
           </div>
-          <h3 className="mt-4 text-base font-bold text-slate-900">
+          <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100">
             {selectedRoom
               ? `No cameras found in ${selectedRoom}`
               : searchQuery
@@ -374,7 +400,7 @@ export const CamerasPage: React.FC = () => {
                   ? 'Add a Device First'
                   : 'No Cameras Configured'}
           </h3>
-          <p className="mt-1 max-w-md text-xs font-medium text-slate-500">
+          <p className="mt-1 max-w-md text-xs font-medium text-slate-500 dark:text-slate-400">
             {selectedRoom || searchQuery
               ? 'Try changing your search or room filter criteria.'
               : 'Add network RTSP cameras or run a network scan to manage your devices.'}
@@ -390,7 +416,7 @@ export const CamerasPage: React.FC = () => {
                   setSelectedRoom('');
                   setSearchQuery('');
                 }}
-                className="border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                className="border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182030]"
               >
                 Clear Filters
               </Button>
@@ -398,10 +424,11 @@ export const CamerasPage: React.FC = () => {
 
             <Button
               type="button"
+              variant="brand"
               size="sm"
               onClick={() => openAdd()}
               disabled={cameraDevices.length === 0}
-              className="bg-slate-900 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
+              className="text-xs font-semibold"
             >
               <Plus className="mr-1 size-3.5" aria-hidden="true" />
               Add New Camera
