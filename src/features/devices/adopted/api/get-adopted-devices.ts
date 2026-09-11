@@ -84,6 +84,7 @@ export const getAdoptedDevicesQueryOptions = () =>
   queryOptions({
     queryKey: ['devices', 'adopted'],
     queryFn: getAdoptedDevices,
+    refetchInterval: 5000,
   });
 
 type UseAdoptedDevicesOptions = {
