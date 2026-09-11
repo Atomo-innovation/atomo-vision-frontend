@@ -1,4 +1,5 @@
 import { HttpResponse, http } from 'msw';
+import { v4 as uuidv4 } from 'uuid';
 
 import { camerasStore, type MockAdoptedCamera } from '../cameras-store';
 import { networkDelay } from '../utils';
@@ -80,7 +81,7 @@ export const camerasHandlers = [
     }
 
     const camera: MockAdoptedCamera = {
-      id: crypto.randomUUID(),
+      id: uuidv4(),
       name: body.camera_name.trim(),
       status: 'Connecting',
       manufacturer: 'RTSP',
@@ -202,7 +203,7 @@ export const camerasHandlers = [
     }
 
     const camera: MockAdoptedCamera = {
-      id: crypto.randomUUID(),
+      id: uuidv4(),
       name: body.name.trim(),
       status: 'Online',
       manufacturer: body.manufacturer?.trim() || 'Unknown',

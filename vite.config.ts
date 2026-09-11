@@ -305,188 +305,240 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_APP_STREAM_SERVER_URL ||
     'http://localhost:8889';
 
+  const go2rtcTarget =
+    env.VITE_APP_GO2RTC_URL ||
+    env.VITE_GO2RTC_URL ||
+    process.env.VITE_APP_GO2RTC_URL ||
+    process.env.VITE_GO2RTC_URL ||
+    'http://localhost:1984';
+
   return {
     base: './',
-  plugins: [
-    react(),
-    viteTsconfigPaths(),
-    currentDevicePlugin(),
-  ],
-  server: {
-    port: 5173,
-    host: true,
-    // Proxy API calls to FastAPI and MediaMTX (port 8889) — avoids CORS & origin rejection.
-    proxy: {
-      '/v1': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-      },
-      // Realtime AI detection WebSocket endpoint (FastAPI)
-      '/ws': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        ws: true,
-        configure: (proxy) => {
-          proxy.on('error', (_err, _req, _res) => {
-            // Silently handle WS proxy connection errors when backend WS is offline/reconnecting
-          });
+    plugins: [react(), viteTsconfigPaths(), currentDevicePlugin()],
+    server: {
+      port: 5173,
+      host: true,
+      // Proxy API calls to FastAPI and MediaMTX (port 8889) — avoids CORS & origin rejection.
+      proxy: {
+        '/v1': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
         },
-      },
-      // Dedicated proxy to MediaMTX server (WHEP on port 8889 / HLS on port 8888)
-      '/mediamtx': {
-        target: mediaMtxTarget,
-        changeOrigin: true,
-        ws: true,
-        rewrite: (path) => path.replace(/^\/mediamtx/, ''),
-        headers: {
-          origin: mediaMtxTarget,
-          Origin: mediaMtxTarget,
+        // Realtime AI detection WebSocket endpoint (FastAPI)
+        '/ws': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
+          ws: true,
+          configure: (proxy) => {
+            proxy.on('error', (_err, _req, _res) => {
+              // Silently handle WS proxy connection errors when backend WS is offline/reconnecting
+            });
+          },
         },
-        configure: (proxy) => {
-          proxy.on('error', (err, _req, res) => {
-            if (res && 'writeHead' in res && !res.headersSent) {
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(
-                JSON.stringify({
-                  code: 502,
-                  error: 'MediaMTX gateway unreachable',
-                  message: `Cannot connect to MediaMTX at ${mediaMtxTarget}. ${err?.message || ''}`,
-                }),
-              );
-            }
-          });
+        // Dedicated proxy to MediaMTX server (WHEP on port 8889 / HLS on port 8888)
+        '/mediamtx': {
+          target: mediaMtxTarget,
+          changeOrigin: true,
+          ws: true,
+          rewrite: (path) => path.replace(/^\/mediamtx/, ''),
+          headers: {
+            origin: mediaMtxTarget,
+            Origin: mediaMtxTarget,
+          },
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    error: 'MediaMTX gateway unreachable',
+                    message: `Cannot connect to MediaMTX at ${mediaMtxTarget}. ${err?.message || ''}`,
+                  }),
+                );
+              }
+            });
+          },
         },
-      },
-      // Backward-compatible /stream-api proxy routed to MediaMTX
-      '/stream-api': {
-        target: mediaMtxTarget,
-        changeOrigin: true,
-        ws: true,
-        rewrite: (path) => path.replace(/^\/stream-api/, ''),
-        headers: {
-          origin: mediaMtxTarget,
-          Origin: mediaMtxTarget,
+        // Dedicated proxy to go2rtc server
+        '/go2rtc': {
+          target: go2rtcTarget,
+          changeOrigin: true,
+          ws: true,
+          rewrite: (path) => path.replace(/^\/go2rtc/, ''),
+          headers: {
+            origin: go2rtcTarget,
+            Origin: go2rtcTarget,
+          },
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    error: 'go2rtc gateway unreachable',
+                    message: `Cannot connect to go2rtc at ${go2rtcTarget}. ${err?.message || ''}`,
+                  }),
+                );
+              }
+            });
+          },
         },
-        configure: (proxy) => {
-          proxy.on('error', (err, _req, res) => {
-            if (res && 'writeHead' in res && !res.headersSent) {
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(
-                JSON.stringify({
-                  code: 502,
-                  error: 'MediaMTX gateway unreachable',
-                  message: `Cannot connect to stream target at ${mediaMtxTarget}. ${err?.message || ''}`,
-                }),
-              );
-            }
-          });
-        },
-      },
-    },
-  },
-  preview: {
-    port: 5173,
-    host: true,
-    proxy: {
-      '/v1': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-      },
-      // Realtime AI detection WebSocket endpoint (FastAPI)
-      '/ws': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        ws: true,
-        configure: (proxy) => {
-          proxy.on('error', (_err, _req, _res) => {
-            // Silently handle WS proxy connection errors when backend WS is offline/reconnecting
-          });
-        },
-      },
-      '/mediamtx': {
-        target: mediaMtxTarget,
-        changeOrigin: true,
-        ws: true,
-        rewrite: (path) => path.replace(/^\/mediamtx/, ''),
-        headers: {
-          origin: mediaMtxTarget,
-          Origin: mediaMtxTarget,
-        },
-        configure: (proxy) => {
-          proxy.on('error', (err, _req, res) => {
-            if (res && 'writeHead' in res && !res.headersSent) {
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(
-                JSON.stringify({
-                  code: 502,
-                  error: 'MediaMTX gateway unreachable',
-                  message: `Cannot connect to MediaMTX at ${mediaMtxTarget}. ${err?.message || ''}`,
-                }),
-              );
-            }
-          });
-        },
-      },
-      '/stream-api': {
-        target: mediaMtxTarget,
-        changeOrigin: true,
-        ws: true,
-        rewrite: (path) => path.replace(/^\/stream-api/, ''),
-        headers: {
-          origin: mediaMtxTarget,
-          Origin: mediaMtxTarget,
-        },
-        configure: (proxy) => {
-          proxy.on('error', (err, _req, res) => {
-            if (res && 'writeHead' in res && !res.headersSent) {
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(
-                JSON.stringify({
-                  code: 502,
-                  error: 'MediaMTX gateway unreachable',
-                  message: `Cannot connect to stream target at ${mediaMtxTarget}. ${err?.message || ''}`,
-                }),
-              );
-            }
-          });
+        // Backward-compatible /stream-api proxy routed to MediaMTX
+        '/stream-api': {
+          target: mediaMtxTarget,
+          changeOrigin: true,
+          ws: true,
+          rewrite: (path) => path.replace(/^\/stream-api/, ''),
+          headers: {
+            origin: mediaMtxTarget,
+            Origin: mediaMtxTarget,
+          },
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    error: 'MediaMTX gateway unreachable',
+                    message: `Cannot connect to stream target at ${mediaMtxTarget}. ${err?.message || ''}`,
+                  }),
+                );
+              }
+            });
+          },
         },
       },
     },
-  },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/testing/setup-tests.ts',
-    exclude: ['**/node_modules/**', '**/e2e/**'],
-    coverage: {
-      include: ['src/**'],
-    },
-  },
-  optimizeDeps: { exclude: ['fsevents'] },
-  build: {
-    rollupOptions: {
-      external: ['fs/promises'],
-      output: {
-        experimentalMinChunkSize: 3500,
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (
-              id.includes('react') ||
-              id.includes('react-dom') ||
-              id.includes('react-router')
-            ) {
-              return 'vendor-react';
-            }
-            if (id.includes('@tanstack') || id.includes('axios')) {
-              return 'vendor-query';
-            }
-            if (id.includes('lucide-react')) {
-              return 'vendor-icons';
-            }
-          }
+    preview: {
+      port: 5173,
+      host: true,
+      proxy: {
+        '/v1': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
+        },
+        // Realtime AI detection WebSocket endpoint (FastAPI)
+        '/ws': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
+          ws: true,
+          configure: (proxy) => {
+            proxy.on('error', (_err, _req, _res) => {
+              // Silently handle WS proxy connection errors when backend WS is offline/reconnecting
+            });
+          },
+        },
+        '/mediamtx': {
+          target: mediaMtxTarget,
+          changeOrigin: true,
+          ws: true,
+          rewrite: (path) => path.replace(/^\/mediamtx/, ''),
+          headers: {
+            origin: mediaMtxTarget,
+            Origin: mediaMtxTarget,
+          },
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    error: 'MediaMTX gateway unreachable',
+                    message: `Cannot connect to MediaMTX at ${mediaMtxTarget}. ${err?.message || ''}`,
+                  }),
+                );
+              }
+            });
+          },
+        },
+        '/go2rtc': {
+          target: go2rtcTarget,
+          changeOrigin: true,
+          ws: true,
+          rewrite: (path) => path.replace(/^\/go2rtc/, ''),
+          headers: {
+            origin: go2rtcTarget,
+            Origin: go2rtcTarget,
+          },
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    error: 'go2rtc gateway unreachable',
+                    message: `Cannot connect to go2rtc at ${go2rtcTarget}. ${err?.message || ''}`,
+                  }),
+                );
+              }
+            });
+          },
+        },
+        '/stream-api': {
+          target: mediaMtxTarget,
+          changeOrigin: true,
+          ws: true,
+          rewrite: (path) => path.replace(/^\/stream-api/, ''),
+          headers: {
+            origin: mediaMtxTarget,
+            Origin: mediaMtxTarget,
+          },
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    error: 'MediaMTX gateway unreachable',
+                    message: `Cannot connect to stream target at ${mediaMtxTarget}. ${err?.message || ''}`,
+                  }),
+                );
+              }
+            });
+          },
         },
       },
     },
-  },
-};
+    test: {
+      globals: true,
+      environment: 'jsdom',
+      setupFiles: './src/testing/setup-tests.ts',
+      exclude: ['**/node_modules/**', '**/e2e/**'],
+      coverage: {
+        include: ['src/**'],
+      },
+    },
+    optimizeDeps: { exclude: ['fsevents'] },
+    build: {
+      rollupOptions: {
+        external: ['fs/promises'],
+        output: {
+          experimentalMinChunkSize: 3500,
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (
+                id.includes('react') ||
+                id.includes('react-dom') ||
+                id.includes('react-router')
+              ) {
+                return 'vendor-react';
+              }
+              if (id.includes('@tanstack') || id.includes('axios')) {
+                return 'vendor-query';
+              }
+              if (id.includes('lucide-react')) {
+                return 'vendor-icons';
+              }
+            }
+          },
+        },
+      },
+    },
+  };
 });

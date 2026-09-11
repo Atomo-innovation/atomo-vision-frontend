@@ -171,7 +171,7 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
                 <Link
                   to={paths.setup.login.getHref()}
                   onClick={() => {
-                    completeSetupStep('user', {});
+                    completeSetupStep('user', { user: { userId: 'existing-user-login' } } as any);
                   }}
                   className="font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700"
                 >

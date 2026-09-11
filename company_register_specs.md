@@ -55,27 +55,27 @@ Navigate to /setup/company-branch
 
 ## Files
 
-| Role | Path |
-|------|------|
-| Route (thin page + login guard) | `src/app/routes/setup/company.tsx` |
-| Form + validation | `src/features/company/components/company-form.tsx` |
-| API fetcher + hook | `src/features/company/api/register-company.ts` |
-| Shared types | `src/types/api.ts` |
-| Setup state | `src/features/setup/config.ts` |
-| URL | `src/config/paths.ts` → `paths.setup.company` |
+| Role                            | Path                                               |
+| ------------------------------- | -------------------------------------------------- |
+| Route (thin page + login guard) | `src/app/routes/setup/company.tsx`                 |
+| Form + validation               | `src/features/company/components/company-form.tsx` |
+| API fetcher + hook              | `src/features/company/api/register-company.ts`     |
+| Shared types                    | `src/types/api.ts`                                 |
+| Setup state                     | `src/features/setup/config.ts`                     |
+| URL                             | `src/config/paths.ts` → `paths.setup.company`      |
 
 ---
 
 ## Form fields
 
-| UI label | Form field (camelCase) | Backend field (snake_case) | Rules |
-|----------|------------------------|----------------------------|--------|
-| Company Name | `companyName` | `company_name` | Required, 3–64 chars, at least one letter |
-| Company Description | `companyDescription` | `company_description` | Required, max 256 chars |
-| Contact Person Name | `contactPersonName` | `contact_person_name` | Required, 3–64 chars, at least one letter |
-| Contact Person Designation | `contactPersonDesignation` | `contact_person_designation` | Required, 2–64 chars, at least one letter |
-| Contact Person Email | `contactPersonEmail` | `contact_person_email` | Required, valid email |
-| Contact Person Mobile No. | `contactPersonMobile` | `contact_person_phone` | Required, 10–20 chars, digits / `+` / `-` / space |
+| UI label                   | Form field (camelCase)     | Backend field (snake_case)   | Rules                                             |
+| -------------------------- | -------------------------- | ---------------------------- | ------------------------------------------------- |
+| Company Name               | `companyName`              | `company_name`               | Required, 3–64 chars, at least one letter         |
+| Company Description        | `companyDescription`       | `company_description`        | Required, max 256 chars                           |
+| Contact Person Name        | `contactPersonName`        | `contact_person_name`        | Required, 3–64 chars, at least one letter         |
+| Contact Person Designation | `contactPersonDesignation` | `contact_person_designation` | Required, 2–64 chars, at least one letter         |
+| Contact Person Email       | `contactPersonEmail`       | `contact_person_email`       | Required, valid email                             |
+| Contact Person Mobile No.  | `contactPersonMobile`      | `contact_person_phone`       | Required, 10–20 chars, digits / `+` / `-` / space |
 
 The form always starts **empty**. Older values are not shown if the user comes back to this page.
 
@@ -147,14 +147,14 @@ Stored in `localStorage` under `bp-setup` → `company`:
 
 ## Mapping (UI → API)
 
-| Form | API |
-|------|-----|
-| `companyName` | `company_name` |
-| `companyDescription` | `company_description` |
-| `contactPersonName` | `contact_person_name` |
+| Form                       | API                          |
+| -------------------------- | ---------------------------- |
+| `companyName`              | `company_name`               |
+| `companyDescription`       | `company_description`        |
+| `contactPersonName`        | `contact_person_name`        |
 | `contactPersonDesignation` | `contact_person_designation` |
-| `contactPersonEmail` | `contact_person_email` |
-| `contactPersonMobile` | `contact_person_phone` |
+| `contactPersonEmail`       | `contact_person_email`       |
+| `contactPersonMobile`      | `contact_person_phone`       |
 
 Mapping happens in `register-company.ts` (`toCreatePayload`), not in the form.
 
@@ -162,11 +162,11 @@ Mapping happens in `register-company.ts` (`toCreatePayload`), not in the form.
 
 ## Guards and navigation
 
-| Event | Action |
-|-------|--------|
-| User not logged in | Redirect to `/setup/login` |
-| Click Back | Go to `/setup/master-slave` |
-| Register success | Go to `/setup/company-branch` |
+| Event              | Action                        |
+| ------------------ | ----------------------------- |
+| User not logged in | Redirect to `/setup/login`    |
+| Click Back         | Go to `/setup/master-slave`   |
+| Register success   | Go to `/setup/company-branch` |
 
 ---
 
@@ -174,9 +174,9 @@ Mapping happens in `register-company.ts` (`toCreatePayload`), not in the form.
 
 These exist on the backend but are **not** part of setup step 3:
 
-| Method | Endpoint |
-|--------|----------|
-| GET | `/api/v1/company` |
-| GET | `/api/v1/company/{company_id}` |
-| PATCH | `/api/v1/company/{company_id}` |
+| Method | Endpoint                       |
+| ------ | ------------------------------ |
+| GET    | `/api/v1/company`              |
+| GET    | `/api/v1/company/{company_id}` |
+| PATCH  | `/api/v1/company/{company_id}` |
 | DELETE | `/api/v1/company/{company_id}` |

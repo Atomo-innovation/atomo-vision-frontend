@@ -115,7 +115,9 @@ export function parseBoundingBox(
       ymax !== undefined
     ) {
       const isNorm =
-        xmax <= 1.0 && ymax <= 1.0 && (xmin > 0 || ymin > 0 || xmax > 0 || ymax > 0);
+        xmax <= 1.0 &&
+        ymax <= 1.0 &&
+        (xmin > 0 || ymin > 0 || xmax > 0 || ymax > 0);
       return {
         x1: isNorm ? xmin * sourceW : xmin,
         y1: isNorm ? ymin * sourceH : ymin,
@@ -150,17 +152,9 @@ export function parseBoundingBox(
           ? obj.height
           : undefined;
     const x2 =
-      typeof obj.x2 === 'number'
-        ? obj.x2
-        : w !== undefined
-          ? x1 + w
-          : x1;
+      typeof obj.x2 === 'number' ? obj.x2 : w !== undefined ? x1 + w : x1;
     const y2 =
-      typeof obj.y2 === 'number'
-        ? obj.y2
-        : h !== undefined
-          ? y1 + h
-          : y1;
+      typeof obj.y2 === 'number' ? obj.y2 : h !== undefined ? y1 + h : y1;
 
     return { x1, y1, x2, y2 };
   }
@@ -222,12 +216,7 @@ class DetectionWebSocketService {
       return null;
     }
 
-    // 2. Custom WebSocket URL from env (takes precedence if explicitly set)
-    if (rawWsUrl?.trim()) {
-      return rawWsUrl.trim();
-    }
-
-    // 3. For test / Vitest runner environments, allow same-origin fallback
+    // 2. For test / Vitest runner environments, allow standard test mock fallback
     if (
       typeof process !== 'undefined' &&
       (process.env?.NODE_ENV === 'test' || process.env?.VITEST)
@@ -241,6 +230,11 @@ class DetectionWebSocketService {
         return `${proto}//${window.location.host}/ws/detections`;
       }
       return 'ws://localhost:8000/ws/detections';
+    }
+
+    // 3. Custom WebSocket URL from env (takes precedence in dev/prod)
+    if (rawWsUrl?.trim()) {
+      return rawWsUrl.trim();
     }
 
     // 4. In browser environment, only attempt same-origin if explicitly enabled
@@ -415,7 +409,9 @@ class DetectionWebSocketService {
                   const payload = lines[i].trim();
                   if (payload) {
                     try {
-                      const data = JSON.parse(payload) as IncomingWebSocketMessage;
+                      const data = JSON.parse(
+                        payload,
+                      ) as IncomingWebSocketMessage;
                       this.handleIncomingMessage(data, subject);
                     } catch (parseErr) {
                       console.warn(
@@ -921,7 +917,9 @@ class DetectionWebSocketService {
 
     const msgObj = msg as Record<string, unknown>;
     const rawData =
-      (action === 'detection' || Boolean(msgObj.topic) || Boolean(msgObj.data)) &&
+      (action === 'detection' ||
+        Boolean(msgObj.topic) ||
+        Boolean(msgObj.data)) &&
       msgObj.data &&
       typeof msgObj.data === 'object'
         ? (msgObj.data as Record<string, unknown>)
@@ -956,8 +954,12 @@ class DetectionWebSocketService {
       'cameraId' in rawData ||
       'cameraId' in msgObj ||
       'camera' in rawData;
-    const hasDetections = rawDetections.length > 0 || 'detections' in rawData || 'detections' in msgObj;
-    const hasFrame = 'frame' in rawData || 'frame_id' in rawData || 'frame' in msgObj;
+    const hasDetections =
+      rawDetections.length > 0 ||
+      'detections' in rawData ||
+      'detections' in msgObj;
+    const hasFrame =
+      'frame' in rawData || 'frame_id' in rawData || 'frame' in msgObj;
 
     if (
       rawData &&
@@ -1008,11 +1010,19 @@ class DetectionWebSocketService {
 
       const normalizedDetections: Detection[] = rawDetections.map(
         (det: any, idx: number) => {
-          const bbox = parseBoundingBox(det?.bbox || det?.box || det, frame.width, frame.height);
+          const bbox = parseBoundingBox(
+            det?.bbox || det?.box || det,
+            frame.width,
+            frame.height,
+          );
           return {
             class_id: typeof det?.class_id === 'number' ? det.class_id : idx,
             class_name: String(
-              det?.class_name || det?.label || det?.name || det?.category || 'person',
+              det?.class_name ||
+                det?.label ||
+                det?.name ||
+                det?.category ||
+                'person',
             ),
             confidence:
               typeof det?.confidence === 'number'
@@ -1286,6 +1296,8 @@ if (typeof window !== 'undefined') {
         },
       ],
     });
-    console.log(`[DetectionWS] Injected test detection boxes for camera '${cameraId}'`);
+    console.log(
+      `[DetectionWS] Injected test detection boxes for camera '${cameraId}'`,
+    );
   };
 }

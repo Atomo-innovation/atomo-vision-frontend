@@ -44,23 +44,23 @@ Scan network → Connect (user/pass) → Add form → Save → list
 
 ## Files
 
-| Role | Path |
-|------|------|
-| Route | `src/app/routes/app/cameras.tsx` |
-| Page (orchestrator) | `src/features/cameras/components/cameras-page.tsx` |
-| Adopted UI | `src/features/cameras/adopted/components/adopted-cameras.tsx` |
+| Role                  | Path                                                                |
+| --------------------- | ------------------------------------------------------------------- |
+| Route                 | `src/app/routes/app/cameras.tsx`                                    |
+| Page (orchestrator)   | `src/features/cameras/components/cameras-page.tsx`                  |
+| Adopted UI            | `src/features/cameras/adopted/components/adopted-cameras.tsx`       |
 | Camera details drawer | `src/features/cameras/adopted/components/camera-details-drawer.tsx` |
-| Live view page | `src/features/cameras/live/components/camera-live-page.tsx` |
-| Live view route | `src/app/routes/app/camera-live.tsx` |
-| Adopted API | `src/features/cameras/adopted/api/` (empty for now) |
-| Live API | `src/features/cameras/live/api/` (empty for now) |
-| Discover UI | `src/features/cameras/discover/components/discover-cameras.tsx` |
-| Discover API | `src/features/cameras/discover/api/` (empty for now) |
-| Connect UI | `src/features/cameras/connect/components/connect-camera-form.tsx` |
-| Connect API | `src/features/cameras/connect/api/` (empty for now) |
-| Add UI | `src/features/cameras/add/components/add-camera-form.tsx` |
-| Add API | `src/features/cameras/add/api/` (empty for now) |
-| URLs | `src/config/paths.ts` → `paths.app.cameras` |
+| Live view page        | `src/features/cameras/live/components/camera-live-page.tsx`         |
+| Live view route       | `src/app/routes/app/camera-live.tsx`                                |
+| Adopted API           | `src/features/cameras/adopted/api/` (empty for now)                 |
+| Live API              | `src/features/cameras/live/api/` (empty for now)                    |
+| Discover UI           | `src/features/cameras/discover/components/discover-cameras.tsx`     |
+| Discover API          | `src/features/cameras/discover/api/` (empty for now)                |
+| Connect UI            | `src/features/cameras/connect/components/connect-camera-form.tsx`   |
+| Connect API           | `src/features/cameras/connect/api/` (empty for now)                 |
+| Add UI                | `src/features/cameras/add/components/add-camera-form.tsx`           |
+| Add API               | `src/features/cameras/add/api/` (empty for now)                     |
+| URLs                  | `src/config/paths.ts` → `paths.app.cameras`                         |
 
 ---
 
@@ -84,14 +84,14 @@ List of cameras already added.
 
 Opens from the **right** when the user clicks an adopted camera row or the More (⋮) button.
 
-| Item | Spec |
-|------|------|
-| Position | Full viewport height, flush top → bottom (no gap) |
-| Render | Portal to `document.body` so page padding does not offset it |
-| Backdrop | Dim overlay; click closes drawer |
-| Close | X button, Escape key, or backdrop click |
-| Header | Camera name + close |
-| Tabs | Overview, Sources, Settings, Plugins |
+| Item     | Spec                                                         |
+| -------- | ------------------------------------------------------------ |
+| Position | Full viewport height, flush top → bottom (no gap)            |
+| Render   | Portal to `document.body` so page padding does not offset it |
+| Backdrop | Dim overlay; click closes drawer                             |
+| Close    | X button, Escape key, or backdrop click                      |
+| Header   | Camera name + close                                          |
+| Tabs     | Overview, Sources, Settings, Plugins                         |
 
 **Overview tab**
 
@@ -116,17 +116,17 @@ Opens from the **right** when the user clicks an adopted camera row or the More 
 
 Opened by **Open Camera** (selected row) or the row **View** (eye) button.
 
-| Area | Content |
-|------|---------|
-| Header | Back to cameras list; crumb “Live view & settings”; **camera name dropdown** to switch camera |
-| Camera select | Dropdown lists adopted cameras; changing it navigates to `/app/cameras/:cameraId` |
-| Player | LIVE badge, camera name, stream placeholder |
-| Stream controls | WebRTC / MSE; High / Mid / Low |
-| Toggles | Mute, Talk, PTZ, PiP, Zones |
-| Actions | Snapshot, Share, Cast, Log (stub toasts for now) |
-| Meta | Streaming mode + quality text |
-| Events panel | Filter All / Motion / Person / Doorbell; event list for this camera |
-| Status panel | Camera, State, Last motion, Codec |
+| Area            | Content                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| Header          | Back to cameras list; crumb “Live view & settings”; **camera name dropdown** to switch camera |
+| Camera select   | Dropdown lists adopted cameras; changing it navigates to `/app/cameras/:cameraId`             |
+| Player          | LIVE badge, camera name, stream placeholder                                                   |
+| Stream controls | WebRTC / MSE; High / Mid / Low                                                                |
+| Toggles         | Mute, Talk, PTZ, PiP, Zones                                                                   |
+| Actions         | Snapshot, Share, Cast, Log (stub toasts for now)                                              |
+| Meta            | Streaming mode + quality text                                                                 |
+| Events panel    | Filter All / Motion / Person / Doorbell; event list for this camera                           |
+| Status panel    | Camera, State, Last motion, Codec                                                             |
 
 ---
 
@@ -160,11 +160,11 @@ From **+ Add Camera** or after Connect.
 
 **Camera**
 
-| Field | Notes |
-|-------|--------|
-| Name | Required |
-| Type | Camera / Doorbell |
-| Room | Pick or create a room |
+| Field               | Notes                                                        |
+| ------------------- | ------------------------------------------------------------ |
+| Name                | Required                                                     |
+| Type                | Camera / Doorbell                                            |
+| Room                | Pick or create a room                                        |
 | Branding (optional) | Manufacturer, Model, Hardware, Serial, Firmware, Support URL |
 
 **Sources** (need at least one live stream)
@@ -183,15 +183,15 @@ From **+ Add Camera** or after Connect.
 
 ## Navigation
 
-| Event | Action |
-|-------|--------|
-| Not logged in | → `/setup/login` |
-| Cancel / Back | → camera list |
-| Save | → adopted list |
-| Click adopted row / More | Open right details drawer |
-| Close drawer | X, Escape, or backdrop |
-| Open Camera / View | → `/app/cameras/:cameraId` live view |
-| Live view Back | → `/app/cameras` |
+| Event                    | Action                               |
+| ------------------------ | ------------------------------------ |
+| Not logged in            | → `/setup/login`                     |
+| Cancel / Back            | → camera list                        |
+| Save                     | → adopted list                       |
+| Click adopted row / More | Open right details drawer            |
+| Close drawer             | X, Escape, or backdrop               |
+| Open Camera / View       | → `/app/cameras/:cameraId` live view |
+| Live view Back           | → `/app/cameras`                     |
 
 ---
 

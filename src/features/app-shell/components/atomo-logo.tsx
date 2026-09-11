@@ -11,8 +11,8 @@ export const AtomoLogo: React.FC<AtomoLogoProps> = ({ className }) => {
       aria-label="Atomo"
     >
       <img src="/atomo.png" alt="" className="size-8 shrink-0 object-contain" />
-      <span className="text-lg font-bold tracking-tight text-slate-900">
-        Atomo
+      <span className="font-heading text-lg font-bold tracking-tight text-slate-900">
+        Atomo<span className="text-[#1b55f5]">.</span>
       </span>
     </div>
   );

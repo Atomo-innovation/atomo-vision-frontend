@@ -6,7 +6,7 @@
 import { Navigate, useParams } from 'react-router';
 
 import { Head } from '@/components/seo';
-import { Spinner } from '@/components/ui/spinner';
+import { CameraCardSkeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useCamera } from '@/features/cameras/adopted/api/get-camera';
 import { CameraLivePage } from '@/features/cameras/live/components/camera-live-page';
@@ -23,8 +23,8 @@ const CameraLiveRoute = () => {
 
   if (cameraQuery.isLoading || !cameraQuery.data) {
     return (
-      <div className="flex justify-center px-6 py-16">
-        <Spinner size="lg" />
+      <div className="p-4 sm:p-6 lg:p-8">
+        <CameraCardSkeleton densityMode="spacious" />
       </div>
     );
   }

@@ -1,3 +1,4 @@
+import React, { memo, useCallback } from 'react';
 import { Eye, MoreHorizontal, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -40,10 +41,14 @@ type AdoptedDevicesProps = {
 };
 
 const statusClass: Record<DeviceStatus, string> = {
-  Active: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  Inactive: 'bg-slate-100 text-slate-600 ring-slate-500/20',
-  Maintenance: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  offline: 'bg-red-50 text-red-700 ring-red-600/20',
+  Active:
+    'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-500/30',
+  Inactive:
+    'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 ring-slate-500/20',
+  Maintenance:
+    'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 ring-amber-600/20 dark:ring-amber-500/30',
+  offline:
+    'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 ring-red-600/20 dark:ring-red-500/30',
 };
 
 export const isMasterDevice = (device?: AdoptedDevice | null): boolean => {
@@ -221,9 +226,11 @@ export const AdoptedDevices = ({
         </table>
       </div>
 
-      <footer className="border-t border-slate-200 px-5 py-3 text-sm text-slate-500">
+      <footer className="border-t border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#182030]/60 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
         Showing 1 to {devices.length} of {devices.length} devices
       </footer>
     </section>
   );
 };
+
+AdoptedDevices.displayName = 'AdoptedDevices';

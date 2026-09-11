@@ -35,10 +35,10 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
       role="article"
       aria-label={`Camera card: ${camera.name}`}
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-md',
+        'group relative flex flex-col overflow-hidden rounded-2xl border bg-white dark:bg-[#111724] shadow-sm transition-[transform,box-shadow,border-color] duration-150 ease-spring hover:-translate-y-0.5 hover:shadow-md',
         isSelected
-          ? 'border-slate-900 ring-2 ring-slate-900'
-          : 'border-slate-200 hover:border-slate-300',
+          ? 'border-[#1b55f5] ring-2 ring-[#1b55f5]'
+          : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20',
       )}
     >
       {/* Top Preview Surface */}
@@ -66,7 +66,7 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
                 checked={isSelected}
                 onChange={() => onToggleSelect(camera.id)}
                 aria-label={`Select ${camera.name}`}
-                className="size-4 cursor-pointer rounded border-white/40 bg-black/50 text-slate-900 focus:ring-1 focus:ring-white"
+                className="size-4 cursor-pointer rounded border-white/40 bg-black/50 text-[#1b55f5] focus:ring-1 focus:ring-white"
               />
               <span className="text-[10px] font-bold uppercase tracking-wider text-white">
                 Select
@@ -98,29 +98,29 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
       </div>
 
       {/* Card Content & Metadata */}
-      <div className="flex flex-col gap-3 bg-white p-4 text-slate-900">
+      <div className="flex flex-col gap-3 bg-white dark:bg-[#111724] p-4 text-slate-900 dark:text-slate-100 transition-colors duration-150">
         <div>
-          <h3 className="truncate text-sm font-bold text-slate-900">
+          <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
             {camera.name}
           </h3>
-          <p className="mt-0.5 text-xs font-medium text-slate-500">
+          <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
             {camera.room || camera.location || 'Default Room'}
             {camera.zone ? ` · ${camera.zone}` : ''}
           </p>
         </div>
 
         {/* Specs Line */}
-        <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
-          <span className="truncate font-medium text-slate-600">
+        <div className="flex items-center justify-between rounded-xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-[#182030] px-3 py-2 text-xs">
+          <span className="truncate font-medium text-slate-600 dark:text-slate-300">
             {camera.manufacturer || 'Standard IP'}
           </span>
-          <span className="font-mono text-[11px] text-slate-500">
+          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
             {camera.model || 'ONVIF S'}
           </span>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-white/10 pt-3">
           <Button
             type="button"
             variant="outline"
@@ -128,7 +128,7 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
             onClick={() => onEdit(camera)}
             title={`Edit ${camera.name}`}
             aria-label={`Edit ${camera.name}`}
-            className="flex-1 border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-900 hover:bg-slate-900 hover:text-white"
+            className="flex-1 border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:border-[#1b55f5] hover:bg-[#1b55f5] hover:text-white"
           >
             <Edit2 className="mr-1.5 size-3.5" aria-hidden="true" />
             Edit
@@ -141,7 +141,7 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
             onClick={() => onDelete(camera)}
             title={`Delete ${camera.name}`}
             aria-label={`Delete ${camera.name}`}
-            className="border border-red-200 bg-red-50 text-xs font-semibold text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white"
+            className="border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-xs font-semibold text-red-700 dark:text-red-300 hover:border-red-600 hover:bg-red-600 hover:text-white"
           >
             <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
             Delete

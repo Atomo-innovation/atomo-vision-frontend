@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import { useCountries } from '@/features/company-address/api/get-countries';
 import { useStatesByCountry } from '@/features/company-address/api/get-states';
 import {
@@ -35,7 +35,7 @@ export const AddressSettings = ({ addressId }: AddressSettingsProps) => {
     );
   }
 
-  if (addressQuery.isLoading) return <Spinner />;
+  if (addressQuery.isLoading) return <SettingsFormSkeleton fields={5} />;
   if (!address) {
     return <p className="text-sm text-slate-500">Address not found.</p>;
   }

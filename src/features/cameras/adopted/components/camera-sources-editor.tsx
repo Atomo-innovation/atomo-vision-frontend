@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
+import { v4 as uuidv4 } from 'uuid';
 
 export type SourceRole = 'high' | 'mid' | 'low' | 'snapshot';
 
@@ -18,7 +19,7 @@ type CameraSourcesEditorProps = {
 export const createCameraSource = (
   overrides?: Partial<CameraSourceDraft>,
 ): CameraSourceDraft => ({
-  id: crypto.randomUUID(),
+  id: uuidv4(),
   name: 'Main stream',
   role: 'high',
   url: '',

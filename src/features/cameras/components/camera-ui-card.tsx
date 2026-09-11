@@ -203,7 +203,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
         role="article"
         aria-label={`Camera card: ${camera.name}`}
         className={cn(
-          'group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.04)] transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_6px_20px_-2px_rgba(0,0,0,0.08),0_2px_6px_-1px_rgba(0,0,0,0.04)]',
+          'group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-[transform,box-shadow,border-color] duration-150 ease-spring hover:-translate-y-0.5 hover:border-slate-300 dark:hover:border-white/20 hover:shadow-[0_6px_20px_-2px_rgba(0,0,0,0.08),0_2px_6px_-1px_rgba(0,0,0,0.04)]',
         )}
       >
         {/* ────────────────────────────────────────────────────────
@@ -395,17 +395,21 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
         {/* ────────────────────────────────────────────────────────
           B. Bottom Metadata & Mini-Timeline Scrubber Bar
           ──────────────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-2.5 border-t border-slate-100 bg-white p-3.5 text-slate-900">
+        <div className="flex flex-col gap-2.5 border-t border-slate-100 dark:border-white/10 bg-white dark:bg-[#111724] p-3.5 text-slate-900 dark:text-slate-100 transition-colors duration-150">
           {/* Telemetry & Quick Labels */}
           <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 font-mono text-[10px] font-bold tabular-nums text-slate-500">
-              <span className="font-semibold text-emerald-600">WebRTC</span>
+            <div className="flex items-center gap-2 font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                WebRTC
+              </span>
               <span>·</span>
               <span>30 FPS</span>
               <span>·</span>
               <span>2.4 Mbps</span>
               <span>·</span>
-              <span className="text-cyan-600">~3.8ms NPU</span>
+              <span className="text-cyan-600 dark:text-cyan-400">
+                ~3.8ms NPU
+              </span>
             </div>
 
             <div className="flex items-center gap-1">
@@ -414,7 +418,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
                 onClick={handleOpenDetails}
                 title="Camera Settings & Stream Config"
                 aria-label="Camera Settings"
-                className="flex size-6 items-center justify-center rounded-lg text-slate-400 transition-[transform,background-color,color] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900 active:scale-[0.93]"
+                className="flex size-6 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-[transform,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1b55f5] active:scale-[0.93]"
               >
                 <Settings className="size-3.5" aria-hidden="true" />
               </button>
@@ -423,7 +427,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
                 onClick={handleDelete}
                 title="Delete Camera"
                 aria-label="Delete Camera"
-                className="flex size-6 items-center justify-center rounded-lg text-slate-400 transition-[transform,background-color,color] duration-150 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-red-600 active:scale-[0.93]"
+                className="flex size-6 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400 transition-[transform,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-red-600 active:scale-[0.93]"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
               </button>
@@ -433,17 +437,19 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
           {/* 1-Hour Mini-Activity Scrubber */}
           {density === 'comfortable' ? (
             <div className="relative pt-1">
-              <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold text-slate-400">
+              <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-semibold text-slate-400 dark:text-slate-500">
                 <span>-60m</span>
-                <span className="font-semibold text-slate-500">
+                <span className="font-semibold text-slate-500 dark:text-slate-400">
                   1h Timeline
                 </span>
-                <span className="text-emerald-600">LIVE</span>
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  LIVE
+                </span>
               </div>
 
               {/* Timeline track */}
-              <div className="relative h-2 w-full rounded-full border border-slate-200/80 bg-slate-100/90">
-                <div className="size-full rounded-full bg-slate-100" />
+              <div className="relative h-2 w-full rounded-full border border-slate-200/80 dark:border-white/10 bg-slate-100/90 dark:bg-[#0c121e]">
+                <div className="size-full rounded-full bg-slate-100 dark:bg-[#0c121e]" />
 
                 {/* Event Tick Marks */}
                 {events.map((evt) => {

@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import React from 'react';
 
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 
 import type { DetectionEventDto } from '../api/detection-types';
 import { useDetectionEvent } from '../api/get-detection-events';
@@ -158,8 +158,22 @@ const DetailBody: React.FC<{
 
       <div className="space-y-5 px-5 py-4">
         {detailQuery.isPending ? (
-          <div className="flex items-center justify-center py-10">
-            <Spinner size="lg" />
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5"
+                >
+                  <Skeleton width={50} height={11} />
+                  <Skeleton width={80} height={16} className="mt-1" />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+              <Skeleton width={120} height={14} />
+              <Skeleton width="100%" height={60} borderRadius={6} />
+            </div>
           </div>
         ) : detailQuery.isError ? (
           <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-xs font-medium text-red-600">
