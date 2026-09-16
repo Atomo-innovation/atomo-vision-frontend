@@ -899,6 +899,7 @@ export const StreamPlayer = React.memo(
                 objectFit="cover"
                 minConfidence={confidenceThreshold}
                 onDetectionsChange={handleDetectionsChange}
+                videoRef={videoRef}
                 className="z-10"
               />
             )}

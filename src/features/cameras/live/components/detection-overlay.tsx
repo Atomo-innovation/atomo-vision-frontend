@@ -22,6 +22,8 @@ export interface DetectionOverlayProps {
   showLabels?: boolean;
   /** Optional callback reporting live target counts for parent HUDs */
   onDetectionsChange?: (count: number, topClasses: string[]) => void;
+  /** Optional reference to the video element to read exact intrinsic dimensions */
+  videoRef?: React.RefObject<HTMLVideoElement>;
   className?: string;
 }
 
@@ -267,6 +269,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     minConfidence = 0.25,
     showLabels = true,
     onDetectionsChange,
+    videoRef,
     className,
   }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -458,20 +461,41 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       // Check if a new detection packet arrived
       const event = latestEventRef.current;
       if (event !== lastProcessedEventRef.current) {
+        const incomingFrameId = event?.frame?.id;
+        const lastFrameId = lastProcessedEventRef.current?.frame?.id;
+        
         lastProcessedEventRef.current = event;
-        const sourceWidth = event?.frame?.width || 1920;
-        const sourceHeight = event?.frame?.height || 1080;
 
-        processIncomingDetections(
-          event,
-          width,
-          height,
-          sourceWidth,
-          sourceHeight,
-          objectFit,
-          minConfidence,
-          now,
-        );
+        // Drop out-of-order frames (e.g. if frame 157 arrives after 158).
+        // Only drop if it's slightly older (difference < 1000) to allow for 
+        // counter resets if the camera or backend restarts.
+        const isOutOfOrder = 
+          typeof incomingFrameId === 'number' && 
+          typeof lastFrameId === 'number' && 
+          incomingFrameId < lastFrameId && 
+          (lastFrameId - incomingFrameId) < 1000;
+
+        if (!isOutOfOrder) {
+          // Read exact intrinsic dimensions from the active video stream if available
+          const videoElement = videoRef?.current;
+          const actualVideoW = videoElement?.videoWidth || 0;
+          const actualVideoH = videoElement?.videoHeight || 0;
+
+          // If the JSON payload didn't provide dimensions, trust the raw video stream first before falling back to 1920x1080
+          const sourceWidth = actualVideoW > 0 ? actualVideoW : (event?.frame?.width || 1920);
+          const sourceHeight = actualVideoH > 0 ? actualVideoH : (event?.frame?.height || 1080);
+
+          processIncomingDetections(
+            event,
+            width,
+            height,
+            sourceWidth,
+            sourceHeight,
+            objectFit,
+            minConfidence,
+            now,
+          );
+        }
       }
 
       const tracked = trackedBoxesRef.current;
