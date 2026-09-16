@@ -475,42 +475,38 @@ export function createStreamConnection(
     if (protocolToTry === 'webrtc') {
       setProtocol('webrtc');
 
-      if (engine === 'go2rtc') {
+      const tryGo2rtc = async () => {
         const go2rtcWhepUrl = inBrowser
           ? `${window.location.origin}/go2rtc/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`
           : `${resolved.gatewayBaseUrl}/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`;
 
         console.debug('[stream] Connecting via go2rtc →', go2rtcWhepUrl);
+        const whepResult = await connectViaWhep(
+          go2rtcWhepUrl,
+          iceServers,
+          abortController.signal,
+          enableAudio,
+        );
+        bindPeerConnection(whepResult.pc, whepResult.stream);
+        console.debug(
+          `[stream] ✅ Connected via go2rtc (${resolved.streamName})`,
+        );
+        setStatus('live');
+      };
+
+      if (engine === 'go2rtc') {
         try {
-          const whepResult = await connectViaWhep(
-            go2rtcWhepUrl,
-            iceServers,
-            abortController.signal,
-            enableAudio,
-          );
-          bindPeerConnection(whepResult.pc, whepResult.stream);
-          console.debug(
-            `[stream] ✅ Connected via go2rtc (${resolved.streamName})`,
-          );
-          setStatus('live');
+          await tryGo2rtc();
           return;
         } catch (e1) {
           if (
             e1 instanceof Error &&
             (e1.name === 'AbortError' || e1.message.includes('aborted without reason'))
           ) {
-            console.debug('[stream] go2rtc connection aborted by user/unmount.');
+            console.debug('[stream] go2rtc connection aborted.');
             return;
           }
-          console.error(
-            '[stream] go2rtc connection failed:',
-            e1 instanceof Error ? e1.message : e1,
-          );
-          setStatus(
-            'error',
-            `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
-          );
-          return;
+          console.debug('[stream] go2rtc failed, falling back to MediaMTX...', e1);
         }
       }
 
@@ -606,16 +602,23 @@ export function createStreamConnection(
           }
         }
 
-        // Stage 3: Error state with retry available
-        console.error(
-          '[stream] WHEP connection failed:',
-          e1 instanceof Error ? e1.message : e1,
-        );
-        setStatus(
-          'error',
-          `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
-        );
-        return;
+        // Stage 3: Error state - fallback to go2rtc if mediamtx was primary
+        if (engine !== 'go2rtc') {
+          console.debug('[stream] MediaMTX failed, falling back to go2rtc...');
+          try {
+            await tryGo2rtc();
+            return;
+          } catch (e3) {
+            if (e3 instanceof Error && (e3.name === 'AbortError' || e3.message.includes('aborted'))) return;
+            console.error('[stream] Both MediaMTX and go2rtc failed.', e1, e3);
+            setStatus('error', `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`);
+            return;
+          }
+        } else {
+          console.error('[stream] Both go2rtc and MediaMTX failed.', e1);
+          setStatus('error', `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`);
+          return;
+        }
       }
     }
 
