@@ -340,16 +340,12 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       for (let d = 0; d < validDets.length; d++) {
         const det = validDets[d];
         const displayRect = mapBoundingBoxToDisplay(det.bbox, viewport);
-        if (displayRect.width <= 0 || displayRect.height <= 0) continue;
-
-        // Size Filter: Reject tiny false-positive objects (like bottles/cups) claiming to be 'person'
-        if (
-          det.class_name === 'person' &&
-          (displayRect.height < 50 ||
-            displayRect.width * displayRect.height < 2000)
-        ) {
+        if (displayRect.width <= 0 || displayRect.height <= 0) {
+          console.log('[DetectionOverlay] Skipping invalid rect:', displayRect);
           continue;
         }
+
+        console.log('[DetectionOverlay] Processing det:', det, 'Display Rect:', displayRect);
 
         let bestIdx = -1;
         let bestScore = -Infinity;
@@ -425,9 +421,12 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             confidence: det.confidence,
             lastSeen: now,
           });
+          console.log('[DetectionOverlay] Spawning new track:', newId, displayRect);
           matchedTrackIds.add(newId);
         }
       }
+      
+      console.log(`[DetectionOverlay] Frame ${event.frame?.id} processed. Tracked targets count: ${tracked.length}`);
     };
 
     const draw = () => {
