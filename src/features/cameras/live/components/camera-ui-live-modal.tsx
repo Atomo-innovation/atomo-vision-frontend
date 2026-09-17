@@ -331,7 +331,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
           {/* ════ LEFT COLUMN: Live Stream & Controls ════ */}
           <div className="relative flex flex-col justify-between overflow-hidden border-r border-slate-800 bg-slate-950 p-4">
             {/* Video Container */}
-            <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black ring-1 ring-slate-800">
+            <div className="relative flex-1 w-full overflow-hidden rounded-2xl bg-black ring-1 ring-slate-800">
               <StreamPlayer
                 camera={camera}
                 quality={qualityProfile === 'hd' ? 'High' : 'Low'}
@@ -387,7 +387,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
               </div>
 
               {/* Live Telemetry Badge */}
-              <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 font-mono text-[10px] font-bold text-white/90 shadow-lg backdrop-blur-md">
+              <div className="absolute right-3 bottom-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 font-mono text-[10px] font-bold text-white/90 shadow-lg backdrop-blur-md">
                 <Radio
                   className="size-3 animate-pulse text-emerald-400"
                   aria-hidden="true"
@@ -395,137 +395,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                 <span>30 FPS · 2.4 Mbps · ~3.8ms Latency</span>
               </div>
 
-              {/* PTZ Controller Widget */}
-              {showPtzWidget ? (
-                <div className="absolute right-3 top-3 z-20 flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/90 p-3 text-white shadow-xl backdrop-blur-md">
-                  <div className="flex w-full items-center justify-between gap-2 border-b border-white/10 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    <span>PTZ Control</span>
-                    <span className="font-mono text-emerald-400">
-                      {ptzZoom.toFixed(1)}x
-                    </span>
-                  </div>
 
-                  {/* 4-Way D-Pad */}
-                  <div className="my-1 flex flex-col items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setPtzPan((p) => ({ ...p, y: p.y + 10 }))}
-                      className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700 active:scale-[0.95]"
-                      title="Pan Up"
-                      aria-label="Pan camera up"
-                    >
-                      ▲
-                    </button>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPtzPan((p) => ({ ...p, x: p.x + 10 }))
-                        }
-                        className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700 active:scale-[0.95]"
-                        title="Pan Left"
-                        aria-label="Pan camera left"
-                      >
-                        ◀
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPtzPan({ x: 0, y: 0 });
-                          setPtzZoom(1);
-                          setActivePreset(null);
-                        }}
-                        className="flex size-7 items-center justify-center rounded-lg bg-emerald-600 text-[10px] font-bold text-white hover:bg-emerald-500 active:scale-[0.95]"
-                        title="Reset Pan & Zoom"
-                        aria-label="Reset pan and zoom to center"
-                      >
-                        CTR
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPtzPan((p) => ({ ...p, x: p.x - 10 }))
-                        }
-                        className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700 active:scale-[0.95]"
-                        title="Pan Right"
-                        aria-label="Pan camera right"
-                      >
-                        ▶
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setPtzPan((p) => ({ ...p, y: p.y - 10 }))}
-                      className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700 active:scale-[0.95]"
-                      title="Pan Down"
-                      aria-label="Pan camera down"
-                    >
-                      ▼
-                    </button>
-                  </div>
-
-                  {/* Optical Zoom Controls */}
-                  <div className="flex w-full items-center justify-between gap-1 border-t border-white/10 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setPtzZoom((z) => Math.max(1, z - 0.5))}
-                      disabled={ptzZoom <= 1}
-                      className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white hover:bg-slate-700 active:scale-[0.95] disabled:opacity-40"
-                      title="Zoom Out"
-                      aria-label="Zoom out"
-                    >
-                      -
-                    </button>
-                    <span className="text-[10px] font-bold text-slate-300">
-                      ZOOM
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPtzZoom((z) => Math.min(4, z + 0.5))}
-                      disabled={ptzZoom >= 4}
-                      className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white hover:bg-slate-700 active:scale-[0.95] disabled:opacity-40"
-                      title="Zoom In"
-                      aria-label="Zoom in"
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  {/* Presets */}
-                  <div className="flex w-full flex-col gap-1 pt-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleJumpPreset('Preset 1: Gate', 15, -10, 1.8)
-                      }
-                      aria-label="Jump to Preset 1: Gate"
-                      className={cn(
-                        'w-full rounded-lg px-2.5 py-1 text-[10px] font-semibold transition-colors text-left border',
-                        activePreset === 'Preset 1: Gate'
-                          ? 'bg-emerald-600 border-emerald-500 text-white'
-                          : 'bg-slate-900 border-white/10 text-slate-300 hover:bg-slate-800',
-                      )}
-                    >
-                      Preset 1: Gate
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleJumpPreset('Preset 2: Door', -20, 5, 2.2)
-                      }
-                      aria-label="Jump to Preset 2: Door"
-                      className={cn(
-                        'w-full rounded-lg px-2.5 py-1 text-[10px] font-semibold transition-colors text-left border',
-                        activePreset === 'Preset 2: Door'
-                          ? 'bg-emerald-600 border-emerald-500 text-white'
-                          : 'bg-slate-900 border-white/10 text-slate-300 hover:bg-slate-800',
-                      )}
-                    >
-                      Preset 2: Door
-                    </button>
-                  </div>
-                </div>
-              ) : null}
 
               {/* Recording Indicator Overlay */}
               {isRecording ? (
@@ -541,130 +411,6 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
               ) : null}
             </div>
 
-            {/* Forensic Action Bar */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111827] p-3 shadow-lg">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {/* Snapshot Capture */}
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleCaptureSnapshot}
-                  aria-label="Capture snapshot frame"
-                  className="border border-white/10 bg-slate-800 text-xs font-semibold text-white hover:bg-slate-700 active:scale-[0.96]"
-                >
-                  <Camera
-                    className="mr-1.5 size-3.5 text-emerald-400"
-                    aria-hidden="true"
-                  />
-                  Instant Snapshot
-                </Button>
-
-                {/* 30s Video Clip Recording */}
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setIsRecording((prev) => !prev)}
-                  aria-label={
-                    isRecording
-                      ? 'Stop manual recording'
-                      : 'Record 30 second clip'
-                  }
-                  className={cn(
-                    'text-xs font-semibold active:scale-[0.96] transition-all',
-                    isRecording
-                      ? 'bg-red-600 text-white hover:bg-red-500 border border-red-500'
-                      : 'bg-slate-800 text-white hover:bg-slate-700 border border-white/10',
-                  )}
-                >
-                  {isRecording ? (
-                    <StopCircle
-                      className="mr-1.5 size-3.5 text-white"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Circle
-                      className="mr-1.5 size-3.5 fill-red-400 text-red-400"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {isRecording ? 'Stop Recording' : 'Record 30s Clip'}
-                </Button>
-
-                {/* Two-Way Talk Intercom Button */}
-                <button
-                  type="button"
-                  onMouseDown={() => setIsIntercomActive(true)}
-                  onMouseUp={() => setIsIntercomActive(false)}
-                  onTouchStart={() => setIsIntercomActive(true)}
-                  onTouchEnd={() => setIsIntercomActive(false)}
-                  aria-label={
-                    isIntercomActive
-                      ? 'Transmitting audio'
-                      : 'Push and hold to talk'
-                  }
-                  className={cn(
-                    'flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-all select-none active:scale-[0.96]',
-                    isIntercomActive
-                      ? 'border-cyan-400 bg-cyan-950 text-cyan-300'
-                      : 'border-white/10 bg-slate-800 text-slate-300 hover:bg-slate-700',
-                  )}
-                  title="Push and hold to talk"
-                >
-                  {isIntercomActive ? (
-                    <Mic className="size-4 text-cyan-300" aria-hidden="true" />
-                  ) : (
-                    <MicOff
-                      className="size-4 text-slate-400"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>
-                    {isIntercomActive ? 'Transmitting...' : 'Push to Talk'}
-                  </span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {/* Audio Mute/Unmute */}
-                <button
-                  type="button"
-                  onClick={() => setIsAudioMuted((m) => !m)}
-                  aria-label={
-                    isAudioMuted ? 'Unmute camera audio' : 'Mute camera audio'
-                  }
-                  className={cn(
-                    'flex size-9 items-center justify-center rounded-xl border transition-[background-color,color,transform] duration-150 hover:bg-slate-700 active:scale-[0.96]',
-                    isAudioMuted
-                      ? 'border-white/10 bg-slate-800 text-slate-400'
-                      : 'bg-cyan-950 text-cyan-300 border-cyan-500/40',
-                  )}
-                  title={isAudioMuted ? 'Unmute Audio' : 'Mute Audio'}
-                >
-                  {isAudioMuted ? (
-                    <VolumeX className="size-4" aria-hidden="true" />
-                  ) : (
-                    <Volume2 className="size-4" aria-hidden="true" />
-                  )}
-                </button>
-
-                {/* PTZ Widget Toggle */}
-                <button
-                  type="button"
-                  onClick={() => setShowPtzWidget((w) => !w)}
-                  aria-label={showPtzWidget ? 'Hide PTZ pad' : 'Show PTZ pad'}
-                  aria-pressed={showPtzWidget}
-                  className={cn(
-                    'flex size-9 items-center justify-center rounded-xl border transition-[background-color,color,transform] duration-150 hover:bg-slate-700 active:scale-[0.96]',
-                    showPtzWidget
-                      ? 'bg-emerald-950 text-emerald-300 border-emerald-500/40'
-                      : 'border-white/10 bg-slate-800 text-slate-400',
-                  )}
-                  title="Toggle PTZ Pad"
-                >
-                  <Crosshair className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* ════ RIGHT COLUMN: AI Incident Feed ════ */}

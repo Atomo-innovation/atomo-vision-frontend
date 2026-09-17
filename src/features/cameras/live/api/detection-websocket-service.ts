@@ -184,6 +184,7 @@ class DetectionWebSocketService {
   private staleTimeoutMs = 1200;
   private reconnectResetTimer: number | null = null;
   private isNatsProtocol = false;
+  private isNatsHandshakeComplete = false;
   private natsSid = 1;
 
   private sendNatsCommand(cmd: string) {
@@ -297,6 +298,11 @@ class DetectionWebSocketService {
     this.isNatsProtocol = Boolean(
       url.includes(':9222') || url.includes(':4222') || url.includes('nats'),
     );
+    // Reset handshake state for this connection attempt — a fresh WebSocket
+    // means a fresh NATS session, so any handshake completed on a previous
+    // (now-dead) connection must not leak forward.
+    this.isNatsHandshakeComplete = false;
+    this.natsSid = 1;
 
     try {
       const socket = new WebSocket(url);
@@ -308,18 +314,7 @@ class DetectionWebSocketService {
         this.notifyStatusListeners(true);
         console.log('[DetectionWS] WebSocket connected');
 
-        // Send NATS CONNECT handshake
-        if (this.isNatsProtocol) {
-          this.sendNatsCommand(
-            'CONNECT ' +
-            JSON.stringify({
-              verbose: false,
-              pedantic: false,
-              tls_required: false,
-              name: 'atomo-vision-frontend',
-            }),
-          );
-        }
+        // Wait for INFO before sending CONNECT
 
         // Reset reconnect attempts after staying connected
         if (this.reconnectResetTimer !== null) {
@@ -395,6 +390,7 @@ class DetectionWebSocketService {
                     protocol: 1,
                   }),
                 );
+                this.isNatsHandshakeComplete = true;
                 this.syncSubscriptions();
                 continue;
               }
@@ -423,7 +419,13 @@ class DetectionWebSocketService {
                     const data = JSON.parse(payload) as IncomingWebSocketMessage;
                     this.handleIncomingMessage(data, subject);
                   } catch (parseErr) {
-                    console.warn('[DetectionWS] Failed to parse NATS MSG payload JSON:', parseErr);
+                    try {
+                      const fixedPayload = payload.replace(/\bNone\b/g, 'null').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/'/g, '"');
+                      const data = JSON.parse(fixedPayload) as IncomingWebSocketMessage;
+                      this.handleIncomingMessage(data, subject);
+                    } catch (fallbackErr) {
+                      console.warn('[DetectionWS] Failed to parse NATS MSG payload:', parseErr);
+                    }
                   }
                   offset += byteCount;
                   if (text.startsWith('\r\n', offset)) offset += 2;
@@ -610,11 +612,13 @@ class DetectionWebSocketService {
       this.connect();
     } else if (this.isConnected && newSubscribedIds.length > 0) {
       if (this.isNatsProtocol) {
-        for (const id of newSubscribedIds) {
-          this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
-          const norm = normalizeCameraIdentifier(id);
-          if (norm && norm !== id) {
-            this.sendNatsCommand(`SUB ${norm} ${this.natsSid++}`);
+        if (this.isNatsHandshakeComplete) {
+          for (const id of newSubscribedIds) {
+            this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
+            const norm = normalizeCameraIdentifier(id);
+            if (norm && norm !== id) {
+              this.sendNatsCommand(`SUB ${norm} ${this.natsSid++}`);
+            }
           }
         }
       } else {
@@ -856,6 +860,15 @@ class DetectionWebSocketService {
       'person.detection';
 
     if (this.isNatsProtocol) {
+      // NEVER send SUB before the CONNECT handshake has completed — NATS
+      // treats any protocol command sent before CONNECT as a protocol
+      // violation and closes the socket (code 1002). onopen calls this
+      // function optimistically before INFO/CONNECT have happened, so this
+      // guard makes that call a no-op; the real sync runs once
+      // isNatsHandshakeComplete flips to true after CONNECT is sent.
+      if (!this.isNatsHandshakeComplete) {
+        return;
+      }
       // Send NATS SUB commands ONLY
       this.sendNatsCommand(`SUB ${defaultTopic} ${this.natsSid++}`);
       this.sendNatsCommand(`SUB person.> ${this.natsSid++}`);
@@ -1111,7 +1124,6 @@ class DetectionWebSocketService {
           normalizedId,
           topic,
           topic ? normalizeCameraIdentifier(topic) : '',
-          ...Array.from(this.activeSubscriptions.keys()) // Broadcast to all active cameras to ensure bounding boxes show regardless of ID mismatch
         ].filter((k): k is string => Boolean(k)),
       ),
     );

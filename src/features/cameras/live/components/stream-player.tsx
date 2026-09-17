@@ -717,7 +717,7 @@ export const StreamPlayer = React.memo(
             muted={isMuted}
             playsInline
             className={cn(
-              'size-full object-cover',
+              'size-full object-contain',
               status === 'live' &&
                 (activeMode === 'webrtc' || activeMode === 'http')
                 ? 'block'
@@ -733,7 +733,7 @@ export const StreamPlayer = React.memo(
               src={connection.mjpegUrl}
               alt={`Live video feed for ${camera.name}`}
               className={cn(
-                'size-full object-cover',
+                'size-full object-contain',
                 status === 'live' ? 'block' : 'hidden',
               )}
             />
@@ -896,7 +896,7 @@ export const StreamPlayer = React.memo(
                 cameraId={camera.id ? String(camera.id) : undefined}
                 listenAliases={cameraAliases}
                 enabled={isNpuOverlayActive}
-                objectFit="cover"
+                objectFit="contain"
                 minConfidence={confidenceThreshold}
                 onDetectionsChange={handleDetectionsChange}
                 videoRef={videoRef}
