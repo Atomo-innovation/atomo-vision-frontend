@@ -26,7 +26,6 @@ export const buildDetectionEventParams = (
     ['model_id', filters.model_id],
     ['company_device_id', filters.company_device_id],
     ['event_type', filters.event_type],
-    ['acknowledged', filters.acknowledged],
     ['created_from', filters.created_from],
     ['created_to', filters.created_to],
     ['page', filters.page ?? 1],

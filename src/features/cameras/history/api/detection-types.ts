@@ -3,11 +3,7 @@
  * GET /api/v1/detection-events and /api/v1/detection-events/{event_id}
  */
 
-export type DetectionEventType =
-  | 'Person'
-  | 'Fire'
-  | 'Face Detection + recognition'
-  | 'Safety';
+export type DetectionEventType = string;
 
 export interface EventBoundingBox {
   x1: number;
@@ -29,7 +25,6 @@ export interface DetectionEventDto {
   model_id?: string;
   company_device_id?: string;
   event_type?: string;
-  acknowledged?: boolean;
   created_at?: string;
   /** Raw detection payload from the inference pipeline */
   result?: {
@@ -57,11 +52,10 @@ export interface DetectionEventFilters {
   model_id?: string;
   company_device_id?: string;
   event_type?: DetectionEventType | '';
-  acknowledged?: 'true' | 'false' | '';
   created_from?: string;
   created_to?: string;
   page?: number;
   page_size?: number;
-  sort_by?: 'created_at' | 'confidence' | 'event_type';
+  sort_by?: 'created_at' | 'event_type' | 'camera_name' | 'model_name';
   sort_order?: 'asc' | 'desc';
 }

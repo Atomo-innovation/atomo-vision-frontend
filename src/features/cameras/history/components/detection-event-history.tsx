@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 import type { DetectionEventType } from '../api/detection-types';
 import { useDetectionEvents } from '../api/get-detection-events';
+import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 
 import { DetectionEventDetailModal } from './detection-event-detail-modal';
 import { getEventTypeColor } from './event-colors';
@@ -35,8 +36,9 @@ const ACK_OPTIONS: Array<{ label: string; value: string }> = [
 
 const SORT_FIELDS: Array<{ label: string; value: string }> = [
   { label: 'Created at', value: 'created_at' },
-  { label: 'Confidence', value: 'confidence' },
   { label: 'Event type', value: 'event_type' },
+  { label: 'Camera name', value: 'camera_name' },
+  { label: 'Model name', value: 'model_name' },
 ];
 
 export interface DetectionEventHistoryProps {
@@ -59,7 +61,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
 }) => {
   const [cameraId, setCameraId] = useState(defaultCameraId);
   const [eventType, setEventType] = useState('');
-  const [acknowledged, setAcknowledged] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
   const [sortBy, setSortBy] = useState('created_at');
@@ -78,7 +80,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   }, [
     cameraId,
     eventType,
-    acknowledged,
+    searchQuery,
     createdFrom,
     createdTo,
     sortBy,
@@ -88,19 +90,18 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const filters = useMemo(
     () => ({
       camera_id: cameraId || undefined,
-      event_type: eventType as DetectionEventType | '',
-      acknowledged: acknowledged as 'true' | 'false' | '',
+      event_type: searchQuery || eventType || undefined,
       created_from: createdFrom || undefined,
       created_to: createdTo || undefined,
       page,
       page_size: pageSize,
-      sort_by: sortBy as 'created_at' | 'confidence' | 'event_type',
+      sort_by: sortBy as 'created_at' | 'event_type' | 'camera_name' | 'model_name',
       sort_order: sortOrder,
     }),
     [
       cameraId,
       eventType,
-      acknowledged,
+      searchQuery,
       createdFrom,
       createdTo,
       sortBy,
@@ -114,6 +115,13 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  const { data: cameras } = useAdoptedCameras();
+  const cameraMap = useMemo(() => {
+    const map = new Map();
+    cameras?.forEach((c) => map.set(c.id, c));
+    return map;
+  }, [cameras]);
 
   const [selectedEventId, setSelectedEventId] = useState<
     string | number | null
@@ -141,15 +149,20 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Camera ID
+              Camera
             </span>
-            <input
-              type="text"
+            <select
               value={cameraId}
               onChange={(e) => setCameraId(e.target.value)}
-              placeholder="Any camera"
               className={`${selectClass} w-36`}
-            />
+            >
+              <option value="">Any camera</option>
+              {cameras?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name || c.id}
+                </option>
+              ))}
+            </select>
           </label>
 
           <label className="flex flex-col gap-1">
@@ -195,19 +208,15 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
 
           <label className="flex flex-col gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Acknowledged
+              Search
             </span>
-            <select
-              value={acknowledged}
-              onChange={(e) => setAcknowledged(e.target.value)}
-              className={selectClass}
-            >
-              {ACK_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <input
+              type="text"
+              placeholder="e.g. cars, plates..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`${selectClass} w-44`}
+            />
           </label>
 
           <label className="flex flex-col gap-1">
@@ -312,22 +321,10 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
                         {event.event_type || 'Unknown event'}
-                        {typeof event.acknowledged === 'boolean' && (
-                          <span
-                            className={`ml-2 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
-                              event.acknowledged
-                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-                            }`}
-                          >
-                            {event.acknowledged ? 'ack' : 'unacked'}
-                          </span>
-                        )}
                       </p>
                       <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        Camera{' '}
-                        <span className="font-mono">
-                          {event.camera_id || '—'}
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          {cameraMap.get(event.camera_id || '')?.name || event.camera_id || '—'}
                         </span>
                         {' · '}
                         <span className="tabular-nums">
