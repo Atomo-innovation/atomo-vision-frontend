@@ -20,6 +20,24 @@ interface CameraState {
 }
 
 /**
+ * NATS subject names may only contain letters, digits, dots, underscores,
+ * hyphens, and the wildcard tokens `*` / `>` (as standalone dot-delimited
+ * tokens). Colons, slashes, `@`, spaces, etc. are illegal and will cause
+ * the NATS server to immediately close the connection with a protocol
+ * violation (code 1002) the moment it parses a SUB line containing them.
+ * Camera identifiers sometimes arrive as full RTSP/HTTP URLs (a caller
+ * bug elsewhere), so every subject must be validated before it is ever
+ * placed on the wire — one bad SUB kills the whole session for every
+ * other camera sharing that connection, not just the offending one.
+ */
+export function isValidNatsSubject(subject: string): boolean {
+  if (!subject) return false;
+  return /^[A-Za-z0-9_.\-]+$|^[A-Za-z0-9_.\-]*\*$|^[A-Za-z0-9_.\-]*>$/.test(
+    subject,
+  );
+}
+
+/**
  * Normalizes an identifier (e.g. rtsp://192.168.1.38:8554/stream1 -> stream1)
  */
 export function normalizeCameraIdentifier(id: string): string {
@@ -614,9 +632,15 @@ class DetectionWebSocketService {
       if (this.isNatsProtocol) {
         if (this.isNatsHandshakeComplete) {
           for (const id of newSubscribedIds) {
-            this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
+            if (isValidNatsSubject(id)) {
+              this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
+            } else {
+              console.warn(
+                `[DetectionWS] Skipping SUB for invalid NATS subject (likely a URL, not a camera id): "${id}"`,
+              );
+            }
             const norm = normalizeCameraIdentifier(id);
-            if (norm && norm !== id) {
+            if (norm && norm !== id && isValidNatsSubject(norm)) {
               this.sendNatsCommand(`SUB ${norm} ${this.natsSid++}`);
             }
           }
@@ -877,9 +901,15 @@ class DetectionWebSocketService {
 
       for (const id of allIds) {
         if (id !== '*') {
-          this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
+          if (isValidNatsSubject(id)) {
+            this.sendNatsCommand(`SUB ${id} ${this.natsSid++}`);
+          } else {
+            console.warn(
+              `[DetectionWS] Skipping SUB for invalid NATS subject (likely a URL, not a camera id): "${id}"`,
+            );
+          }
           const norm = normalizeCameraIdentifier(id);
-          if (norm && norm !== id) {
+          if (norm && norm !== id && isValidNatsSubject(norm)) {
             this.sendNatsCommand(`SUB ${norm} ${this.natsSid++}`);
           }
         }

@@ -90,8 +90,8 @@ describe('Detection WebSocket Service', () => {
     vi.advanceTimersByTime(20);
     const wsInstance = MockWebSocket.instances[0];
 
-    const frame100: DetectionEvent = {
-      camera_id: 'Cam-1',
+    const frame100 = {
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 100, timestamp: 1720000000.1, width: 1920, height: 1080 },
       detections: [
         {
@@ -103,8 +103,8 @@ describe('Detection WebSocket Service', () => {
       ],
     };
 
-    const frame101: DetectionEvent = {
-      camera_id: 'Cam-1',
+    const frame101 = {
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 101, timestamp: 1720000000.2, width: 1920, height: 1080 },
       detections: [
         {
@@ -116,8 +116,8 @@ describe('Detection WebSocket Service', () => {
       ],
     };
 
-    const staleFrame99: DetectionEvent = {
-      camera_id: 'Cam-1',
+    const staleFrame99 = {
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 99, timestamp: 1720000000.0, width: 1920, height: 1080 },
       detections: [],
     };
@@ -144,7 +144,7 @@ describe('Detection WebSocket Service', () => {
 
     // Frame with detections
     wsInstance.emitMessage({
-      camera_id: 'Cam-1',
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 200, timestamp: 1720000000.1, width: 1920, height: 1080 },
       detections: [
         {
@@ -160,7 +160,7 @@ describe('Detection WebSocket Service', () => {
 
     // Frame with empty detections
     wsInstance.emitMessage({
-      camera_id: 'Cam-1',
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 201, timestamp: 1720000000.2, width: 1920, height: 1080 },
       detections: [],
     });
@@ -182,7 +182,7 @@ describe('Detection WebSocket Service', () => {
     const wsInstance = MockWebSocket.instances[0];
 
     wsInstance.emitMessage({
-      camera_id: 'Cam-1',
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 300, timestamp: 1720000000.1, width: 1920, height: 1080 },
       detections: [
         {
@@ -220,7 +220,7 @@ describe('Detection WebSocket Service', () => {
     const wsInstance = MockWebSocket.instances[0];
 
     wsInstance.emitMessage({
-      camera_id: 'Cam-1',
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 1, timestamp: 1720000000.1, width: 1920, height: 1080 },
       detections: [
         {
@@ -250,7 +250,7 @@ describe('Detection WebSocket Service', () => {
 
     wsInstance.emitMessage({
       topic: 'person.detection',
-      camera_id: 'Cam-1',
+      source: { camera: { camera_id: 'Cam-1' } },
       detections: [
         {
           class_id: 0,
@@ -308,7 +308,7 @@ describe('Detection WebSocket Service', () => {
     const wsInstance = MockWebSocket.instances[0];
 
     wsInstance.emitMessage({
-      camera_id: 'Cam-1',
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 500, timestamp: 1720000001.0, width: 1920, height: 1080 },
       detections: [
         {
@@ -341,7 +341,7 @@ describe('Detection WebSocket Service', () => {
 
     // Send a detection with very low confidence (0.15)
     wsInstance.emitMessage({
-      camera_id: 'Cam-1',
+      source: { camera: { camera_id: 'Cam-1' } },
       frame: { id: 600, timestamp: 1720000002.0, width: 1920, height: 1080 },
       detections: [
         {
