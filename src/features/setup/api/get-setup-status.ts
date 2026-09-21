@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+
 import { api } from '@/lib/api-client';
+
 import { DeviceRole } from '../config';
 
 export type SetupStatusResponse = {

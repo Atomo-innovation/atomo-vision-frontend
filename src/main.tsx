@@ -5,6 +5,12 @@ import { createRoot } from 'react-dom/client';
 
 // Load global CSS (Tailwind + theme variables)
 import './index.css';
+
+// Ensure Light Mode default palette is active
+if (typeof document !== 'undefined') {
+  document.documentElement.classList.remove('dark');
+}
+
 // The root App component (providers + router)
 import { App } from './app';
 // Starts the fake API (MSW) when mocking is enabled in .env

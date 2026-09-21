@@ -11,16 +11,25 @@ import { HelmetProvider } from 'react-helmet-async';
 
 // Fallback screen when something crashes
 import { MainErrorFallback } from '@/components/errors/main';
-// Toast notifications (top-right error messages)
-import { Notifications } from '@/components/ui/notifications';
 // Shared loading skeleton provider
 import { AppSkeletonTheme } from '@/components/ui/skeleton';
 // Loading spinner component
 import { Spinner } from '@/components/ui/spinner';
+// Coss UI dual-toast providers (stacked viewport + element-anchored)
+import {
+  ToastProvider,
+  AnchoredToastProvider,
+  toastManager,
+} from '@/components/ui/toast';
 // AuthLoader checks "who is logged in?" before showing children
 import { AuthLoader } from '@/lib/auth';
 // Default React Query settings (retry, staleTime, etc.)
 import { queryConfig } from '@/lib/react-query';
+
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as unknown as { toastManager: typeof toastManager }).toastManager =
+    toastManager;
+}
 
 // Props type: this provider wraps any React children
 type AppProviderProps = {
@@ -56,22 +65,25 @@ export const AppProvider = ({ children }: AppProviderProps) => {
             <AppSkeletonTheme>
               {/* Show React Query debug panel only in development */}
               {import.meta.env.DEV && <ReactQueryDevtools />}
-              {/* Global toast container */}
-              <Notifications />
-              {/* Wait for /auth/me before rendering the app routes */}
-              <AuthLoader
-                // While checking login status, show a full-screen spinner
-                renderLoading={() => (
-                  <div className="flex h-screen w-screen items-center justify-center">
-                    <Spinner size="xl" />
-                  </div>
-                )}
-                // Profile check failed (timeout / network) — still show the app
-                renderError={() => <>{children}</>}
-              >
-                {/* Actual pages / router go here */}
-                {children}
-              </AuthLoader>
+              {/* Coss UI stacked toasts (bottom-right) + anchored toasts */}
+              <ToastProvider position="bottom-right">
+                <AnchoredToastProvider>
+                  {/* Wait for /auth/me before rendering the app routes */}
+                  <AuthLoader
+                    // While checking login status, show a full-screen spinner
+                    renderLoading={() => (
+                      <div className="flex h-screen w-screen items-center justify-center">
+                        <Spinner size="xl" />
+                      </div>
+                    )}
+                    // Profile check failed (timeout / network) — still show the app
+                    renderError={() => <>{children}</>}
+                  >
+                    {/* Actual pages / router go here */}
+                    {children}
+                  </AuthLoader>
+                </AnchoredToastProvider>
+              </ToastProvider>
             </AppSkeletonTheme>
           </QueryClientProvider>
         </HelmetProvider>

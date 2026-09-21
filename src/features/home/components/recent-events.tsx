@@ -10,10 +10,10 @@ type RecentEventsProps = {
   isLoading?: boolean;
 };
 
-export const RecentEvents: React.FC<RecentEventsProps> = ({
+const RecentEventsComponent: React.FC<RecentEventsProps> = ({
   events,
   isLoading,
-}: RecentEventsProps) => {
+}) => {
   const getEventIcon = (kind: string) => {
     const k = kind.toLowerCase();
     if (k.includes('person'))
@@ -26,8 +26,8 @@ export const RecentEvents: React.FC<RecentEventsProps> = ({
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] text-slate-900 dark:text-slate-100 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-colors duration-150">
-      <header className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-[#182030]/50 px-6 py-4">
+    <section className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] dark:text-slate-100 dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+      <header className="flex items-center justify-between border-b border-slate-200/80 bg-slate-50/70 px-6 py-4 dark:border-white/10 dark:bg-[#182030]/50">
         <div>
           <h2 className="flex items-center gap-2 font-heading text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-base">
             <Zap className="size-4 text-[#1b55f5]" aria-hidden="true" />
@@ -40,7 +40,7 @@ export const RecentEvents: React.FC<RecentEventsProps> = ({
         {isLoading ? (
           <Skeleton width={60} height={20} borderRadius={9999} />
         ) : (
-          <span className="rounded-full border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 dark:text-slate-300 shadow-sm">
+          <span className="rounded-full border border-slate-200/90 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
             {events.length} Events
           </span>
         )}
@@ -105,7 +105,7 @@ export const RecentEvents: React.FC<RecentEventsProps> = ({
                     </span>
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full border border-slate-200/80 dark:border-white/10 bg-slate-100/80 dark:bg-[#182030] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tabular-nums text-slate-600 dark:text-slate-300">
+                <span className="shrink-0 rounded-full border border-slate-200/80 bg-slate-100/80 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tabular-nums text-slate-600 dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
                   {event.kind}
                 </span>
               </li>
@@ -116,3 +116,5 @@ export const RecentEvents: React.FC<RecentEventsProps> = ({
     </section>
   );
 };
+
+export const RecentEvents = React.memo(RecentEventsComponent);

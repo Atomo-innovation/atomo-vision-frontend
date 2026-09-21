@@ -26,7 +26,11 @@ export const unwrapDevice = (
 
 const toDeviceRole = (value?: string): DeviceRole => {
   const normalized = (value || '').toLowerCase().trim();
-  if (normalized === 'standalone' || normalized === 'master' || normalized === 'slave') {
+  if (
+    normalized === 'standalone' ||
+    normalized === 'master' ||
+    normalized === 'slave'
+  ) {
     return normalized as DeviceRole;
   }
   return 'slave';

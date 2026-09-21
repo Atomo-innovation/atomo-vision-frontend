@@ -9,10 +9,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-
-import type { DetectionEventType } from '../api/detection-types';
-import { useDetectionEvents } from '../api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+
+import { useDetectionEvents } from '../api/get-detection-events';
 
 import { DetectionEventDetailModal } from './detection-event-detail-modal';
 import { getEventTypeColor } from './event-colors';
@@ -28,7 +27,7 @@ const EVENT_TYPES: Array<{ label: string; value: string }> = [
   { label: 'Safety', value: 'Safety' },
 ];
 
-const ACK_OPTIONS: Array<{ label: string; value: string }> = [
+export const ACK_OPTIONS: Array<{ label: string; value: string }> = [
   { label: 'All', value: '' },
   { label: 'Acknowledged', value: 'true' },
   { label: 'Unacknowledged', value: 'false' },
@@ -95,7 +94,11 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
       created_to: createdTo || undefined,
       page,
       page_size: pageSize,
-      sort_by: sortBy as 'created_at' | 'event_type' | 'camera_name' | 'model_name',
+      sort_by: sortBy as
+        | 'created_at'
+        | 'event_type'
+        | 'camera_name'
+        | 'model_name',
       sort_order: sortOrder,
     }),
     [
@@ -128,12 +131,12 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   >(null);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] text-slate-900 dark:text-slate-100 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-colors duration-150">
+    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] dark:text-slate-100 dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
       {/* Header + Filters */}
-      <header className="space-y-3 border-b border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-[#182030]/60 px-6 py-4">
+      <header className="space-y-3 border-b border-slate-200/90 bg-slate-50/80 px-6 py-4 dark:border-white/10 dark:bg-[#182030]/60">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 font-heading">
+            <h2 className="flex items-center gap-2 font-heading text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">
               <Filter className="size-4 text-[#1b55f5]" aria-hidden="true" />
               Detection Event History
             </h2>
@@ -141,7 +144,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               Historical AI detections across all cameras.
             </p>
           </div>
-          <span className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#182030] px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 dark:text-slate-300 shadow-sm">
+          <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
             {total} Events
           </span>
         </div>
@@ -324,7 +327,9 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                       </p>
                       <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         <span className="font-semibold text-slate-700 dark:text-slate-300">
-                          {cameraMap.get(event.camera_id || '')?.name || event.camera_id || '—'}
+                          {cameraMap.get(event.camera_id || '')?.name ||
+                            event.camera_id ||
+                            '—'}
                         </span>
                         {' · '}
                         <span className="tabular-nums">
@@ -344,7 +349,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
           </ul>
 
           {/* Pagination */}
-          <footer className="flex items-center justify-between border-t border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-[#182030]/60 px-6 py-3">
+          <footer className="flex items-center justify-between border-t border-slate-200/90 bg-slate-50/80 px-6 py-3 dark:border-white/10 dark:bg-[#182030]/60">
             <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
               Page {data?.page ?? page} of {totalPages} · {total} total
             </p>

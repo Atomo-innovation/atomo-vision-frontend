@@ -31,6 +31,7 @@ const toUser = (dto: ProfileDto): User => {
     company_id: String(dto.company_id),
     status: dto.status,
     mfa_enabled: dto.mfa_enabled,
+    role: dto.role_name,
     role_name: dto.role_name,
     is_deleted: dto.is_deleted,
     firstName: dto.name,

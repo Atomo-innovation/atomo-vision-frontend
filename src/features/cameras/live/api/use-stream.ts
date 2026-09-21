@@ -84,7 +84,7 @@ export function useStream(options: UseStreamOptions) {
   const [protocol, setProtocol] = useState<StreamProtocol | 'simulated'>(
     'simulated',
   );
-  const [isVisible, setIsVisible] = useState(true);
+  const [isVisible, setIsVisible] = useState(!pauseOffscreen);
   const [reconnectKey, setReconnectKey] = useState(0);
   const [tier, setTier] = useState<StreamTier>('idle');
 
@@ -99,6 +99,17 @@ export function useStream(options: UseStreamOptions) {
     if (!pauseOffscreen) return;
     const target = containerRef.current;
     if (!target || typeof IntersectionObserver === 'undefined') return;
+
+    // Immediate viewport bounding rect calculation to prevent surge requests
+    try {
+      const rect = target.getBoundingClientRect();
+      const viewportH =
+        window.innerHeight || document.documentElement.clientHeight;
+      const isInitiallyVisible = rect.top < viewportH + 80 && rect.bottom > -80;
+      setIsVisible(isInitiallyVisible);
+    } catch {
+      // In SSR or testing environments, default to true
+    }
 
     const observer = new IntersectionObserver(
       ([entry]) => {

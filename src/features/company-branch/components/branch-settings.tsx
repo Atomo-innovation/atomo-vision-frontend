@@ -56,28 +56,33 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
         <input
           name="branchName"
           placeholder="Branch name"
+          aria-label="Branch name"
           className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
         />
         <div className="grid gap-2 sm:grid-cols-2">
           <input
             name="branchContactPersonName"
             placeholder="Contact name"
+            aria-label="Contact name"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
           <input
             name="branchContactPersonEmail"
             type="email"
             placeholder="Contact email"
+            aria-label="Contact email"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
           <input
             name="branchContactPersonPhone"
             placeholder="Contact phone"
+            aria-label="Contact phone"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
           <input
             name="branchContactPersonDesignation"
             placeholder="Contact designation"
+            aria-label="Contact designation"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
         </div>
@@ -130,6 +135,7 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
                   <input
                     name="branch_name"
                     defaultValue={branch.branch_name}
+                    aria-label="Edit branch name"
                     className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
                   />
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -137,12 +143,14 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
                       name="branch_contact_person_name"
                       defaultValue={branch.branch_contact_person_name ?? ''}
                       placeholder="Contact name"
+                      aria-label="Edit contact name"
                       className="h-9 rounded-md border border-slate-200 px-3 text-sm"
                     />
                     <input
                       name="branch_contact_person_email"
                       defaultValue={branch.branch_contact_person_email ?? ''}
                       placeholder="Contact email"
+                      aria-label="Edit contact email"
                       className="h-9 rounded-md border border-slate-200 px-3 text-sm"
                     />
                     <input
@@ -151,6 +159,7 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
                         branch.branch_contact_person_mobile_no ?? ''
                       }
                       placeholder="Contact phone"
+                      aria-label="Edit contact phone"
                       className="h-9 rounded-md border border-slate-200 px-3 text-sm"
                     />
                     <input
@@ -159,6 +168,7 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
                         branch.branch_contact_person_designation ?? ''
                       }
                       placeholder="Contact designation"
+                      aria-label="Edit contact designation"
                       className="h-9 rounded-md border border-slate-200 px-3 text-sm"
                     />
                   </div>
