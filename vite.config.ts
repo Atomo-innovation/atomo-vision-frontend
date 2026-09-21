@@ -41,6 +41,7 @@ const currentDeviceFromHost = () => {
     device_id: `host-${hostname}`,
     device_name: hostname,
     ip,
+    dns: `${hostname.toLowerCase()}.local`,
     device_role: 'standalone',
     status: 'Active',
     serial_no: '',
@@ -118,6 +119,7 @@ const currentDevicePlugin = (): Plugin => {
       sendJson(200, {
         has_role: roleState.has_role,
         role: roleState.role,
+        dns: roleState.dns,
       });
       return;
     }
