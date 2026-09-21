@@ -35,6 +35,7 @@
     "react-router": "^7.0.2",
     "tailwind-merge": "^2.3.0",
     "tailwindcss-animate": "^1.0.7",
+    "uuid": "^11.1.1",
     "zod": "^3.23.4",
     "zustand": "^4.5.2"
   },
@@ -42,16 +43,18 @@
     "@mswjs/data": "^0.16.1",
     "@ngneat/falso": "^1.3.1",
     "@playwright/test": "^1.49.1",
-    "@testing-library/jest-dom": "^6.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^15.0.5",
     "@testing-library/user-event": "^14.5.2",
     "@types/js-cookie": "^3.0.6",
     "@types/node": "^20.12.7",
     "@types/react": "^18.3.1",
     "@types/react-dom": "^18.3.0",
+    "@types/testing-library__jest-dom": "^6.0.0",
     "@typescript-eslint/eslint-plugin": "^7.8.0",
     "@typescript-eslint/parser": "^7.8.0",
     "@vitejs/plugin-react": "^4.2.1",
+    "@vitest/coverage-v8": "^5.0.1",
     "autoprefixer": "^10.4.19",
     "eslint": "8",
     "eslint-config-prettier": "^9.1.0",
@@ -74,9 +77,9 @@
     "prettier": "^3.2.5",
     "tailwindcss": "^3.4.3",
     "typescript": "^5.4.5",
-    "vite": "^5.4.14",
+    "vite": "^8.3.0",
     "vite-tsconfig-paths": "^4.3.2",
-    "vitest": "^2.1.8"
+    "vitest": "^5.0.1"
   },
   "msw": {
     "workerDirectory": "public"

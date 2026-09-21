@@ -78,5 +78,9 @@ export const paths = {
       path: 'settings',
       getHref: () => '/app/settings',
     },
+    users: {
+      path: 'users',
+      getHref: () => '/app/users',
+    },
   },
 } as const;
