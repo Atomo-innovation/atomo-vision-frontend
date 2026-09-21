@@ -6,6 +6,8 @@ import { SetupWizardSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
+import { useRegisterMaster } from '@/features/devices/add/api/register-master';
+import { useRegisterSlave } from '@/features/devices/add/api/register-slave';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
@@ -29,6 +31,8 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const resetRoleMutation = useResetDeviceRole();
+  const registerMasterMutation = useRegisterMaster();
+  const registerSlaveMutation = useRegisterSlave();
 
   const handleReset = () => {
     if (
@@ -59,21 +63,48 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         ? 'slave'
         : device.deviceRole;
 
-    completeSetupStep('device', {
-      device: {
-        deviceId: device.id,
-        companyId: '',
-        branchId: '',
-        deviceName: device.name,
-        ip: device.ip,
-        deviceRole: activeRole as any,
-        status: device.status,
-        serialNo: device.serialNo,
+    const deviceName = roleStatus?.device_name || device.name;
+    const ip = roleStatus?.ip || device.ip;
+    const dnsName = roleStatus?.dns || device.dns;
+    const serialNo = device.serialNo || `SN-${device.macId.replace(/:/g, '').slice(-8) || '00000001'}`;
+
+    const saveAndContinue = (resolvedDeviceId: string) => {
+      completeSetupStep('device', {
+        device: {
+          deviceId: resolvedDeviceId,
+          companyId: '',
+          branchId: '',
+          deviceName,
+          ip,
+          deviceRole: activeRole as any,
+          status: device.status,
+          serialNo,
+          macId: device.macId,
+          manufacturingDate: '',
+        },
+      });
+      onContinue();
+    };
+
+    const registerData = {
+        name: deviceName,
+        ip,
         macId: device.macId,
-        manufacturingDate: '',
-      },
-    });
-    onContinue();
+        serialNo,
+        dnsName,
+    };
+
+    if (activeRole === 'master') {
+        registerMasterMutation.mutate(registerData, {
+            onSuccess: (res) => saveAndContinue(res.device_id),
+            onError: () => saveAndContinue(device.id),
+        });
+    } else {
+        registerSlaveMutation.mutate(registerData, {
+            onSuccess: (res) => saveAndContinue(res.device_id),
+            onError: () => saveAndContinue(device.id),
+        });
+    }
   };
 
   if (query.isLoading) {
@@ -145,7 +176,11 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
             </Button>
           )}
         </div>
-        <Button type="button" onClick={handleContinue}>
+        <Button 
+          type="button" 
+          onClick={handleContinue}
+          isLoading={registerMasterMutation.isPending || registerSlaveMutation.isPending}
+        >
           Continue
         </Button>
       </div>

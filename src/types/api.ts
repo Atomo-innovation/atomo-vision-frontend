@@ -266,11 +266,13 @@ export type DeviceDto = {
 export type DeviceCreatePayload = {
   device_name: string;
   ip: string;
-  dns_name?: string | null;
+  dns_name: string | null;
+  device_role?: string;
   serial_no: string;
   mac_id: string;
-  manufacturing_date?: string | null;
+  manufacturing_date: string | null;
   branch_id: string;
+  company_id?: string;
 };
 
 /** Body for PATCH /v1/devices/{id} */

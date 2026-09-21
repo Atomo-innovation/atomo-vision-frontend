@@ -61,6 +61,7 @@ const toCreatePayload = async (
     device_name: data.deviceName.trim(),
     ip: data.ip.trim(),
     dns_name: data.dnsName?.trim() || null,
+    device_role: data.deviceRole,
     serial_no: serialNo,
     mac_id: macId,
     manufacturing_date: data.manufacturingDate?.trim() || null,

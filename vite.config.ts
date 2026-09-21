@@ -314,9 +314,15 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_GO2RTC_URL ||
     'http://localhost:1984';
 
+  const enableMocking = env.VITE_APP_ENABLE_API_MOCKING === 'true' || process.env.VITE_APP_ENABLE_API_MOCKING === 'true';
+  const plugins = [react(), viteTsconfigPaths()];
+  if (enableMocking) {
+    plugins.push(currentDevicePlugin());
+  }
+
   return {
     base: './',
-    plugins: [react(), viteTsconfigPaths(), currentDevicePlugin()],
+    plugins,
     server: {
       port: 5173,
       host: true,
