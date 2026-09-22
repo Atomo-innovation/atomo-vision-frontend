@@ -22,6 +22,7 @@ import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-
 import { CameraMatrixGrid } from '@/features/cameras/matrix/components/camera-matrix-grid';
 import { useRecentEvents } from '@/features/home/api/get-recent-events';
 import { RecentEvents } from '@/features/home/components/recent-events';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 
 export const HomePage: React.FC = () => {
@@ -48,7 +49,7 @@ export const HomePage: React.FC = () => {
   // Local UI and Filtering State
   const [selectedRoom, setSelectedRoom] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const deferredSearchQuery = React.useDeferredValue(searchQuery);
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [densityMode, setDensityMode] = useLocalStorage<CameraDensityMode>(
     'atomo_home_camera_density',
     'comfortable',
@@ -87,7 +88,7 @@ export const HomePage: React.FC = () => {
 
   // Filtered cameras based on room tabs and search query
   const filteredCameras = useMemo(() => {
-    const q = deferredSearchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     return rawCameras.filter((cam) => {
       // Room / Zone Filter
       if (selectedRoom && selectedRoom !== 'all') {
@@ -119,7 +120,7 @@ export const HomePage: React.FC = () => {
 
       return true;
     });
-  }, [rawCameras, selectedRoom, deferredSearchQuery]);
+  }, [rawCameras, selectedRoom, debouncedSearchQuery]);
 
   // Counts for top status pill
   const onlineCount = useMemo(

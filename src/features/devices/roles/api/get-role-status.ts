@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-export type DeviceRoleStatus = {
+type DeviceRoleStatus = {
   has_role: boolean;
   role: string | null;
   device_name?: string;

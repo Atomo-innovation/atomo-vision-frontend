@@ -605,7 +605,6 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         external: ['fs/promises'],
         output: {
-          experimentalMinChunkSize: 3500,
           manualChunks(id) {
             if (id.includes('node_modules')) {
               if (id.includes('@ngneat/falso')) {

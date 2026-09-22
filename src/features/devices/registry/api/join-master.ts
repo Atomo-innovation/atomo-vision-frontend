@@ -3,7 +3,7 @@ import axios from 'axios';
 
 import { api } from '@/lib/api-client';
 
-export type JoinMasterInput = {
+type JoinMasterInput = {
   masterIp: string;
   device_name: string;
   dns: string;

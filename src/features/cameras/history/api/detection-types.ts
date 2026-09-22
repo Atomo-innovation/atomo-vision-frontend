@@ -3,16 +3,16 @@
  * GET /api/v1/detection-events and /api/v1/detection-events/{event_id}
  */
 
-export type DetectionEventType = string;
+type DetectionEventType = string;
 
-export interface EventBoundingBox {
+interface EventBoundingBox {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
 }
 
-export interface EventDetection {
+interface EventDetection {
   class_id: number;
   class_name: string;
   confidence: number;

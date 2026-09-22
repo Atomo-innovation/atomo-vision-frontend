@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-export type DiscoveredMaster = {
+type DiscoveredMaster = {
   name: string;
   ip: string;
   device_name: string;

@@ -46,22 +46,16 @@ export type StreamPlayerRef = {
 /*  Types & Protocols                                                  */
 /* ------------------------------------------------------------------ */
 
-export type StreamProtocol =
-  | 'WebRTC'
-  | 'HTTP'
-  | 'MSE'
-  | 'Snapshot'
-  | 'HLS'
-  | 'MJPEG';
-export type StreamQuality = 'High' | 'Mid' | 'Low';
-export type StreamStatus =
+type StreamProtocol = 'WebRTC' | 'HTTP' | 'MSE' | 'Snapshot' | 'HLS' | 'MJPEG';
+type StreamQuality = 'High' | 'Mid' | 'Low';
+type StreamStatus =
   | 'connecting'
   | 'live'
   | 'stalled'
   | 'error'
   | 'rtsp_bridge_notice';
 
-export type ResolvedStreamInfo = ResolvedStreamEndpoints;
+type ResolvedStreamInfo = ResolvedStreamEndpoints;
 export { resolveStreamEndpoints as resolveStreamSources };
 
 type StreamPlayerProps = {

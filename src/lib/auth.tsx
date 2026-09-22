@@ -37,7 +37,7 @@ export const login2faInputSchema = z.object({
 });
 
 // TypeScript type from the schema above
-export type LoginInput = z.infer<typeof loginInputSchema>;
+type LoginInput = z.infer<typeof loginInputSchema>;
 export type LoginFnInput = LoginInput | Verify2faInput;
 
 // ========== 2) MAIN LOGIN SCRIPT ==========

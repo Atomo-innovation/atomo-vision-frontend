@@ -24,13 +24,13 @@ export type ApiResponse<T> = {
 };
 
 /** Fields every saved record usually has. */
-export type BaseEntity = {
+type BaseEntity = {
   id: string;
   createdAt: number | string;
 };
 
 /** Helper: take shape T and add id + createdAt. */
-export type Entity<T> = {
+type Entity<T> = {
   [K in keyof T]: T[K];
 } & BaseEntity;
 
@@ -174,7 +174,7 @@ export type CompanyAddressCreatePayload = {
 };
 
 /** Paginated list envelope from older mocks. */
-export type PaginatedApiResponse<T> = {
+type PaginatedApiResponse<T> = {
   code?: number;
   message?: string | null;
   data?: T;
@@ -236,7 +236,7 @@ export type CameraUpdatePayload = {
 };
 
 /** Nested assignment on DeviceDTO */
-export type CompanyDeviceAssignmentDto = {
+type CompanyDeviceAssignmentDto = {
   company_device_id: string;
   device_id: string;
   company_id?: string | null;
@@ -351,7 +351,7 @@ export type RoleDto = {
   role_name: string;
 };
 
-export type PermissionDto = {
+type PermissionDto = {
   permission_id: number;
   name: string;
   module: string;

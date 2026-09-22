@@ -4,7 +4,7 @@ import { api } from '@/lib/api-client';
 
 import { DeviceRole } from '../config';
 
-export type SetupStatusResponse = {
+type SetupStatusResponse = {
   is_role_configured: boolean;
   current_role: DeviceRole | null;
   is_device_configured: boolean;

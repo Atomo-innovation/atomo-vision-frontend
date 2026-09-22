@@ -59,7 +59,7 @@ export type DeviceRegistrationRole =
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
 
 /** Company fields saved in step 2. */
-export type CompanyRegistration = {
+type CompanyRegistration = {
   companyId: string;
   companyName: string;
   companyDescription: string;
@@ -70,14 +70,14 @@ export type CompanyRegistration = {
 };
 
 /** Branch fields saved in step 3. */
-export type CompanyBranchRegistration = {
+type CompanyBranchRegistration = {
   branchId: string;
   companyId: string;
   branchName: string;
 };
 
 /** Address fields saved in step 4 (Address table — form fields only). */
-export type CompanyAddressRegistration = {
+type CompanyAddressRegistration = {
   addressId: string;
   companyId: string;
   branchId: string;
@@ -94,7 +94,7 @@ export type CompanyAddressRegistration = {
 };
 
 /** Device fields saved in step 1 (Device table — form fields only). */
-export type DeviceRegistration = {
+type DeviceRegistration = {
   deviceId: string;
   companyId: string;
   branchId: string;
@@ -108,7 +108,7 @@ export type DeviceRegistration = {
 };
 
 /** User fields saved in step 5. */
-export type UserRegistration = {
+type UserRegistration = {
   userId: string;
   roleId: string;
   companyId: string;

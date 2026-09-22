@@ -10,7 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 
-export type RegisterUserInput = {
+type RegisterUserInput = {
   companyId: string;
   name: string;
   email: string;
@@ -18,7 +18,7 @@ export type RegisterUserInput = {
   roleId: string;
 };
 
-export type RegisteredUser = {
+type RegisteredUser = {
   userId: string;
 };
 

@@ -7,7 +7,6 @@ import { AddressSettings } from '@/features/company-address/components/address-s
 import { BranchSettings } from '@/features/company-branch/components/branch-settings';
 import { SettingsPage } from '@/features/settings/components/settings-page';
 import { readSetupState } from '@/features/setup/config';
-import { UsersSettings } from '@/features/users/components/users-settings';
 import { useUser } from '@/lib/auth';
 
 const SettingsRoute = () => {
@@ -41,11 +40,6 @@ const SettingsRoute = () => {
                 <AddressSettings addressId={addressId} />
               </div>
             ),
-          },
-          {
-            id: 'users',
-            label: 'Users',
-            content: <UsersSettings companyId={user.company_id} />,
           },
           { id: 'security', label: 'Security', content: <SecuritySettings /> },
         ]}

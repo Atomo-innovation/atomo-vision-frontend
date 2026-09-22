@@ -2,7 +2,7 @@
  * Detection WebSocket protocol and bounding box data types.
  */
 
-export type BoundingBoxTuple = [number, number, number, number];
+type BoundingBoxTuple = [number, number, number, number];
 
 export interface BoundingBox {
   x1: number;
@@ -11,7 +11,7 @@ export interface BoundingBox {
   y2: number;
 }
 
-export type RawBoundingBox =
+type RawBoundingBox =
   | BoundingBoxTuple
   | BoundingBox
   | {
@@ -35,7 +35,7 @@ export type RawBoundingBox =
       y2?: number;
     };
 
-export interface RawDetection {
+interface RawDetection {
   class_id?: number;
   class_name?: string;
   confidence?: number;
@@ -65,9 +65,9 @@ export interface DetectionEvent {
 }
 
 /** Alias for DetectionEvent */
-export type DetectionData = DetectionEvent;
+type DetectionData = DetectionEvent;
 
-export interface DetectionEventMessage {
+interface DetectionEventMessage {
   action: 'detection';
   data: DetectionData;
 }
@@ -90,19 +90,19 @@ export type WebSocketClientAction =
     };
 
 /** Alias for WebSocketClientAction */
-export type ClientWebSocketMessage = WebSocketClientAction;
+type ClientWebSocketMessage = WebSocketClientAction;
 
-export interface PongMessage {
+interface PongMessage {
   action: 'pong';
   timestamp: number;
 }
 
-export interface SubscriptionAckMessage {
+interface SubscriptionAckMessage {
   action: 'subscription_ack';
   subscribed_cameras: string[];
 }
 
-export interface ErrorMessage {
+interface ErrorMessage {
   action: 'error';
   message: string;
 }
@@ -116,11 +116,11 @@ export type IncomingWebSocketMessage =
   | { [key: string]: unknown };
 
 /** Alias for IncomingWebSocketMessage */
-export type ServerWebSocketMessage = IncomingWebSocketMessage;
+type ServerWebSocketMessage = IncomingWebSocketMessage;
 
-export type ConnectionStatus =
+type ConnectionStatus =
   | 'connected'
   | 'connecting'
   | 'reconnecting'
   | 'disconnected';
-export type StreamConnectionStatus = ConnectionStatus;
+type StreamConnectionStatus = ConnectionStatus;

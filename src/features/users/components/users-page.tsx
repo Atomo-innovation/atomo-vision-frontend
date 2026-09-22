@@ -21,6 +21,7 @@ import {
 import { AddUserDialog } from '@/features/users/components/add-user-dialog';
 import { EditUserDialog } from '@/features/users/components/edit-user-dialog';
 import { UsersTable } from '@/features/users/components/users-table';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useUser } from '@/lib/auth';
 import type { User } from '@/types/api';
 
@@ -45,6 +46,7 @@ export const UsersPage: React.FC = () => {
   const currentPage = parseInt(searchParams.get('page') || '1', 10);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [roleFilter, setRoleFilter] = useState('');
 
   // Reset to page 1 on filter changes
@@ -57,7 +59,7 @@ export const UsersPage: React.FC = () => {
         return next;
       });
     }
-  }, [searchQuery, roleFilter]);
+  }, [debouncedSearchQuery, roleFilter]);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -66,8 +68,8 @@ export const UsersPage: React.FC = () => {
   const allFilteredUsers = useMemo(() => {
     let result = usersQuery.data ?? [];
 
-    if (searchQuery.trim() !== '') {
-      const lowerQuery = searchQuery.toLowerCase();
+    if (debouncedSearchQuery.trim() !== '') {
+      const lowerQuery = debouncedSearchQuery.toLowerCase();
       result = result.filter(
         (u) =>
           u.name?.toLowerCase().includes(lowerQuery) ||
@@ -80,7 +82,7 @@ export const UsersPage: React.FC = () => {
     }
 
     return result;
-  }, [usersQuery.data, searchQuery, roleFilter]);
+  }, [usersQuery.data, debouncedSearchQuery, roleFilter]);
 
   const totalPages = Math.ceil(allFilteredUsers.length / 10);
   const paginatedUsers = useMemo(() => {

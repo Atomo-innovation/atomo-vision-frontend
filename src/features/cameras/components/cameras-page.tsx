@@ -28,6 +28,7 @@ import {
   DiscoverCameras,
   type DiscoveredCamera,
 } from '@/features/cameras/discover/components/discover-cameras';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 
 const formatElapsed = (seconds: number) => {
@@ -67,6 +68,7 @@ export const CamerasPage: React.FC = () => {
   );
   const [selectedRoom, setSelectedRoom] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   // Multi-Select Checkbox State
   const [selectedCameraIds, setSelectedCameraIds] = useState<Set<string>>(
@@ -131,7 +133,7 @@ export const CamerasPage: React.FC = () => {
 
   // Filtered cameras based on search and room
   const filteredCameras = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     return rawCameras.filter((cam) => {
       // Room Filter
       if (selectedRoom) {
@@ -165,7 +167,7 @@ export const CamerasPage: React.FC = () => {
 
       return true;
     });
-  }, [rawCameras, selectedRoom, searchQuery]);
+  }, [rawCameras, selectedRoom, debouncedSearchQuery]);
 
   // Counts for status
   const onlineCount = useMemo(
