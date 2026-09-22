@@ -62,22 +62,26 @@ export const UsersSettings = ({ companyId }: UsersSettingsProps) => {
         <input
           name="name"
           placeholder="Name"
+          aria-label="Full name"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
         <input
           name="email"
           type="email"
           placeholder="Email"
+          aria-label="Email address"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
         <input
           name="password"
           type="password"
           placeholder="Password"
+          aria-label="Password"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
         <select
           name="role_id"
+          aria-label="Select role"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         >
           {(rolesQuery.data ?? []).map((role) => (
@@ -96,6 +100,7 @@ export const UsersSettings = ({ companyId }: UsersSettingsProps) => {
           Role permissions
         </h2>
         <select
+          aria-label="Select role for permissions"
           className="mt-3 h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
           value={roleId || ''}
           onChange={(e) => setRoleId(Number(e.target.value))}
@@ -147,11 +152,13 @@ export const UsersSettings = ({ companyId }: UsersSettingsProps) => {
                 <input
                   name="name"
                   defaultValue={item.name}
+                  aria-label="Edit full name"
                   className="h-8 rounded-md border border-slate-200 px-2 text-sm"
                 />
                 <input
                   name="email"
                   defaultValue={item.email}
+                  aria-label="Edit email address"
                   className="h-8 rounded-md border border-slate-200 px-2 text-sm"
                 />
                 <Button type="submit" size="sm" variant="outline">
@@ -216,6 +223,7 @@ export const UsersSettings = ({ companyId }: UsersSettingsProps) => {
                 </div>
               </div>
               <select
+                aria-label="Change user role"
                 className="h-8 rounded-md border border-slate-200 px-2 text-xs"
                 defaultValue={item.role_id}
                 onChange={(e) =>

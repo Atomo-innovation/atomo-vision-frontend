@@ -181,9 +181,9 @@ export const CameraDetailsDrawer = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="camera-drawer-title"
-        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col border-l border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111724] shadow-2xl duration-200 animate-in slide-in-from-right text-slate-900 dark:text-slate-100"
+        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col border-l border-slate-200/80 bg-white text-slate-900 shadow-2xl duration-200 animate-in slide-in-from-right dark:border-white/10 dark:bg-[#111724] dark:text-slate-100"
       >
-        <div className="shrink-0 border-b border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-[#182030]/50">
+        <div className="shrink-0 border-b border-slate-200/80 bg-slate-50/50 dark:border-white/10 dark:bg-[#182030]/50">
           <header className="flex items-center gap-3 px-6 py-4">
             <h2
               id="camera-drawer-title"
@@ -196,7 +196,7 @@ export const CameraDetailsDrawer = ({
               onClick={onClose}
               title="Close"
               aria-label="Close"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 dark:text-slate-300 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-100 dark:hover:bg-[#202b40] hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.95]"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-400 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.95] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300 dark:hover:bg-[#202b40] dark:hover:text-white"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

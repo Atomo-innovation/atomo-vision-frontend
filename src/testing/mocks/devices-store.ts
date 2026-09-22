@@ -1,5 +1,6 @@
-import devicesSeed from './data/devices.json';
 import { v4 as uuidv4 } from 'uuid';
+
+import devicesSeed from './data/devices.json';
 
 export type MockDeviceRole = 'standalone' | 'master' | 'slave';
 export type MockDeviceStatus =

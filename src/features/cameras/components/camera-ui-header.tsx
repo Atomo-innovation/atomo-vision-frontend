@@ -59,12 +59,12 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
   }, []);
 
   return (
-    <header className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] sm:p-5 transition-colors duration-150">
+    <header className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         {/* Left: App Title & Subtitle */}
         <div className="flex flex-wrap items-center gap-3.5">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-slate-900 dark:bg-[#1b55f5] text-white shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)] dark:bg-[#1b55f5]">
               <Video className="size-5 text-white" aria-hidden="true" />
             </div>
             <div>
@@ -73,9 +73,9 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
                   Live Surveillance
                 </h1>
                 {/* Clean Status Indicator */}
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 shadow-sm dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300">
                   <span className="relative flex size-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex size-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]" />
                   </span>
                   <span className="font-mono text-[11px] tabular-nums">
@@ -104,7 +104,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
                 value={selectedDeviceId}
                 onChange={(e) => onDeviceChange(e.target.value)}
                 aria-label="Filter cameras by device"
-                className="h-9 rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-[#0c121e] px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] outline-none transition-colors hover:border-slate-300 dark:hover:border-white/20 focus-visible:border-[#1b55f5] focus-visible:ring-2 focus-visible:ring-[#1b55f5]/20"
+                className="h-9 rounded-xl border border-slate-200/90 bg-slate-50 px-3 text-xs font-semibold text-slate-800 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] outline-none transition-colors hover:border-slate-300 focus-visible:border-[#1b55f5] focus-visible:ring-2 focus-visible:ring-[#1b55f5]/20 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-200 dark:hover:border-white/20"
               >
                 {devices.map((d) => (
                   <option
@@ -160,7 +160,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
             onClick={onOpenSnapshotGallery}
             title="Open Snapshot Gallery"
             aria-label="Open Snapshot Gallery"
-            className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-slate-300 dark:hover:border-white/20 hover:bg-slate-50 dark:hover:bg-[#202b40] hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.98]"
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.98] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300 dark:hover:border-white/20 dark:hover:bg-[#202b40] dark:hover:text-white"
           >
             <Camera
               className="size-4 text-slate-600 dark:text-slate-400"
@@ -168,7 +168,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
             />
             <span className="hidden sm:inline">Snapshots</span>
             {snapshotCount > 0 ? (
-              <span className="rounded-md bg-slate-900 dark:bg-[#1b55f5] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-white shadow-sm">
+              <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-white shadow-sm dark:bg-[#1b55f5]">
                 {snapshotCount}
               </span>
             ) : null}
@@ -176,7 +176,7 @@ export const CameraUIHeader: React.FC<CameraUIHeaderProps> = ({
 
           {/* Density Layout Toggle Capsule */}
           <div
-            className="flex rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-100/90 dark:bg-[#0c121e] p-1 shadow-inner"
+            className="flex rounded-xl border border-slate-200/80 bg-slate-100/90 p-1 shadow-inner dark:border-white/10 dark:bg-[#0c121e]"
             role="group"
             aria-label="Layout density presets"
           >

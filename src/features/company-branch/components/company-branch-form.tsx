@@ -6,17 +6,18 @@
 
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
-import { useEffect, useRef } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
 import { SettingsFormSkeleton } from '@/components/ui/skeleton';
-import { useBranch, useBranches, useUpdateBranch } from '@/features/company-branch/api/manage-branch';
 import { useCompanies } from '@/features/company/api/manage-company';
+import {
+  useBranch,
+  useBranches,
+  useUpdateBranch,
+} from '@/features/company-branch/api/manage-branch';
 import { useRegisterBranch } from '@/features/company-branch/api/register-branch';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
@@ -80,24 +81,33 @@ export const CompanyBranchForm = ({
   const defaultCompany = companies?.[0];
 
   const setup = readSetupState();
-  const company = setup.company || (defaultCompany ? {
-    companyId: String(defaultCompany.company_id),
-    companyName: defaultCompany.company_name,
-    companyDescription: defaultCompany.company_description || '',
-    contactPersonName: defaultCompany.contact_person_name || '',
-    contactPersonDesignation: defaultCompany.contact_person_designation || '',
-    contactPersonEmail: defaultCompany.contact_person_email || '',
-    contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
-  } : undefined);
+  const company =
+    setup.company ||
+    (defaultCompany
+      ? {
+          companyId: String(defaultCompany.company_id),
+          companyName: defaultCompany.company_name,
+          companyDescription: defaultCompany.company_description || '',
+          contactPersonName: defaultCompany.contact_person_name || '',
+          contactPersonDesignation:
+            defaultCompany.contact_person_designation || '',
+          contactPersonEmail: defaultCompany.contact_person_email || '',
+          contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
+        }
+      : undefined);
   const companyId = company?.companyId || '';
   const deviceId = setup.device?.deviceId;
 
-  const { data: existingBranches, isLoading: isLoadingBranches } = useBranches(companyId);
+  const { data: existingBranches, isLoading: isLoadingBranches } =
+    useBranches(companyId);
   const defaultBranch = existingBranches?.[0];
 
-  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
+  const { data: masters, isLoading: isLoadingMasters } =
+    useDiscoverMasters(isSlave);
   const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
-  const masterDeviceName = roleStatus?.device_name || (masters && masters.length > 0 ? masters[0].device_name : null);
+  const masterDeviceName =
+    roleStatus?.device_name ||
+    (masters && masters.length > 0 ? masters[0].device_name : null);
 
   const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
     queryKey: ['master-config', masterIp, masterDeviceName],
@@ -126,13 +136,20 @@ export const CompanyBranchForm = ({
       refetchInterval: isSlave ? 3000 : false,
     });
 
-  const branchId = setup.companyBranch?.branchId || (defaultBranch ? String(defaultBranch.branch_id) : '');
+  // Only use branchId if it actually exists in existingBranches from the backend
+  const matchedBranch = existingBranches?.find(
+    (b) => String(b.branch_id) === setup.companyBranch?.branchId,
+  );
+  const activeBranch = matchedBranch || defaultBranch;
+  const branchId = activeBranch ? String(activeBranch.branch_id) : '';
 
   const { data: localBranchData, isLoading: isLoadingBranch } = useBranch(
     !isSlave && branchId ? branchId : '',
   );
 
-  const displayedBranch = isSlave ? exactMasterBranch : (localBranchData || defaultBranch);
+  const displayedBranch = isSlave
+    ? exactMasterBranch
+    : localBranchData || activeBranch;
 
   const updateBranch = useUpdateBranch();
 
@@ -164,7 +181,10 @@ export const CompanyBranchForm = ({
     isLoadingRole ||
     isLoadingCompanies ||
     isLoadingBranches ||
-    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingExactMasterBranch)) ||
+    (isSlave &&
+      (isLoadingMasters ||
+        isLoadingMasterConfig ||
+        isLoadingExactMasterBranch)) ||
     (!isSlave && branchId && isLoadingBranch)
   ) {
     return <SettingsFormSkeleton fields={5} />;
@@ -208,7 +228,8 @@ export const CompanyBranchForm = ({
             return;
           }
 
-          const resolvedBranchId = branchId || (displayedBranch ? String(displayedBranch.branch_id) : '');
+          const resolvedBranchId =
+            !isSlave && activeBranch ? String(activeBranch.branch_id) : '';
           if (resolvedBranchId) {
             updateBranch.mutate(
               {
@@ -242,6 +263,15 @@ export const CompanyBranchForm = ({
 
                   onSuccess();
                 },
+                onError: (err: any) => {
+                  if (err?.response?.status === 404) {
+                    registerBranch.mutate({
+                      companyId: company.companyId,
+                      deviceId,
+                      ...values,
+                    });
+                  }
+                },
               },
             );
           } else {
@@ -254,13 +284,19 @@ export const CompanyBranchForm = ({
         }}
         options={{
           defaultValues: emptyBranch,
-          values: displayedBranch ? {
-            branchName: displayedBranch.branch_name,
-            branchContactPersonName: displayedBranch.branch_contact_person_name || '',
-            branchContactPersonDesignation: displayedBranch.branch_contact_person_designation || '',
-            branchContactPersonEmail: displayedBranch.branch_contact_person_email || '',
-            branchContactPersonPhone: displayedBranch.branch_contact_person_mobile_no || '',
-          } : undefined,
+          values: displayedBranch
+            ? {
+                branchName: displayedBranch.branch_name,
+                branchContactPersonName:
+                  displayedBranch.branch_contact_person_name || '',
+                branchContactPersonDesignation:
+                  displayedBranch.branch_contact_person_designation || '',
+                branchContactPersonEmail:
+                  displayedBranch.branch_contact_person_email || '',
+                branchContactPersonPhone:
+                  displayedBranch.branch_contact_person_mobile_no || '',
+              }
+            : undefined,
         }}
       >
         {({ register, formState }) => {

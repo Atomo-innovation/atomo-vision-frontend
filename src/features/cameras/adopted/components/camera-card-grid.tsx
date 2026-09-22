@@ -71,7 +71,7 @@ const CameraCardGridComponent: React.FC<CameraCardGridProps> = ({
 
   if (cameras.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] py-14 text-center text-slate-900 dark:text-white shadow-sm">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white py-14 text-center text-slate-900 shadow-sm dark:border-white/10 dark:bg-[#111724] dark:text-white">
         <Tv
           className="size-10 text-slate-400 dark:text-slate-500"
           aria-hidden="true"

@@ -4,6 +4,8 @@
  * Form always starts empty and resets after success (no older values shown).
  */
 
+import axios from 'axios';
+import { AlertCircle } from 'lucide-react';
 import { useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -13,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
 import { paths } from '@/config/paths';
+import { useCompanies } from '@/features/company/api/manage-company';
+import { useBranches } from '@/features/company-branch/api/manage-branch';
 import {
   completeSetupStep,
   readSetupState,
@@ -44,12 +48,87 @@ type UserFormProps = {
   onSuccess: () => void;
 };
 
+const getRegisterErrorMessage = (error: unknown): string => {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const detail = error.response?.data?.detail;
+    if (typeof detail === 'string' && detail.trim().length > 0) {
+      return detail;
+    }
+    if (Array.isArray(detail)) {
+      const parsed = detail
+        .map((item: { msg?: string }) => item?.msg)
+        .filter(Boolean)
+        .join(', ');
+      if (parsed) return parsed;
+    }
+    const message =
+      error.response?.data?.message || error.response?.data?.error;
+    if (typeof message === 'string' && message.trim().length > 0) {
+      return message;
+    }
+    if (status === 403) {
+      return 'User registration is restricted or an account already exists on this system. If you already registered, please proceed to Log in.';
+    }
+    if (status === 409 || status === 400) {
+      return 'An account with this email already exists or the registration payload is invalid.';
+    }
+    if (error.code === 'ERR_NETWORK') {
+      return 'Cannot connect to backend server. Ensure FastAPI is running on port 8000.';
+    }
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return 'Registration failed. Please check your details and try again.';
+};
+
 export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   const { addNotification } = useNotifications();
   const resetRef = useRef<UseFormReturn<UserFormInput>['reset'] | null>(null);
+
+  const { data: companies } = useCompanies();
+  const defaultCompany = companies?.[0];
+
   const setup = readSetupState();
-  const company = setup.company;
-  const branch = setup.companyBranch;
+  const rawCompanyId = setup.company?.companyId;
+  const resolvedCompanyId =
+    rawCompanyId && rawCompanyId !== 'synced-from-api'
+      ? rawCompanyId
+      : defaultCompany?.company_id
+        ? String(defaultCompany.company_id)
+        : rawCompanyId || '';
+
+  const company =
+    setup.company && setup.company.companyId !== 'synced-from-api'
+      ? setup.company
+      : defaultCompany
+        ? {
+            companyId: String(defaultCompany.company_id),
+            companyName: defaultCompany.company_name,
+            companyDescription: defaultCompany.company_description || '',
+            contactPersonName: defaultCompany.contact_person_name || '',
+            contactPersonDesignation:
+              defaultCompany.contact_person_designation || '',
+            contactPersonEmail: defaultCompany.contact_person_email || '',
+            contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
+          }
+        : setup.company;
+
+  const companyId = resolvedCompanyId;
+  const { data: existingBranches } = useBranches(companyId);
+  const defaultBranch = existingBranches?.[0];
+  const matchedBranch = existingBranches?.find(
+    (b) => String(b.branch_id) === setup.companyBranch?.branchId,
+  );
+  const activeBranch = matchedBranch || defaultBranch;
+  const branch = activeBranch
+    ? {
+        branchId: String(activeBranch.branch_id),
+        companyId,
+        branchName: activeBranch.branch_name,
+      }
+    : setup.companyBranch;
 
   const registerUser = useRegisterUser({
     mutationConfig: {
@@ -106,6 +185,49 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
           </p>
         </div>
       </div>
+
+      {registerUser.isError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="mb-6 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle
+              className="mt-0.5 size-5 shrink-0 text-rose-600"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold text-rose-900">Registration Failed</p>
+              <p className="text-rose-700">
+                {getRegisterErrorMessage(registerUser.error)}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-2 text-xs">
+                <Link
+                  to={paths.setup.login.getHref()}
+                  onClick={() => {
+                    completeSetupStep('user', {
+                      user: { userId: 'existing-user-login' },
+                    } as any);
+                  }}
+                  className="inline-flex items-center rounded-md bg-rose-700 px-3 py-1.5 font-medium text-white shadow-sm hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+                >
+                  Proceed to Log In &rarr;
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => registerUser.reset()}
+                  className="border-rose-300 text-rose-900 hover:bg-rose-100"
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Form
         schema={userSchema}
@@ -171,7 +293,9 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
                 <Link
                   to={paths.setup.login.getHref()}
                   onClick={() => {
-                    completeSetupStep('user', { user: { userId: 'existing-user-login' } } as any);
+                    completeSetupStep('user', {
+                      user: { userId: 'existing-user-login' },
+                    } as any);
                   }}
                   className="font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700"
                 >

@@ -32,7 +32,7 @@ interface CameraState {
  */
 export function isValidNatsSubject(subject: string): boolean {
   if (!subject) return false;
-  return /^[A-Za-z0-9_.\-]+$|^[A-Za-z0-9_.\-]*\*$|^[A-Za-z0-9_.\-]*>$/.test(
+  return /^[A-Za-z0-9_.-]+$|^[A-Za-z0-9_.-]*\*$|^[A-Za-z0-9_.-]*>$/.test(
     subject,
   );
 }
@@ -378,14 +378,19 @@ class DetectionWebSocketService {
             while (offset < text.length) {
               const newlineIdx = text.indexOf('\r\n', offset);
               const fallbackNewlineIdx = text.indexOf('\n', offset);
-              const lineEnd = newlineIdx !== -1 ? newlineIdx : fallbackNewlineIdx;
+              const lineEnd =
+                newlineIdx !== -1 ? newlineIdx : fallbackNewlineIdx;
               if (lineEnd === -1) {
                 const remainder = text.slice(offset).trim();
                 if (remainder.startsWith('{') || remainder.startsWith('[')) {
                   try {
-                    const data = JSON.parse(remainder) as IncomingWebSocketMessage;
+                    const data = JSON.parse(
+                      remainder,
+                    ) as IncomingWebSocketMessage;
                     this.handleIncomingMessage(data);
-                  } catch { }
+                  } catch {
+                    // ignore malformed trailing packet
+                  }
                 }
                 break;
               }
@@ -398,15 +403,15 @@ class DetectionWebSocketService {
                 this.isNatsProtocol = true;
                 this.sendNatsCommand(
                   'CONNECT ' +
-                  JSON.stringify({
-                    verbose: false,
-                    pedantic: false,
-                    tls_required: false,
-                    name: 'atomo-vision-frontend',
-                    lang: 'typescript',
-                    version: '1.0.0',
-                    protocol: 1,
-                  }),
+                    JSON.stringify({
+                      verbose: false,
+                      pedantic: false,
+                      tls_required: false,
+                      name: 'atomo-vision-frontend',
+                      lang: 'typescript',
+                      version: '1.0.0',
+                      protocol: 1,
+                    }),
                 );
                 this.isNatsHandshakeComplete = true;
                 this.syncSubscriptions();
@@ -434,15 +439,26 @@ class DetectionWebSocketService {
                 if (!isNaN(byteCount) && byteCount > 0) {
                   const payload = text.slice(offset, offset + byteCount);
                   try {
-                    const data = JSON.parse(payload) as IncomingWebSocketMessage;
+                    const data = JSON.parse(
+                      payload,
+                    ) as IncomingWebSocketMessage;
                     this.handleIncomingMessage(data, subject);
                   } catch (parseErr) {
                     try {
-                      const fixedPayload = payload.replace(/\bNone\b/g, 'null').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/'/g, '"');
-                      const data = JSON.parse(fixedPayload) as IncomingWebSocketMessage;
+                      const fixedPayload = payload
+                        .replace(/\bNone\b/g, 'null')
+                        .replace(/\bTrue\b/g, 'true')
+                        .replace(/\bFalse\b/g, 'false')
+                        .replace(/'/g, '"');
+                      const data = JSON.parse(
+                        fixedPayload,
+                      ) as IncomingWebSocketMessage;
                       this.handleIncomingMessage(data, subject);
                     } catch (fallbackErr) {
-                      console.warn('[DetectionWS] Failed to parse NATS MSG payload:', parseErr);
+                      console.warn(
+                        '[DetectionWS] Failed to parse NATS MSG payload:',
+                        parseErr,
+                      );
                     }
                   }
                   offset += byteCount;
@@ -454,9 +470,13 @@ class DetectionWebSocketService {
                     const payload = text.slice(offset, nextLineEnd).trim();
                     if (payload) {
                       try {
-                        const data = JSON.parse(payload) as IncomingWebSocketMessage;
+                        const data = JSON.parse(
+                          payload,
+                        ) as IncomingWebSocketMessage;
                         this.handleIncomingMessage(data, subject);
-                      } catch { }
+                      } catch {
+                        // ignore malformed trailing packet
+                      }
                     }
                     offset = nextLineEnd + 1;
                   }
@@ -597,7 +617,7 @@ class DetectionWebSocketService {
       ),
     );
 
-    if (idsToSubscribe.length === 0) return () => { };
+    if (idsToSubscribe.length === 0) return () => {};
 
     const newSubscribedIds: string[] = [];
 
@@ -981,8 +1001,8 @@ class DetectionWebSocketService {
       (action === 'detection' ||
         Boolean(msgObj.topic) ||
         Boolean(msgObj.data)) &&
-        msgObj.data &&
-        typeof msgObj.data === 'object'
+      msgObj.data &&
+      typeof msgObj.data === 'object'
         ? (msgObj.data as Record<string, unknown>)
         : msgObj;
 
@@ -1037,8 +1057,7 @@ class DetectionWebSocketService {
       'detections' in raw ||
       'detections' in msgObj ||
       'telemetry' in raw;
-    const hasFrame =
-      'frame' in raw || 'frame_id' in raw || 'frame' in msgObj;
+    const hasFrame = 'frame' in raw || 'frame_id' in raw || 'frame' in msgObj;
 
     if (
       raw &&
@@ -1103,10 +1122,10 @@ class DetectionWebSocketService {
             class_id: typeof det?.class_id === 'number' ? det.class_id : idx,
             class_name: String(
               det?.class_name ||
-              det?.label ||
-              det?.name ||
-              det?.category ||
-              'person',
+                det?.label ||
+                det?.name ||
+                det?.category ||
+                'person',
             ),
             confidence:
               typeof det?.confidence === 'number'
@@ -1121,15 +1140,15 @@ class DetectionWebSocketService {
 
       const resolvedCameraId = String(
         raw.source?.camera?.camera_id ||
-        raw.camera_id ||
-        raw.cameraId ||
-        raw.camera ||
-        msgObj.camera_id ||
-        msgObj.cameraId ||
-        (topic && topic.includes('.') && !topic.startsWith('person')
-          ? topic.split('.')[0]
-          : '') ||
-        '*',
+          raw.camera_id ||
+          raw.cameraId ||
+          raw.camera ||
+          msgObj.camera_id ||
+          msgObj.cameraId ||
+          (topic && topic.includes('.') && !topic.startsWith('person')
+            ? topic.split('.')[0]
+            : '') ||
+          '*',
       );
 
       const event: DetectionEvent = {
@@ -1333,15 +1352,19 @@ class DetectionWebSocketService {
     if (this.activeSubscriptions.size === 0) return;
     if (!this.getWebSocketUrl()) return;
 
-    // Standard exponential backoff (1s, 2s, 4s, 8s, 10s), then 30s quiet interval after repeated failures
+    // Standard exponential backoff (1s, 2s, 4s, 8s, 10s), then 30s-60s quiet interval after repeated failures
     const delay =
-      this.reconnectAttempt >= 5
-        ? 30000
-        : Math.min(1000 * 2 ** this.reconnectAttempt, 10000);
+      this.reconnectAttempt >= 15
+        ? 60000
+        : this.reconnectAttempt >= 5
+          ? 30000
+          : Math.min(1000 * 2 ** this.reconnectAttempt, 10000);
     this.reconnectAttempt += 1;
-    console.log(
-      `[DetectionWS] Scheduling reconnect in ${delay}ms (attempt ${this.reconnectAttempt})`,
-    );
+    if (import.meta.env?.DEV || this.reconnectAttempt <= 3) {
+      console.log(
+        `[DetectionWS] Scheduling reconnect in ${delay}ms (attempt ${this.reconnectAttempt})`,
+      );
+    }
 
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;

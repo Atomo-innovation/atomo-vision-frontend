@@ -22,7 +22,10 @@ import {
   type CameraLiveEvent,
 } from '@/features/cameras/live/api/get-camera-events';
 import { saveCameraSnapshot } from '@/features/cameras/live/api/snapshot-service';
-import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
+import {
+  StreamPlayer,
+  type StreamPlayerRef,
+} from '@/features/cameras/live/components/stream-player';
 import { cn } from '@/utils/cn';
 
 type CameraUICardProps = {
@@ -55,30 +58,13 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
     const [hoveredEvent, setHoveredEvent] = useState<CameraLiveEvent | null>(
       null,
     );
-    const ref = useRef(null);
-    const [isVisible, setIsVisible] = useState(true);
+    const playerRef = useRef<StreamPlayerRef>(null);
 
     // Sync with global mute toggle
     useEffect(() => {
       setIsAudioMuted(isGlobalMuted);
     }, [isGlobalMuted]);
 
-    // IntersectionObserver for visibility
-    useEffect(() => {
-      const observer = new IntersectionObserver(
-        ([entry]) => {
-          setIsVisible(entry.isIntersecting);
-        },
-        { threshold: 0.1 },
-      );
-      const current = ref.current;
-      if (current) observer.observe(current);
-      return () => {
-        if (current) observer.unobserve(current);
-      };
-    }, []);
-
-    // Memoized event handlers to prevent re-renders in parents
     const handleToggleAudio = useCallback(() => {
       setIsAudioMuted((prev) => !prev);
     }, []);
@@ -117,12 +103,12 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
     const activeDetection = detections[activeDetectionIndex];
 
     useEffect(() => {
-      if (camera.status !== 'Online' || !isVisible) return;
+      if (camera.status !== 'Online') return;
       const interval = setInterval(() => {
         setActiveDetectionIndex((prev) => (prev + 1) % detections.length);
       }, 4500);
       return () => clearInterval(interval);
-    }, [camera.status, detections.length, isVisible]);
+    }, [camera.status, detections.length]);
 
     // Snapshot Capture with flash animation
     const handleSnapshot = useCallback(
@@ -131,7 +117,26 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
         setIsFlashing(true);
         setTimeout(() => setIsFlashing(false), 450);
 
-        // Render a synthetic frame
+        const capturedDataUrl = playerRef.current?.captureFrame();
+        if (capturedDataUrl) {
+          saveCameraSnapshot({
+            cameraId: camera.id,
+            cameraName: camera.name,
+            room: camera.room,
+            dataUrl: capturedDataUrl,
+            label: 'Person Detected',
+            confidence: 96.4,
+          });
+
+          addNotification({
+            type: 'success',
+            title: 'Evidence Frame Captured',
+            message: `Saved genuine video snapshot for ${camera.name}.`,
+          });
+          return;
+        }
+
+        // Fallback synthetic render if video element is not ready
         const canvas = document.createElement('canvas');
         canvas.width = 640;
         canvas.height = 360;
@@ -191,7 +196,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
           addNotification({
             type: 'success',
             title: 'Evidence Frame Captured',
-            message: `Saved high-res snapshot for ${camera.name}.`,
+            message: `Saved snapshot for ${camera.name}.`,
           });
         }
       },
@@ -211,6 +216,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
           ──────────────────────────────────────────────────────── */}
         <div className="relative aspect-video w-full select-none overflow-hidden bg-slate-950">
           <StreamPlayer
+            ref={playerRef}
             camera={camera}
             isSubStream={density === 'compact'}
             showControls={false}
@@ -395,7 +401,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
         {/* ────────────────────────────────────────────────────────
           B. Bottom Metadata & Mini-Timeline Scrubber Bar
           ──────────────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-2.5 border-t border-slate-100 dark:border-white/10 bg-white dark:bg-[#111724] p-3.5 text-slate-900 dark:text-slate-100 transition-colors duration-150">
+        <div className="flex flex-col gap-2.5 border-t border-slate-100 bg-white p-3.5 text-slate-900 transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] dark:text-slate-100">
           {/* Telemetry & Quick Labels */}
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
@@ -418,7 +424,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
                 onClick={handleOpenDetails}
                 title="Camera Settings & Stream Config"
                 aria-label="Camera Settings"
-                className="flex size-6 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-[transform,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1b55f5] active:scale-[0.93]"
+                className="flex size-6 items-center justify-center rounded-lg text-slate-400 transition-[transform,background-color,color] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1b55f5] active:scale-[0.93] dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <Settings className="size-3.5" aria-hidden="true" />
               </button>
@@ -427,7 +433,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
                 onClick={handleDelete}
                 title="Delete Camera"
                 aria-label="Delete Camera"
-                className="flex size-6 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600 dark:hover:text-red-400 transition-[transform,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-red-600 active:scale-[0.93]"
+                className="flex size-6 items-center justify-center rounded-lg text-slate-400 transition-[transform,background-color,color] duration-150 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-red-600 active:scale-[0.93] dark:hover:bg-red-950/40 dark:hover:text-red-400"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
               </button>
@@ -448,7 +454,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
               </div>
 
               {/* Timeline track */}
-              <div className="relative h-2 w-full rounded-full border border-slate-200/80 dark:border-white/10 bg-slate-100/90 dark:bg-[#0c121e]">
+              <div className="relative h-2 w-full rounded-full border border-slate-200/80 bg-slate-100/90 dark:border-white/10 dark:bg-[#0c121e]">
                 <div className="size-full rounded-full bg-slate-100 dark:bg-[#0c121e]" />
 
                 {/* Event Tick Marks */}
@@ -474,14 +480,14 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
                       title={`${evt.label} — ${evt.time}`}
                       aria-label={`${evt.label} at ${evt.time}`}
                       className={cn(
-                        'absolute top-1/2 -translate-x-1/2 -translate-y-1/2 size-2.5 rounded-full transition-[transform,box-shadow] duration-150 hover:scale-150 active:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900',
+                        'absolute top-1/2 -translate-x-1/2 -translate-y-1/2 size-2.5 rounded-full transition-[transform,box-shadow] duration-150 hover:scale-150 active:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                         isPerson &&
-                          'bg-cyan-500 ring-2 ring-cyan-200 shadow-sm',
+                          'bg-cyan-500 ring-2 ring-cyan-200 dark:ring-cyan-900/60 shadow-sm',
                         isVehicle &&
-                          'bg-amber-500 ring-2 ring-amber-200 shadow-sm',
+                          'bg-amber-500 ring-2 ring-amber-200 dark:ring-amber-900/60 shadow-sm',
                         !isPerson &&
                           !isVehicle &&
-                          'bg-emerald-500 ring-2 ring-emerald-200',
+                          'bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900/60 shadow-sm',
                       )}
                     />
                   );

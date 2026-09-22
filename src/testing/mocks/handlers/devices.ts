@@ -1,8 +1,8 @@
 import { HttpResponse, http, passthrough } from 'msw';
+import { v4 as uuidv4 } from 'uuid';
 
 import { devicesStore, type MockAdoptedDevice } from '../devices-store';
 import { networkDelay } from '../utils';
-import { v4 as uuidv4 } from 'uuid';
 
 type AddDeviceBody = {
   device_name: string;

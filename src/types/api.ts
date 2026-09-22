@@ -47,6 +47,7 @@ export type User = {
   company_id: string;
   status: string;
   mfa_enabled: boolean;
+  role?: string | null;
   role_name?: string | null;
   is_deleted?: boolean;
   firstName?: string;

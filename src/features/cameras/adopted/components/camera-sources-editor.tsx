@@ -1,6 +1,7 @@
+import { v4 as uuidv4 } from 'uuid';
+
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { v4 as uuidv4 } from 'uuid';
 
 export type SourceRole = 'high' | 'mid' | 'low' | 'snapshot';
 
