@@ -123,9 +123,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
     return map;
   }, [cameras]);
 
-  const [selectedEventId, setSelectedEventId] = useState<
-    string | number | null
-  >(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] text-slate-900 dark:text-slate-100 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-colors duration-150">
@@ -307,10 +305,10 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
             {items.map((event) => {
               const color = getEventTypeColor(event.event_type || '');
               return (
-                <li key={String(event.id)}>
+                <li key={event.event_id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedEventId(event.id)}
+                    onClick={() => setSelectedEventId(event.event_id)}
                     className="flex w-full cursor-pointer items-center gap-3.5 px-6 py-3.5 text-left transition-[background-color] duration-150 ease-out hover:bg-slate-50/90 dark:hover:bg-[#182030]/60"
                   >
                     <span
