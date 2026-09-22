@@ -82,5 +82,9 @@ export const paths = {
       path: 'users',
       getHref: () => '/app/users',
     },
+    models: {
+      path: 'models',
+      getHref: () => '/app/models',
+    },
   },
 } as const;

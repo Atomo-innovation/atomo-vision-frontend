@@ -66,7 +66,9 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
     const deviceName = roleStatus?.device_name || device.name;
     const ip = roleStatus?.ip || device.ip;
     const dnsName = roleStatus?.dns || device.dns;
-    const serialNo = device.serialNo || `SN-${device.macId.replace(/:/g, '').slice(-8) || '00000001'}`;
+    const serialNo =
+      device.serialNo ||
+      `SN-${device.macId.replace(/:/g, '').slice(-8) || '00000001'}`;
 
     const saveAndContinue = (resolvedDeviceId: string) => {
       completeSetupStep('device', {
@@ -87,23 +89,23 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
     };
 
     const registerData = {
-        name: deviceName,
-        ip,
-        macId: device.macId,
-        serialNo,
-        dnsName,
+      name: deviceName,
+      ip,
+      macId: device.macId,
+      serialNo,
+      dnsName,
     };
 
     if (activeRole === 'master') {
-        registerMasterMutation.mutate(registerData, {
-            onSuccess: (res) => saveAndContinue(res.device_id),
-            onError: () => saveAndContinue(device.id),
-        });
+      registerMasterMutation.mutate(registerData, {
+        onSuccess: (res) => saveAndContinue(res.device_id),
+        onError: () => saveAndContinue(device.id),
+      });
     } else {
-        registerSlaveMutation.mutate(registerData, {
-            onSuccess: (res) => saveAndContinue(res.device_id),
-            onError: () => saveAndContinue(device.id),
-        });
+      registerSlaveMutation.mutate(registerData, {
+        onSuccess: (res) => saveAndContinue(res.device_id),
+        onError: () => saveAndContinue(device.id),
+      });
     }
   };
 
@@ -176,10 +178,12 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
             </Button>
           )}
         </div>
-        <Button 
-          type="button" 
+        <Button
+          type="button"
           onClick={handleContinue}
-          isLoading={registerMasterMutation.isPending || registerSlaveMutation.isPending}
+          isLoading={
+            registerMasterMutation.isPending || registerSlaveMutation.isPending
+          }
         >
           Continue
         </Button>

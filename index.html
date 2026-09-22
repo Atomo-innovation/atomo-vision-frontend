@@ -56,16 +56,31 @@
           animation: spin 1s linear infinite;
         }
         @keyframes spin {
-          to { transform: rotate(360deg); }
+          to {
+            transform: rotate(360deg);
+          }
         }
         @media (prefers-color-scheme: dark) {
-          .app-initial-loader { background-color: #020617; }
-          .app-spinner { border-color: #1e293b; border-top-color: #3b82f6; }
+          .app-initial-loader {
+            background-color: #020617;
+          }
+          .app-spinner {
+            border-color: #1e293b;
+            border-top-color: #3b82f6;
+          }
         }
       </style>
       <div class="app-initial-loader">
         <div class="app-spinner"></div>
-        <div style="margin-top: 16px; font-family: Inter, sans-serif; font-weight: 500; color: #64748b; margin-left: 16px;">
+        <div
+          style="
+            margin-top: 16px;
+            font-family: Inter, sans-serif;
+            font-weight: 500;
+            color: #64748b;
+            margin-left: 16px;
+          "
+        >
           Initializing System...
         </div>
       </div>

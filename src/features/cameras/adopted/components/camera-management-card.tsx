@@ -1,4 +1,4 @@
-import { Edit2, Trash2 } from 'lucide-react';
+import { Edit2, Info, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ type CameraManagementCardProps = {
   camera: AdoptedCamera;
   isSelected?: boolean;
   onToggleSelect?: (id: string) => void;
+  onInfo: (camera: AdoptedCamera) => void;
   onEdit: (camera: AdoptedCamera) => void;
   onDelete: (camera: AdoptedCamera) => void;
 };
@@ -27,6 +28,7 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
   camera,
   isSelected = false,
   onToggleSelect,
+  onInfo,
   onEdit,
   onDelete,
 }) => {
@@ -121,6 +123,19 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
 
         {/* Action Buttons */}
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onInfo(camera)}
+            title={`Info ${camera.name}`}
+            aria-label={`Info ${camera.name}`}
+            className="flex-1 border-slate-200 text-xs font-semibold text-slate-700 hover:border-[#1b55f5] hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-[#202b40]"
+          >
+            <Info className="mr-1.5 size-3.5" aria-hidden="true" />
+            Info
+          </Button>
+
           <Button
             type="button"
             variant="outline"

@@ -30,7 +30,6 @@ import {
   resolveStreamEndpoints,
 } from '@/features/cameras/live/api/stream-service';
 import type {
-  ResolvedStreamEndpoints,
   StreamEngine,
   StreamProtocol as ServiceStreamProtocol,
 } from '@/features/cameras/live/api/stream-types';
@@ -55,7 +54,6 @@ type StreamStatus =
   | 'error'
   | 'rtsp_bridge_notice';
 
-type ResolvedStreamInfo = ResolvedStreamEndpoints;
 export { resolveStreamEndpoints as resolveStreamSources };
 
 type StreamPlayerProps = {

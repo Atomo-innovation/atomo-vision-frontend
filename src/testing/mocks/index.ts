@@ -1,5 +1,4 @@
 // App environment (API URL + whether mocking is on)
-import { env } from '@/config/env';
 
 /** Remove any previously registered service workers (e.g. old MSW). */
 const unregisterServiceWorkers = async () => {

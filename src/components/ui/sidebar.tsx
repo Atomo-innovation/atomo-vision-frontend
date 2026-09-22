@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import React, { useState, createContext, useContext } from 'react';
 import { NavLink } from 'react-router';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 
 interface Links {
   label: string;

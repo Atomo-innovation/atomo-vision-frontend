@@ -1,4 +1,4 @@
-import { Edit2, Trash2, Video } from 'lucide-react';
+import { Edit2, Info, Trash2, Video } from 'lucide-react';
 import React, { useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ type CameraTableViewProps = {
   selectedCameraIds: Set<string>;
   onToggleSelectCamera: (id: string) => void;
   onToggleSelectAll: () => void;
+  onInfoCamera: (camera: AdoptedCamera) => void;
   onEditCamera: (camera: AdoptedCamera) => void;
   onDeleteCamera: (camera: AdoptedCamera) => void;
   emptyMessage?: string;
@@ -33,6 +34,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
   selectedCameraIds,
   onToggleSelectCamera,
   onToggleSelectAll,
+  onInfoCamera,
   onEditCamera,
   onDeleteCamera,
   emptyMessage = 'No cameras configured.',
@@ -193,6 +195,18 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
                     {/* Action Buttons: High-Visibility Tactile Action Pills */}
                     <td className="whitespace-nowrap px-4 py-3.5 pr-6 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        {/* Info Button Pill */}
+                        <button
+                          type="button"
+                          onClick={() => onInfoCamera(camera)}
+                          title={`View ${camera.name} info`}
+                          aria-label={`View ${camera.name} info`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-[#1b55f5] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.98] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300 dark:hover:bg-[#202b40]"
+                        >
+                          <Info className="size-3.5" aria-hidden="true" />
+                          <span>Info</span>
+                        </button>
+
                         {/* Edit Button Pill */}
                         <button
                           type="button"

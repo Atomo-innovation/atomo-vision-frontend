@@ -23,17 +23,6 @@ export type ApiResponse<T> = {
   data?: T;
 };
 
-/** Fields every saved record usually has. */
-type BaseEntity = {
-  id: string;
-  createdAt: number | string;
-};
-
-/** Helper: take shape T and add id + createdAt. */
-type Entity<T> = {
-  [K in keyof T]: T[K];
-} & BaseEntity;
-
 /**
  * User from GET /v1/profile (UserDTO).
  * `id` is a copy of `user_id` for older UI that still reads `id`.
@@ -171,21 +160,6 @@ export type CompanyAddressCreatePayload = {
   latitude?: number | null;
   longitude?: number | null;
   branch_id?: string | null;
-};
-
-/** Paginated list envelope from older mocks. */
-type PaginatedApiResponse<T> = {
-  code?: number;
-  message?: string | null;
-  data?: T;
-  meta?: {
-    pagination?: {
-      page?: number;
-      pages?: number;
-      size?: number;
-      total?: number;
-    };
-  };
 };
 
 /** GET/POST /v1/cameras — CameraDTO */

@@ -152,6 +152,7 @@ describe('Option B: Monitoring Hub & Surveillance Matrix Tests', () => {
           selectedCameraIds={new Set(['cam-1'])}
           onToggleSelectCamera={onToggleSelectCamera}
           onToggleSelectAll={onToggleSelectAll}
+          onInfoCamera={vi.fn()}
           onEditCamera={onEditCamera}
           onDeleteCamera={onDeleteCamera}
         />,

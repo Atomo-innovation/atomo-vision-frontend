@@ -2,45 +2,11 @@
  * Detection WebSocket protocol and bounding box data types.
  */
 
-type BoundingBoxTuple = [number, number, number, number];
-
 export interface BoundingBox {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
-}
-
-type RawBoundingBox =
-  | BoundingBoxTuple
-  | BoundingBox
-  | {
-      x_min?: number;
-      y_min?: number;
-      x_max?: number;
-      y_max?: number;
-      xmin?: number;
-      ymin?: number;
-      xmax?: number;
-      ymax?: number;
-      x?: number;
-      y?: number;
-      w?: number;
-      h?: number;
-      width?: number;
-      height?: number;
-      x1?: number;
-      y1?: number;
-      x2?: number;
-      y2?: number;
-    };
-
-interface RawDetection {
-  class_id?: number;
-  class_name?: string;
-  confidence?: number;
-  bbox?: RawBoundingBox;
-  [key: string]: unknown;
 }
 
 export interface Detection {
@@ -89,9 +55,6 @@ export type WebSocketClientAction =
       action: 'ping';
     };
 
-/** Alias for WebSocketClientAction */
-type ClientWebSocketMessage = WebSocketClientAction;
-
 interface PongMessage {
   action: 'pong';
   timestamp: number;
@@ -114,13 +77,3 @@ export type IncomingWebSocketMessage =
   | SubscriptionAckMessage
   | ErrorMessage
   | { [key: string]: unknown };
-
-/** Alias for IncomingWebSocketMessage */
-type ServerWebSocketMessage = IncomingWebSocketMessage;
-
-type ConnectionStatus =
-  | 'connected'
-  | 'connecting'
-  | 'reconnecting'
-  | 'disconnected';
-type StreamConnectionStatus = ConnectionStatus;

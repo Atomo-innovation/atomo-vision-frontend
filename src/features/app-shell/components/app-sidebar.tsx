@@ -6,6 +6,7 @@ import {
   Settings,
   User as UserIcon,
   Users,
+  ShieldAlert,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import React, { useState } from 'react';
@@ -36,6 +37,11 @@ const navItems = [
     label: 'Users',
     to: paths.app.users.getHref(),
     icon: <Users aria-hidden="true" />,
+  },
+  {
+    label: 'Models',
+    to: paths.app.models.getHref(),
+    icon: <ShieldAlert aria-hidden="true" />,
   },
   {
     label: 'Settings',

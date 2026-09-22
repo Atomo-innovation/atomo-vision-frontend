@@ -50,7 +50,6 @@ export const UsersPage: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState('');
 
   // Reset to page 1 on filter changes
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (currentPage !== 1) {
       setSearchParams((prev) => {
@@ -59,7 +58,7 @@ export const UsersPage: React.FC = () => {
         return next;
       });
     }
-  }, [debouncedSearchQuery, roleFilter]);
+  }, [debouncedSearchQuery, roleFilter, currentPage, setSearchParams]);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
