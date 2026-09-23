@@ -8,7 +8,7 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { DeviceDto } from '@/types/api';
 
-export type CameraDeviceOption = {
+type CameraDeviceOption = {
   deviceId: string;
   name: string;
   companyDeviceId: string;

@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 import { CameraDto, CameraUpdatePayload } from '@/types/api';
 
-export type UpdateCameraInput = {
+type UpdateCameraInput = {
   cameraId: string;
   data: CameraUpdatePayload;
 };

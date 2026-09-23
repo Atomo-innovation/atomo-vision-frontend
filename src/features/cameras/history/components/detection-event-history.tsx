@@ -10,6 +10,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import { useDebounce } from '@/hooks/use-debounce';
 
 import { useDetectionEvents } from '../api/get-detection-events';
 
@@ -61,6 +62,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const [cameraId, setCameraId] = useState(defaultCameraId);
   const [eventType, setEventType] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
   const [sortBy, setSortBy] = useState('created_at');
@@ -79,7 +81,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   }, [
     cameraId,
     eventType,
-    searchQuery,
+    debouncedSearchQuery,
     createdFrom,
     createdTo,
     sortBy,
@@ -89,7 +91,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const filters = useMemo(
     () => ({
       camera_id: cameraId || undefined,
-      event_type: searchQuery || eventType || undefined,
+      event_type: debouncedSearchQuery || eventType || undefined,
       created_from: createdFrom || undefined,
       created_to: createdTo || undefined,
       page,
@@ -104,7 +106,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
     [
       cameraId,
       eventType,
-      searchQuery,
+      debouncedSearchQuery,
       createdFrom,
       createdTo,
       sortBy,

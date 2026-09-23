@@ -11,10 +11,3 @@ export {
   ToastClose,
   ToastPrimitive,
 } from './toast';
-
-export type {
-  ToastProviderProps,
-  AnchoredToastProviderProps,
-  ToastPosition,
-  ToastData,
-} from './toast';

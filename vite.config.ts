@@ -4,9 +4,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 
-import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
-import viteTsconfigPaths from 'vite-tsconfig-paths';
+import react from '@vitejs/plugin-react-oxc';
+import { defineConfig, loadEnv, type Plugin, type PluginOption } from 'vite';
 
 const SKIP_IFACE = /^(docker|br-|veth|virbr|cni|flannel|lo$)/i;
 
@@ -70,7 +69,8 @@ const sanitizePayload = (obj: any): any => {
   if (Array.isArray(obj)) return obj.map(sanitizePayload);
   const clean: Record<string, any> = {};
   for (const [key, value] of Object.entries(obj)) {
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+      continue;
     clean[key] = sanitizePayload(value);
   }
   return clean;
@@ -112,8 +112,14 @@ const currentDevicePlugin = (): Plugin => {
       res.statusCode = statusCode;
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, PUT, DELETE, OPTIONS',
+      );
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Requested-With',
+      );
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('X-XSS-Protection', '0');
@@ -125,8 +131,14 @@ const currentDevicePlugin = (): Plugin => {
     if (method === 'OPTIONS') {
       res.statusCode = 204;
       res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, PUT, DELETE, OPTIONS',
+      );
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Requested-With',
+      );
       res.setHeader('Access-Control-Max-Age', '86400');
       res.end();
       return;
@@ -185,10 +197,19 @@ const currentDevicePlugin = (): Plugin => {
     if (method === 'POST' && url === '/v1/device-role/role') {
       const body = await getBody(req);
       const allowedRoles = ['master', 'client', 'standalone'];
-      const rawRole = typeof body?.role === 'string' ? body.role.toLowerCase() : 'standalone';
-      const validatedRole = allowedRoles.includes(rawRole) ? rawRole : 'standalone';
-      const sanitizedDns = typeof body?.dns === 'string' ? body.dns.replace(/[^a-zA-Z0-9._-]/g, '') : '';
-      const sanitizedDeviceName = typeof body?.device_name === 'string' ? body.device_name.slice(0, 64) : '';
+      const rawRole =
+        typeof body?.role === 'string' ? body.role.toLowerCase() : 'standalone';
+      const validatedRole = allowedRoles.includes(rawRole)
+        ? rawRole
+        : 'standalone';
+      const sanitizedDns =
+        typeof body?.dns === 'string'
+          ? body.dns.replace(/[^a-zA-Z0-9._-]/g, '')
+          : '';
+      const sanitizedDeviceName =
+        typeof body?.device_name === 'string'
+          ? body.device_name.slice(0, 64)
+          : '';
 
       roleState.has_role = true;
       roleState.role = validatedRole;
@@ -196,7 +217,9 @@ const currentDevicePlugin = (): Plugin => {
 
       const { ip, mac } = lanInterface();
       const hostname = os.hostname();
-      const existingIdx = registryDevices.findIndex((d) => d.dns === sanitizedDns);
+      const existingIdx = registryDevices.findIndex(
+        (d) => d.dns === sanitizedDns,
+      );
       const devItem = {
         device_name: sanitizedDeviceName || hostname,
         dns: sanitizedDns || `${hostname.toLowerCase()}.local`,
@@ -256,19 +279,27 @@ const currentDevicePlugin = (): Plugin => {
     if (method === 'POST' && url === '/v1/device-role/devices/join') {
       const body = await getBody(req);
       const assignedDns =
-        (typeof body?.dns === 'string' && body.dns.replace(/[^a-zA-Z0-9._-]/g, '')) ||
+        (typeof body?.dns === 'string' &&
+          body.dns.replace(/[^a-zA-Z0-9._-]/g, '')) ||
         `client-${Date.now().toString(36)}.local`;
       const allowedRoles = ['master', 'client', 'standalone'];
-      const rawRole = typeof body?.role === 'string' ? body.role.toLowerCase() : 'client';
+      const rawRole =
+        typeof body?.role === 'string' ? body.role.toLowerCase() : 'client';
       const role = allowedRoles.includes(rawRole) ? rawRole : 'client';
 
       const newDevice = {
-        device_name: (typeof body?.device_name === 'string' && body.device_name.slice(0, 64)) || 'Client Device',
+        device_name:
+          (typeof body?.device_name === 'string' &&
+            body.device_name.slice(0, 64)) ||
+          'Client Device',
         dns: assignedDns,
         ip: (typeof body?.ip === 'string' && body.ip) || '127.0.0.1',
         role,
         mac: (typeof body?.mac === 'string' && body.mac) || '',
-        port: typeof body?.port === 'number' && body.port > 0 && body.port <= 65535 ? body.port : 8000,
+        port:
+          typeof body?.port === 'number' && body.port > 0 && body.port <= 65535
+            ? body.port
+            : 8000,
         added_at: new Date().toISOString(),
       };
       if (registryDevices.length >= 100) {
@@ -369,14 +400,17 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_GO2RTC_URL ||
     'http://localhost:1984';
 
-  const enableMocking = env.VITE_APP_ENABLE_API_MOCKING === 'true' || process.env.VITE_APP_ENABLE_API_MOCKING === 'true';
-  const plugins = [react(), viteTsconfigPaths()];
+  const enableMocking =
+    env.VITE_APP_ENABLE_API_MOCKING === 'true' ||
+    process.env.VITE_APP_ENABLE_API_MOCKING === 'true';
+  const plugins: PluginOption[] = [react()];
   if (enableMocking) {
     plugins.push(currentDevicePlugin());
   }
 
   return {
     base: './',
+    resolve: { tsconfigPaths: true },
     plugins,
     server: {
       port: 5173,
@@ -384,7 +418,7 @@ export default defineConfig(({ mode }) => {
       // Proxy API calls to FastAPI and MediaMTX (port 8889) — avoids CORS & origin rejection.
       proxy: {
         '/v1': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           configure: (proxy) => {
             proxy.on('error', (err, _req, res) => {
@@ -404,7 +438,7 @@ export default defineConfig(({ mode }) => {
         },
         // Realtime AI detection WebSocket endpoint (FastAPI)
         '/ws': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           ws: true,
           configure: (proxy) => {
@@ -515,7 +549,7 @@ export default defineConfig(({ mode }) => {
         },
         // Realtime AI detection WebSocket endpoint (FastAPI)
         '/ws': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           ws: true,
           configure: (proxy) => {
@@ -613,7 +647,6 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         external: ['fs/promises'],
         output: {
-          experimentalMinChunkSize: 3500,
           manualChunks(id) {
             if (id.includes('node_modules')) {
               if (id.includes('@ngneat/falso')) {

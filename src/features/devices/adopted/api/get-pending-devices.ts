@@ -30,8 +30,6 @@ export const getPendingDevices = async (
   return unwrapDeviceList(response).map(mapDeviceDto);
 };
 
-export const getPendingDevicesByBranch = getPendingDevices;
-
 export const getPendingDevicesQueryOptions = (branchId?: string) =>
   queryOptions({
     queryKey: ['devices', 'pending', branchId ?? 'all'],

@@ -23,17 +23,6 @@ export type ApiResponse<T> = {
   data?: T;
 };
 
-/** Fields every saved record usually has. */
-export type BaseEntity = {
-  id: string;
-  createdAt: number | string;
-};
-
-/** Helper: take shape T and add id + createdAt. */
-export type Entity<T> = {
-  [K in keyof T]: T[K];
-} & BaseEntity;
-
 /**
  * User from GET /v1/profile (UserDTO).
  * `id` is a copy of `user_id` for older UI that still reads `id`.
@@ -173,21 +162,6 @@ export type CompanyAddressCreatePayload = {
   branch_id?: string | null;
 };
 
-/** Paginated list envelope from older mocks. */
-export type PaginatedApiResponse<T> = {
-  code?: number;
-  message?: string | null;
-  data?: T;
-  meta?: {
-    pagination?: {
-      page?: number;
-      pages?: number;
-      size?: number;
-      total?: number;
-    };
-  };
-};
-
 /** GET/POST /v1/cameras — CameraDTO */
 export type CameraDto = {
   camera_id: string;
@@ -236,7 +210,7 @@ export type CameraUpdatePayload = {
 };
 
 /** Nested assignment on DeviceDTO */
-export type CompanyDeviceAssignmentDto = {
+type CompanyDeviceAssignmentDto = {
   company_device_id: string;
   device_id: string;
   company_id?: string | null;
@@ -353,7 +327,7 @@ export type RoleDto = {
   role_name: string;
 };
 
-export type PermissionDto = {
+type PermissionDto = {
   permission_id: number;
   name: string;
   module: string;

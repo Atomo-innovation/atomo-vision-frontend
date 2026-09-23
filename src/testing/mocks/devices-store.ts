@@ -2,12 +2,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 import devicesSeed from './data/devices.json';
 
-export type MockDeviceRole = 'standalone' | 'master' | 'slave';
-export type MockDeviceStatus =
-  | 'Active'
-  | 'Inactive'
-  | 'Maintenance'
-  | 'offline';
+type MockDeviceRole = 'standalone' | 'master' | 'slave';
+type MockDeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
 
 export type MockAdoptedDevice = {
   device_id: string;
@@ -28,7 +24,7 @@ export type MockAdoptedDevice = {
   is_deleted: boolean;
 };
 
-export type MockDiscoveredDevice = {
+type MockDiscoveredDevice = {
   id: string;
   device_name: string;
   ip: string;

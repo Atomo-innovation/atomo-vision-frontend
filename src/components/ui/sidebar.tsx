@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import React, { useState, createContext, useContext } from 'react';
 import { NavLink } from 'react-router';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 
 interface Links {
   label: string;
@@ -91,12 +91,13 @@ export const DesktopSidebar = ({
     <>
       <motion.div
         className={cn(
-          'h-full py-4 hidden md:flex md:flex-col bg-neutral-100 dark:bg-neutral-800 shrink-0',
+          'h-full py-4 hidden md:flex md:flex-col bg-brand-canvas dark:bg-brand-dark-card shrink-0 overflow-hidden',
           className,
         )}
         animate={{
           width: animate ? (open ? '260px' : '72px') : '260px',
         }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         {...props}
@@ -117,7 +118,7 @@ export const MobileSidebar = ({
     <>
       <div
         className={cn(
-          'h-10 px-4 py-4 flex flex-row md:hidden  items-center justify-between bg-neutral-100 dark:bg-neutral-800 w-full',
+          'h-10 px-4 py-4 flex flex-row md:hidden  items-center justify-between bg-brand-canvas dark:bg-brand-dark-card w-full',
         )}
         {...props}
       >
@@ -141,7 +142,7 @@ export const MobileSidebar = ({
                 ease: 'easeInOut',
               }}
               className={cn(
-                'fixed h-full w-full inset-0 bg-white dark:bg-neutral-900 p-10 z-[100] flex flex-col justify-between',
+                'fixed h-full w-full inset-0 bg-white dark:bg-brand-dark-elevated p-10 z-[100] flex flex-col justify-between',
                 className,
               )}
             >
@@ -174,11 +175,16 @@ export const SidebarLink = ({
     <NavLink
       to={link.href}
       end={link.href === '/'} // specific to our router
+      aria-label={link.label}
+      title={!open ? link.label : undefined}
       className={({ isActive }) =>
         cn(
-          'flex items-center justify-start gap-3 rounded-lg px-3.5 py-2.5 text-xs font-semibold tracking-tight transition-[transform,background-color,color,box-shadow] duration-150 ease-spring active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] focus-visible:ring-offset-2',
+          'relative flex min-h-[44px] items-center gap-3 rounded-xl py-2.5 text-sm font-semibold tracking-tight transition-[transform,background-color,color,box-shadow,width,padding] duration-[200ms] ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          open
+            ? 'w-full justify-start px-3.5'
+            : 'mx-auto w-11 justify-center px-0',
           isActive
-            ? 'bg-[#1b55f5] text-white shadow-[0_1px_3px_0_rgba(27,85,245,0.25),inset_0_1px_0_0_rgba(255,255,255,0.2)]'
+            ? 'bg-brand-blue/10 text-brand-blue dark:bg-brand-blue/15 dark:text-blue-400'
             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white',
           className,
         )
@@ -187,11 +193,14 @@ export const SidebarLink = ({
     >
       {({ isActive }) => (
         <>
+          {isActive && (
+            <span className="absolute left-0 top-1/2 h-1/2 w-0.5 -translate-y-1/2 rounded-r-full bg-brand-blue dark:bg-blue-400" />
+          )}
           <div
             className={cn(
               'size-4.5 shrink-0 transition-colors duration-150',
               isActive
-                ? 'text-white'
+                ? 'text-brand-blue dark:text-blue-400'
                 : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white',
             )}
           >
@@ -206,13 +215,11 @@ export const SidebarLink = ({
                 : 'inline-block',
               opacity: animate ? (open ? 1 : 0) : 1,
             }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="!m-0 inline-block flex-1 whitespace-pre !p-0"
           >
             {link.label}
           </motion.span>
-          {isActive && open && (
-            <span className="size-1.5 rounded-full bg-white shadow-[0_0_6px_#ffffff]" />
-          )}
         </>
       )}
     </NavLink>

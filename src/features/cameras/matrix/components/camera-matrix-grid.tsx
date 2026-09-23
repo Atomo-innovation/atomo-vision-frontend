@@ -27,13 +27,7 @@ import { CameraMatrixTile } from '@/features/cameras/matrix/components/camera-ma
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { cn } from '@/utils/cn';
 
-export type MatrixLayout =
-  | '1x1'
-  | '2x2'
-  | '3x3'
-  | '4x4'
-  | '1-hero-5-sub'
-  | 'auto';
+type MatrixLayout = '1x1' | '2x2' | '3x3' | '4x4' | '1-hero-5-sub' | 'auto';
 
 type CameraMatrixGridProps = {
   cameras: AdoptedCamera[];

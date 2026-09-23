@@ -3,12 +3,12 @@ import { useMutation } from '@tanstack/react-query';
 import type { DiscoveredDevice } from '@/features/devices/discover/components/discover-devices';
 import { MutationConfig } from '@/lib/react-query';
 
-export type ScanDevicesResult = {
+type ScanDevicesResult = {
   ipRange: string;
   devices: DiscoveredDevice[];
 };
 
-export type ScanDevicesInput = Record<string, never>;
+type ScanDevicesInput = Record<string, never>;
 
 /** FastAPI has no discover endpoint yet. */
 export const scanDevices = async (

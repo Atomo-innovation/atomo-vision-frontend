@@ -26,7 +26,7 @@ const TOAST_ICONS = {
 // ─── Types ──────────────────────────────────────────────────────────────────
 type SwipeDirection = 'up' | 'down' | 'left' | 'right';
 
-export type ToastData = {
+type ToastData = {
   rootProps?: Omit<
     React.ComponentProps<typeof Toast.Root>,
     'children' | 'className' | 'swipeDirection' | 'toast'
@@ -35,7 +35,7 @@ export type ToastData = {
   dismissible?: boolean;
 };
 
-export type ToastPosition =
+type ToastPosition =
   | 'top-left'
   | 'top-center'
   | 'top-right'

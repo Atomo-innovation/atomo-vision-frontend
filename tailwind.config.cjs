@@ -79,7 +79,10 @@ module.exports = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
-        ptz: { DEFAULT: 'hsl(var(--ptz))', foreground: 'hsl(var(--ptz-foreground))' },
+        ptz: {
+          DEFAULT: 'hsl(var(--ptz))',
+          foreground: 'hsl(var(--ptz-foreground))',
+        },
         telemetry: 'hsl(var(--telemetry-cyan))',
         live: 'hsl(var(--live-emerald))',
         alert: 'hsl(var(--alert-crimson))',
