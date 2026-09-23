@@ -18,6 +18,59 @@ import {
 
 const _retry = '_retry';
 
+// ── Declarative endpoint sets (O(1) lookup, no false positives) ─────────
+
+/** Public auth endpoints — Bearer token must NOT be attached. */
+const PUBLIC_AUTH_PATHS = new Set([
+  '/v1/auth/login',
+  '/v1/auth/register',
+  '/v1/auth/refresh-token',
+  '/v1/users/signup',
+  '/v1/device-role/devices/join',
+]);
+
+/** Silent auth checks — 401s should NOT trigger error toasts or redirects. */
+const SILENT_AUTH_PATHS = new Set([
+  '/v1/profile',
+  '/api/v1/profile',
+  '/v1/device-role/role/status',
+]);
+
+/** Current device endpoint — loaded before login during setup wizard. */
+const CURRENT_DEVICE_PATHS = new Set([
+  '/v1/devices/current',
+  '/api/v1/devices/current',
+]);
+
+/** Auth form endpoints — 401 should be handled by the form, not a redirect. */
+const AUTH_FORM_PATHS = new Set([
+  '/v1/auth/login',
+  '/api/v1/auth/login',
+  '/v1/auth/register',
+  '/api/v1/auth/register',
+  '/v1/users/signup',
+  '/v1/device-role/devices/join',
+]);
+
+/**
+ * Safely extract the pathname from a URL string (handles both relative and
+ * absolute URLs) and check it against a Set of known paths.
+ *
+ * This is strictly safer than `.includes()` because it ignores query
+ * parameters, fragments, and host — only the pathname is matched.
+ */
+function matchesAny(url: string | undefined, pathSet: Set<string>): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return pathSet.has(parsed.pathname);
+  } catch {
+    // Fallback: treat the raw string as a path (strip query string manually)
+    const pathname = url.split('?')[0].split('#')[0];
+    return pathSet.has(pathname);
+  }
+}
+
 async function refreshAuthTokens(refreshToken: string) {
   const response = await Axios.post(
     `${env.API_URL || ''}/v1/auth/refresh-token`,
@@ -32,13 +85,7 @@ function authRequestInterceptor(config: InternalAxiosRequestConfig) {
     config.headers.Accept = 'application/json';
     config.headers['X-Requested-With'] = 'XMLHttpRequest';
 
-    const requestUrl = String(config.url || '').toLowerCase();
-    const isPublicAuthEndpoint =
-      requestUrl.includes('/v1/auth/login') ||
-      requestUrl.includes('/v1/auth/register') ||
-      requestUrl.includes('/v1/auth/refresh-token') ||
-      requestUrl.includes('/v1/users/signup') ||
-      requestUrl.includes('/v1/device-role/devices/join');
+    const isPublicAuthEndpoint = matchesAny(config.url, PUBLIC_AUTH_PATHS);
 
     if (!isPublicAuthEndpoint) {
       const token = getAccessToken();
@@ -75,21 +122,11 @@ api.interceptors.response.use(
     const method = String(error.config?.method ?? '').toUpperCase();
 
     // Quiet session check — used by getUser / AuthLoader
-    const isSilentAuthCheck =
-      requestUrl.includes('/v1/profile') ||
-      requestUrl.includes('/api/v1/profile');
+    const isSilentAuthCheck = matchesAny(requestUrl, SILENT_AUTH_PATHS);
     // First setup step loads this unit before login
-    const isCurrentDevice =
-      requestUrl.includes('/v1/devices/current') ||
-      requestUrl.includes('/api/v1/devices/current');
+    const isCurrentDevice = matchesAny(requestUrl, CURRENT_DEVICE_PATHS);
     // Do not redirect on login/register endpoint 401s (let the form handle invalid credentials)
-    const isAuthEndpoint =
-      requestUrl.includes('/v1/auth/login') ||
-      requestUrl.includes('/api/v1/auth/login') ||
-      requestUrl.includes('/v1/auth/register') ||
-      requestUrl.includes('/api/v1/auth/register') ||
-      requestUrl.includes('/v1/users/signup') ||
-      requestUrl.includes('/v1/device-role/devices/join');
+    const isAuthEndpoint = matchesAny(requestUrl, AUTH_FORM_PATHS);
     const isSilentHealthMiss =
       method === 'GET' &&
       requestUrl.includes('/health/latest') &&

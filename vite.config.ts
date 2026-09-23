@@ -4,9 +4,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 
-import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
-import viteTsconfigPaths from 'vite-tsconfig-paths';
+import react from '@vitejs/plugin-react-oxc';
+import { defineConfig, loadEnv, type Plugin, type PluginOption } from 'vite';
 
 const SKIP_IFACE = /^(docker|br-|veth|virbr|cni|flannel|lo$)/i;
 
@@ -404,13 +403,14 @@ export default defineConfig(({ mode }) => {
   const enableMocking =
     env.VITE_APP_ENABLE_API_MOCKING === 'true' ||
     process.env.VITE_APP_ENABLE_API_MOCKING === 'true';
-  const plugins = [react(), viteTsconfigPaths()];
+  const plugins: PluginOption[] = [react()];
   if (enableMocking) {
     plugins.push(currentDevicePlugin());
   }
 
   return {
     base: './',
+    resolve: { tsconfigPaths: true },
     plugins,
     server: {
       port: 5173,
@@ -418,7 +418,7 @@ export default defineConfig(({ mode }) => {
       // Proxy API calls to FastAPI and MediaMTX (port 8889) — avoids CORS & origin rejection.
       proxy: {
         '/v1': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           configure: (proxy) => {
             proxy.on('error', (err, _req, res) => {
@@ -438,7 +438,7 @@ export default defineConfig(({ mode }) => {
         },
         // Realtime AI detection WebSocket endpoint (FastAPI)
         '/ws': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           ws: true,
           configure: (proxy) => {
@@ -549,7 +549,7 @@ export default defineConfig(({ mode }) => {
         },
         // Realtime AI detection WebSocket endpoint (FastAPI)
         '/ws': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           ws: true,
           configure: (proxy) => {
