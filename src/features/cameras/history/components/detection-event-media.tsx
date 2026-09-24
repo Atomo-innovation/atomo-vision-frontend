@@ -10,34 +10,29 @@ type DetectionEventMediaProps = {
   loading?: 'lazy' | 'eager';
 };
 
+type DetectionEventMediaItem = {
+  presigned_url?: string | null;
+};
+
 export const DetectionEventMedia: React.FC<DetectionEventMediaProps> = ({
   eventId,
-  src,
   alt,
   className,
   loading = 'lazy',
 }) => {
-  const [mediaSrc, setMediaSrc] = useState<string | null>(
-    typeof src === 'string' && src.length > 0 ? src : null,
-  );
+  const [mediaSrc, setMediaSrc] = useState<string | null>(null);
 
   useEffect(() => {
-    if (src) {
-      setMediaSrc(src);
-      return;
-    }
-
-    let objectUrl: string | null = null;
     let cancelled = false;
 
     void api
-      .get<Blob>(`/v1/detection-events/${encodeURIComponent(eventId)}/media`, {
-        responseType: 'blob',
-      })
-      .then((blob) => {
-        if (cancelled || !blob) return;
-        objectUrl = URL.createObjectURL(blob.data);
-        setMediaSrc(objectUrl);
+      .get<DetectionEventMediaItem[]>(
+        \`/v1/detection-events/\${encodeURIComponent(eventId)}/media\`,
+      )
+      .then((response) => {
+        if (cancelled) return;
+        const media = Array.isArray(response) ? response[0] : undefined;
+        setMediaSrc(media?.presigned_url ?? null);
       })
       .catch(() => {
         if (!cancelled) setMediaSrc(null);
@@ -45,9 +40,8 @@ export const DetectionEventMedia: React.FC<DetectionEventMediaProps> = ({
 
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [eventId, src]);
+  }, [eventId]);
 
   if (!mediaSrc) return null;
 
