@@ -187,11 +187,22 @@ async function fetchWithTimeout(
   timeoutMs = 1500,
 ): Promise<Response> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  // Pass explicit error so we can distinguish timeouts from intentional component unmount aborts
+  const timeoutId = setTimeout(
+    () => controller.abort(new Error('WHEP request timed out')),
+    timeoutMs,
+  );
 
-  // If external signal is aborted, abort our controller
+  // If external signal is aborted, abort our controller with the exact reason
   if (options.signal) {
-    options.signal.addEventListener('abort', () => controller.abort());
+    const externalSignal = options.signal;
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', () =>
+        controller.abort(externalSignal.reason),
+      );
+    }
   }
 
   try {
@@ -252,100 +263,133 @@ async function connectViaWhep(
     );
   }
 
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
   const pc = new RTCPeerConnection({
     iceServers,
     bundlePolicy: 'max-bundle',
   });
 
-  pc.addTransceiver('video', { direction: 'recvonly' });
-  if (enableAudio) {
-    pc.addTransceiver('audio', { direction: 'recvonly' });
-  }
-
-  const stream = new MediaStream();
-
-  pc.ontrack = (event) => {
-    if (event.streams && event.streams[0]) {
-      event.streams[0].getTracks().forEach((track) => {
-        if (!stream.getTracks().includes(track)) {
-          stream.addTrack(track);
-        }
-      });
-    } else if (event.track) {
-      if (!stream.getTracks().includes(event.track)) {
-        stream.addTrack(event.track);
-      }
+  const onAbort = () => {
+    try {
+      pc.close();
+    } catch {
+      // Ignore close error on abort
     }
   };
 
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-
-  // Fast ICE gathering — host candidates are available immediately on LAN.
-  // Wait only 50ms (down from 400ms) to collect host candidates, then
-  // dispatch the SDP offer immediately. MediaMTX WHEP handles trickle ICE
-  // and host-only candidates perfectly on local/LAN networks.
-  await new Promise<void>((resolve) => {
-    if (pc.iceGatheringState === 'complete') {
-      resolve();
-    } else {
-      const checkState = () => {
-        if (pc.iceGatheringState === 'complete') {
-          pc.removeEventListener('icegatheringstatechange', checkState);
-          resolve();
-        }
-      };
-      pc.addEventListener('icegatheringstatechange', checkState);
-      setTimeout(() => {
-        pc.removeEventListener('icegatheringstatechange', checkState);
-        resolve();
-      }, 50);
-    }
-  });
-
-  // Acquire a concurrency slot before making the WHEP POST request.
-  // This prevents HTTP connection storms when 100 cameras mount at once.
-  await acquireWhepSlot();
+  if (signal) {
+    signal.addEventListener('abort', onAbort, { once: true });
+  }
 
   try {
-    const response = await fetchWithTimeout(
-      whepUrl,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/sdp',
-          Accept: 'application/sdp',
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    if (enableAudio) {
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+    }
+
+    const stream = new MediaStream();
+
+    pc.ontrack = (event) => {
+      if (event.streams && event.streams[0]) {
+        event.streams[0].getTracks().forEach((track) => {
+          if (!stream.getTracks().includes(track)) {
+            stream.addTrack(track);
+          }
+        });
+      } else if (event.track) {
+        if (!stream.getTracks().includes(event.track)) {
+          stream.addTrack(event.track);
+        }
+      }
+    };
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+
+    // Fast ICE gathering — host candidates are available immediately on LAN.
+    // Wait only 50ms (down from 400ms) to collect host candidates, then
+    // dispatch the SDP offer immediately. MediaMTX WHEP handles trickle ICE
+    // and host-only candidates perfectly on local/LAN networks.
+    await new Promise<void>((resolve) => {
+      if (pc.iceGatheringState === 'complete' || signal?.aborted) {
+        resolve();
+      } else {
+        const checkState = () => {
+          if (pc.iceGatheringState === 'complete') {
+            pc.removeEventListener('icegatheringstatechange', checkState);
+            resolve();
+          }
+        };
+        pc.addEventListener('icegatheringstatechange', checkState);
+        setTimeout(() => {
+          pc.removeEventListener('icegatheringstatechange', checkState);
+          resolve();
+        }, 50);
+      }
+    });
+
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+
+    // Acquire a concurrency slot before making the WHEP POST request.
+    // This prevents HTTP connection storms when 100 cameras mount at once.
+    await acquireWhepSlot();
+
+    try {
+      const response = await fetchWithTimeout(
+        whepUrl,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/sdp',
+            Accept: 'application/sdp',
+          },
+          body: pc.localDescription?.sdp || offer.sdp,
+          signal,
         },
-        body: pc.localDescription?.sdp || offer.sdp,
-        signal,
-      },
-      1500,
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => response.statusText);
-      pc.close();
-      throw new Error(
-        `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
+        1500,
       );
-    }
 
-    const answerSdp = await response.text();
-    if (!answerSdp || !answerSdp.includes('v=0')) {
+      if (!response.ok) {
+        const errorText = await response
+          .text()
+          .catch(() => response.statusText);
+        throw new Error(
+          `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
+        );
+      }
+
+      const answerSdp = await response.text();
+      if (!answerSdp || !answerSdp.includes('v=0')) {
+        throw new Error('Gateway returned invalid SDP response.');
+      }
+
+      await pc.setRemoteDescription(
+        new RTCSessionDescription({
+          type: 'answer',
+          sdp: answerSdp,
+        }),
+      );
+
+      return { pc, stream };
+    } finally {
+      releaseWhepSlot();
+    }
+  } catch (err) {
+    try {
       pc.close();
-      throw new Error('Gateway returned invalid SDP response.');
+    } catch {
+      // Ignore close error on teardown
     }
-
-    await pc.setRemoteDescription(
-      new RTCSessionDescription({
-        type: 'answer',
-        sdp: answerSdp,
-      }),
-    );
-
-    return { pc, stream };
+    throw err;
   } finally {
-    releaseWhepSlot();
+    if (signal) {
+      signal.removeEventListener('abort', onAbort);
+    }
   }
 }
 
@@ -365,6 +409,7 @@ export function createStreamConnection(
     qualityProfile = 'hd',
     iceServers = DEFAULT_ICE_SERVERS,
     signal,
+    engine = 'mediamtx',
     onStatusChange,
     onProtocolChange,
   } = config;
@@ -375,6 +420,16 @@ export function createStreamConnection(
   let mediaStream: MediaStream | null = null;
   const abortController = new AbortController();
   const connId = `conn_${cameraId}_${Date.now()}`;
+
+  if (signal) {
+    if (signal.aborted) {
+      abortController.abort();
+    } else {
+      signal.addEventListener('abort', () => abortController.abort(), {
+        once: true,
+      });
+    }
+  }
 
   const setStatus = (status: StreamStatus, error?: string) => {
     currentStatus = status;
@@ -467,6 +522,46 @@ export function createStreamConnection(
 
     if (protocolToTry === 'webrtc') {
       setProtocol('webrtc');
+
+      const tryGo2rtc = async () => {
+        const go2rtcWhepUrl = inBrowser
+          ? `${window.location.origin}/go2rtc/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`
+          : `${resolved.gatewayBaseUrl}/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`;
+
+        console.debug('[stream] Connecting via go2rtc →', go2rtcWhepUrl);
+        const whepResult = await connectViaWhep(
+          go2rtcWhepUrl,
+          iceServers,
+          abortController.signal,
+          enableAudio,
+        );
+        bindPeerConnection(whepResult.pc, whepResult.stream);
+        console.debug(
+          `[stream] ✅ Connected via go2rtc (${resolved.streamName})`,
+        );
+        setStatus('live');
+      };
+
+      if (engine === 'go2rtc') {
+        try {
+          await tryGo2rtc();
+          return;
+        } catch (e1) {
+          if (
+            e1 instanceof Error &&
+            (e1.name === 'AbortError' ||
+              e1.message.includes('aborted without reason'))
+          ) {
+            console.debug('[stream] go2rtc connection aborted.');
+            return;
+          }
+          console.debug(
+            '[stream] go2rtc failed, falling back to MediaMTX...',
+            e1,
+          );
+        }
+      }
+
       // Stage 1: Try resolved streamName (e.g. sub-stream if SD, base stream if HD) via proxy
       const primaryWhepUrl = inBrowser
         ? `${window.location.origin}/mediamtx/${encodeURIComponent(resolved.streamName)}/whep`
@@ -488,6 +583,16 @@ export function createStreamConnection(
         setStatus('live');
         return;
       } catch (e1) {
+        if (
+          e1 instanceof Error &&
+          (e1.name === 'AbortError' ||
+            e1.message.includes('aborted without reason'))
+        ) {
+          console.debug(
+            '[stream] MediaMTX connection aborted by user/unmount.',
+          );
+          return;
+        }
         console.debug(
           '[stream] Primary WHEP failed, checking fallback cascade...',
           e1,
@@ -552,16 +657,33 @@ export function createStreamConnection(
           }
         }
 
-        // Stage 3: Error state with retry available
-        console.error(
-          '[stream] WHEP connection failed:',
-          e1 instanceof Error ? e1.message : e1,
-        );
-        setStatus(
-          'error',
-          `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
-        );
-        return;
+        // Stage 3: Error state - fallback to go2rtc if mediamtx was primary
+        if (engine !== 'go2rtc') {
+          console.debug('[stream] MediaMTX failed, falling back to go2rtc...');
+          try {
+            await tryGo2rtc();
+            return;
+          } catch (e3) {
+            if (
+              e3 instanceof Error &&
+              (e3.name === 'AbortError' || e3.message.includes('aborted'))
+            )
+              return;
+            console.error('[stream] Both MediaMTX and go2rtc failed.', e1, e3);
+            setStatus(
+              'error',
+              `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
+            );
+            return;
+          }
+        } else {
+          console.error('[stream] Both go2rtc and MediaMTX failed.', e1);
+          setStatus(
+            'error',
+            `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
+          );
+          return;
+        }
       }
     }
 

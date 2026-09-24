@@ -2,10 +2,12 @@ import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
+import { SetupWizardSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
-import { useUpdateDevice } from '@/features/device/api/update-device';
+import { useRegisterMaster } from '@/features/devices/add/api/register-master';
+import { useRegisterSlave } from '@/features/devices/add/api/register-slave';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
@@ -22,13 +24,15 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const { data: roleStatus } = useDeviceRoleStatus();
 
   const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
-  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
+  const { data: masters, isLoading: isLoadingMasters } =
+    useDiscoverMasters(isSlave);
   const master = masters?.[0];
 
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const resetRoleMutation = useResetDeviceRole();
-  const updateDeviceMutation = useUpdateDevice();
+  const registerMasterMutation = useRegisterMaster();
+  const registerSlaveMutation = useRegisterSlave();
 
   const handleReset = () => {
     if (
@@ -54,33 +58,59 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
     if (!device) return;
 
     // Use roleStatus as the source of truth if available, falling back to device.deviceRole
-    const activeRole = (roleStatus?.role === 'slave' || roleStatus?.role === 'client') 
-      ? 'slave' 
-      : device.deviceRole;
+    const activeRole =
+      roleStatus?.role === 'slave' || roleStatus?.role === 'client'
+        ? 'slave'
+        : device.deviceRole;
 
-    completeSetupStep('device', {
-      device: {
-        deviceId: device.id,
-        companyId: '',
-        branchId: '',
-        deviceName: device.name,
-        ip: device.ip,
-        deviceRole: activeRole as any,
-        status: device.status,
-        serialNo: device.serialNo,
-        macId: device.macId,
-        manufacturingDate: '',
-      },
-    });
-    onContinue();
+    const deviceName = roleStatus?.device_name || device.name;
+    const ip = roleStatus?.ip || device.ip;
+    const dnsName = roleStatus?.dns || device.dns;
+    const serialNo =
+      device.serialNo ||
+      `SN-${device.macId.replace(/:/g, '').slice(-8) || '00000001'}`;
+
+    const saveAndContinue = (resolvedDeviceId: string) => {
+      completeSetupStep('device', {
+        device: {
+          deviceId: resolvedDeviceId,
+          companyId: '',
+          branchId: '',
+          deviceName,
+          ip,
+          deviceRole: activeRole as any,
+          status: device.status,
+          serialNo,
+          macId: device.macId,
+          manufacturingDate: '',
+        },
+      });
+      onContinue();
+    };
+
+    const registerData = {
+      name: deviceName,
+      ip,
+      macId: device.macId,
+      serialNo,
+      dnsName,
+    };
+
+    if (activeRole === 'master') {
+      registerMasterMutation.mutate(registerData, {
+        onSuccess: (res) => saveAndContinue(res.device_id),
+        onError: () => saveAndContinue(device.id),
+      });
+    } else {
+      registerSlaveMutation.mutate(registerData, {
+        onSuccess: (res) => saveAndContinue(res.device_id),
+        onError: () => saveAndContinue(device.id),
+      });
+    }
   };
 
   if (query.isLoading) {
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <SetupWizardSkeleton />;
   }
 
   if (!device) {
@@ -98,15 +128,17 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
 
   return (
     <div className="space-y-6">
-      <div className="p-6 border border-slate-200 rounded-md shadow-sm bg-white text-slate-900 space-y-4 font-medium">
+      <div className="space-y-4 rounded-md border border-slate-200 bg-white p-6 font-medium text-slate-900 shadow-sm">
         <div>Device name: {roleStatus?.device_name || device.name}</div>
         <div>DNS: {roleStatus?.dns || device.dns}</div>
         <div>IP: {roleStatus?.ip || device.ip}</div>
       </div>
 
       {isSlave && (
-        <div className="p-6 border border-slate-200 rounded-md shadow-sm bg-white text-slate-900 space-y-4 font-medium">
-          <h3 className="text-lg font-semibold text-slate-700 border-b pb-2 mb-4">Your Master Device Is:</h3>
+        <div className="space-y-4 rounded-md border border-slate-200 bg-white p-6 font-medium text-slate-900 shadow-sm">
+          <h3 className="mb-4 border-b pb-2 text-lg font-semibold text-slate-700">
+            Your Master Device Is:
+          </h3>
           {isLoadingMasters ? (
             <div className="flex items-center gap-2 text-slate-500">
               <Spinner size="sm" />
@@ -119,7 +151,9 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
               <div>Master IP: {master.ip}</div>
             </div>
           ) : (
-            <div className="text-slate-500">No master device found on the network.</div>
+            <div className="text-slate-500">
+              No master device found on the network.
+            </div>
           )}
         </div>
       )}
@@ -136,7 +170,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
         </Button>
       </div>
 
-      <div className="flex justify-between mt-6 pt-4 border-t">
+      <div className="mt-6 flex justify-between border-t pt-4">
         <div className="flex gap-2">
           {onBack && (
             <Button type="button" variant="outline" onClick={onBack}>
@@ -144,7 +178,13 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
             </Button>
           )}
         </div>
-        <Button type="button" onClick={handleContinue}>
+        <Button
+          type="button"
+          onClick={handleContinue}
+          isLoading={
+            registerMasterMutation.isPending || registerSlaveMutation.isPending
+          }
+        >
           Continue
         </Button>
       </div>

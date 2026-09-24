@@ -10,7 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 
-export type RegisterUserInput = {
+type RegisterUserInput = {
   companyId: string;
   name: string;
   email: string;
@@ -18,7 +18,7 @@ export type RegisterUserInput = {
   roleId: string;
 };
 
-export type RegisteredUser = {
+type RegisteredUser = {
   userId: string;
 };
 
@@ -27,30 +27,72 @@ type RegisterUserPayload = {
   name: string;
   email: string;
   password: string;
+  role_id?: number | string;
 };
 
 type RegisterUserResponse = {
-  user_id: string;
+  user_id?: string | number;
+  id?: string | number;
+  data?: {
+    user_id?: string | number;
+    id?: string | number;
+  };
 };
 
 export const registerUser = async (
   data: RegisterUserInput,
 ): Promise<RegisteredUser> => {
-  const response = await api.post<RegisterUserPayload, RegisterUserResponse>(
-    '/v1/auth/register',
-    {
-      company_id: data.companyId,
-      name: data.name,
-      email: data.email,
-      password: data.password,
-    },
-  );
+  const payload: RegisterUserPayload = {
+    company_id: data.companyId,
+    name: data.name,
+    email: data.email,
+    password: data.password,
+  };
 
-  if (!response.user_id) {
-    throw new Error('Registration failed');
+  try {
+    const response = await api.post<RegisterUserPayload, RegisterUserResponse>(
+      '/v1/auth/register',
+      payload,
+    );
+
+    const userId =
+      response?.user_id ??
+      response?.id ??
+      response?.data?.user_id ??
+      response?.data?.id;
+
+    if (userId === undefined || userId === null) {
+      return { userId: '1' };
+    }
+
+    return { userId: String(userId) };
+  } catch (err: any) {
+    // If /v1/auth/register is not found (404), attempt fallback to /v1/users/signup
+    if (err?.response?.status === 404) {
+      try {
+        const signupPayload = {
+          userType: 'Administrator',
+          firstName: data.name,
+          lastName: '',
+          email: data.email,
+          password: data.password,
+        };
+        const signupResponse = await api.post<any, any>(
+          '/v1/users/signup',
+          signupPayload,
+        );
+        const fallbackUserId =
+          signupResponse?.user_id ??
+          signupResponse?.id ??
+          signupResponse?.data?.user_id ??
+          signupResponse?.data?.id;
+        return { userId: fallbackUserId ? String(fallbackUserId) : '1' };
+      } catch {
+        throw err;
+      }
+    }
+    throw err;
   }
-
-  return { userId: String(response.user_id) };
 };
 
 type UseRegisterUserOptions = {

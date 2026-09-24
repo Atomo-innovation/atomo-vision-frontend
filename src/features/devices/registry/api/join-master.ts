@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import axios from 'axios';
 
-export type JoinMasterInput = {
+import { api } from '@/lib/api-client';
+
+type JoinMasterInput = {
   masterIp: string;
   device_name: string;
   dns: string;
@@ -11,16 +13,50 @@ export type JoinMasterInput = {
   port?: number;
 };
 
+export const isLocalOrSameHost = (ip?: string): boolean => {
+  if (!ip) return true;
+  const clean = ip.trim().toLowerCase();
+  if (
+    clean === 'localhost' ||
+    clean === '127.0.0.1' ||
+    clean === '::1' ||
+    clean === '0.0.0.0'
+  ) {
+    return true;
+  }
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname.toLowerCase();
+    if (clean === hostname) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const joinMaster = async (data: JoinMasterInput): Promise<any> => {
   const { masterIp, ...dto } = data;
 
-  // Notice we use raw axios here to send directly to the discovered master's IP
-  const response = await axios.post(
-    `http://${masterIp}:8000/v1/device-role/devices/join`,
-    dto,
-  );
+  if (isLocalOrSameHost(masterIp)) {
+    return api.post('/v1/device-role/devices/join', {
+      ...dto,
+      master_ip: masterIp,
+    });
+  }
 
-  return response.data;
+  try {
+    const response = await axios.post(
+      `http://${masterIp}:8000/v1/device-role/devices/join`,
+      dto,
+      { timeout: 4000 },
+    );
+    return response.data;
+  } catch {
+    // If direct cross-origin call fails due to CORS or network, route through local node proxy
+    return api.post('/v1/device-role/devices/join', {
+      ...dto,
+      master_ip: masterIp,
+    });
+  }
 };
 
 export const useJoinMaster = () => {

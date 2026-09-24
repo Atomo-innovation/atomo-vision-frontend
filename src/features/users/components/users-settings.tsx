@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   useAddCompanyUser,
   useAssignUserRole,
@@ -61,22 +62,26 @@ export const UsersSettings = ({ companyId }: UsersSettingsProps) => {
         <input
           name="name"
           placeholder="Name"
+          aria-label="Full name"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
         <input
           name="email"
           type="email"
           placeholder="Email"
+          aria-label="Email address"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
         <input
           name="password"
           type="password"
           placeholder="Password"
+          aria-label="Password"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
         <select
           name="role_id"
+          aria-label="Select role"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         >
           {(rolesQuery.data ?? []).map((role) => (
@@ -95,6 +100,7 @@ export const UsersSettings = ({ companyId }: UsersSettingsProps) => {
           Role permissions
         </h2>
         <select
+          aria-label="Select role for permissions"
           className="mt-3 h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
           value={roleId || ''}
           onChange={(e) => setRoleId(Number(e.target.value))}
@@ -115,116 +121,128 @@ export const UsersSettings = ({ companyId }: UsersSettingsProps) => {
         </ul>
       </section>
 
-      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-        {(usersQuery.data ?? []).map((item) => (
-          <li key={item.user_id} className="space-y-2 px-4 py-3 text-sm">
-            <form
-              className="grid gap-2 sm:grid-cols-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                updateUser.mutate({
-                  userId: item.user_id,
-                  data: {
-                    name: (form.elements.namedItem('name') as HTMLInputElement)
-                      .value,
-                    email: (
-                      form.elements.namedItem('email') as HTMLInputElement
-                    ).value,
-                  },
-                });
-              }}
-            >
-              <input
-                name="name"
-                defaultValue={item.name}
-                className="h-8 rounded-md border border-slate-200 px-2 text-sm"
-              />
-              <input
-                name="email"
-                defaultValue={item.email}
-                className="h-8 rounded-md border border-slate-200 px-2 text-sm"
-              />
-              <Button type="submit" size="sm" variant="outline">
-                Save
-              </Button>
-            </form>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-slate-500">
-                {item.role_name || item.role_id} · {item.status}
-              </p>
-              <div className="flex flex-wrap gap-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    item.status === 'Active'
-                      ? disableUser.mutate(item.user_id)
-                      : enableUser.mutate(item.user_id)
-                  }
-                >
-                  {item.status === 'Active' ? 'Disable' : 'Enable'}
+      {usersQuery.isLoading ? (
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+          <Skeleton height={45} borderRadius={6} />
+          <Skeleton height={45} borderRadius={6} />
+          <Skeleton height={45} borderRadius={6} />
+        </div>
+      ) : (
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+          {(usersQuery.data ?? []).map((item) => (
+            <li key={item.user_id} className="space-y-2 px-4 py-3 text-sm">
+              <form
+                className="grid gap-2 sm:grid-cols-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  updateUser.mutate({
+                    userId: item.user_id,
+                    data: {
+                      name: (
+                        form.elements.namedItem('name') as HTMLInputElement
+                      ).value,
+                      email: (
+                        form.elements.namedItem('email') as HTMLInputElement
+                      ).value,
+                    },
+                  });
+                }}
+              >
+                <input
+                  name="name"
+                  defaultValue={item.name}
+                  aria-label="Edit full name"
+                  className="h-8 rounded-md border border-slate-200 px-2 text-sm"
+                />
+                <input
+                  name="email"
+                  defaultValue={item.email}
+                  aria-label="Edit email address"
+                  className="h-8 rounded-md border border-slate-200 px-2 text-sm"
+                />
+                <Button type="submit" size="sm" variant="outline">
+                  Save
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    resetPassword.mutate(item.user_id, {
-                      onSuccess: (result) =>
-                        addNotification({
-                          type: 'success',
-                          title: 'Reset token',
-                          message:
-                            (result as { reset_token?: string }).reset_token ||
-                            'Password reset started.',
-                        }),
-                    })
-                  }
-                >
-                  Reset password
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => forceLogout.mutate(item.user_id)}
-                >
-                  Force logout
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => {
-                    if (!window.confirm(`Delete ${item.name}?`)) return;
-                    deleteUser.mutate(item.user_id);
-                  }}
-                >
-                  Delete
-                </Button>
+              </form>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-slate-500">
+                  {item.role_name || item.role_id} · {item.status}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      item.status === 'Active'
+                        ? disableUser.mutate(item.user_id)
+                        : enableUser.mutate(item.user_id)
+                    }
+                  >
+                    {item.status === 'Active' ? 'Disable' : 'Enable'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      resetPassword.mutate(item.user_id, {
+                        onSuccess: (result) =>
+                          addNotification({
+                            type: 'success',
+                            title: 'Reset token',
+                            message:
+                              (result as { reset_token?: string })
+                                .reset_token || 'Password reset started.',
+                          }),
+                      })
+                    }
+                  >
+                    Reset password
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => forceLogout.mutate(item.user_id)}
+                  >
+                    Force logout
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      if (!window.confirm(`Delete ${item.name}?`)) return;
+                      deleteUser.mutate(item.user_id);
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </div>
-            </div>
-            <select
-              className="h-8 rounded-md border border-slate-200 px-2 text-xs"
-              defaultValue={item.role_id}
-              onChange={(e) =>
-                assignRole.mutate({
-                  userId: item.user_id,
-                  roleId: Number(e.target.value),
-                })
-              }
-            >
-              {(rolesQuery.data ?? []).map((role) => (
-                <option key={role.role_id} value={role.role_id}>
-                  {role.role_name}
-                </option>
-              ))}
-            </select>
-          </li>
-        ))}
-      </ul>
+              <select
+                aria-label="Change user role"
+                className="h-8 rounded-md border border-slate-200 px-2 text-xs"
+                defaultValue={item.role_id}
+                onChange={(e) =>
+                  assignRole.mutate({
+                    userId: item.user_id,
+                    roleId: Number(e.target.value),
+                  })
+                }
+              >
+                {(rolesQuery.data ?? []).map((role) => (
+                  <option key={role.role_id} value={role.role_id}>
+                    {role.role_name}
+                  </option>
+                ))}
+              </select>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

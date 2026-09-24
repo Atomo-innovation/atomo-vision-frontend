@@ -1,4 +1,5 @@
 import { HttpResponse, http, passthrough } from 'msw';
+import { v4 as uuidv4 } from 'uuid';
 
 import { devicesStore, type MockAdoptedDevice } from '../devices-store';
 import { networkDelay } from '../utils';
@@ -126,7 +127,7 @@ export const devicesHandlers = [
 
     const now = new Date().toISOString();
     const device: MockAdoptedDevice = {
-      device_id: crypto.randomUUID(),
+      device_id: uuidv4(),
       company_id: body.company_id?.trim() || 'company-1',
       branch_id: body.branch_id.trim(),
       device_name: body.device_name.trim(),
@@ -161,7 +162,7 @@ export const devicesHandlers = [
         created_at: device.created_at,
         updated_at: device.updated_at,
         current_assignment: {
-          company_device_id: crypto.randomUUID(),
+          company_device_id: uuidv4(),
           device_id: device.device_id,
           company_id: device.company_id || null,
           branch_id: device.branch_id || null,
@@ -242,7 +243,7 @@ export const devicesHandlers = [
 
     const now = new Date().toISOString();
     const device: MockAdoptedDevice = {
-      device_id: crypto.randomUUID(),
+      device_id: uuidv4(),
       company_id: body.company_id?.trim() || 'company-1',
       branch_id: body.branch_id?.trim() || 'branch-1',
       device_name: body.device_name.trim(),

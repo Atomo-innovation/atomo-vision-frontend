@@ -25,8 +25,13 @@ export const unwrapDevice = (
     : (response as { data?: DeviceDto }).data;
 
 const toDeviceRole = (value?: string): DeviceRole => {
-  if (value === 'standalone' || value === 'master' || value === 'slave') {
-    return value;
+  const normalized = (value || '').toLowerCase().trim();
+  if (
+    normalized === 'standalone' ||
+    normalized === 'master' ||
+    normalized === 'slave'
+  ) {
+    return normalized as DeviceRole;
   }
   return 'slave';
 };
@@ -83,6 +88,7 @@ export const getAdoptedDevicesQueryOptions = () =>
   queryOptions({
     queryKey: ['devices', 'adopted'],
     queryFn: getAdoptedDevices,
+    refetchInterval: 5000,
   });
 
 type UseAdoptedDevicesOptions = {

@@ -1,24 +1,15 @@
-import { Cable, LayoutGrid, Puzzle, Settings, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Cable, LayoutGrid, Puzzle, Settings, X, Loader2 } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { z } from 'zod';
 
-import { Button } from '@/components/ui/button';
-import { Form, Input, Select } from '@/components/ui/form';
-import { useNotifications } from '@/components/ui/notifications';
-import { useDeleteCamera } from '@/features/cameras/adopted/api/delete-camera';
-import { useUpdateCamera } from '@/features/cameras/adopted/api/update-camera';
-import { useUpdateCameraStatus } from '@/features/cameras/adopted/api/update-camera-status';
+import { useCameraModelAssignments } from '@/features/cameras/adopted/api/get-camera-model-assignments';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
-import {
-  CameraSourcesEditor,
-  createCameraSource,
-  type CameraSourceDraft,
-} from '@/features/cameras/adopted/components/camera-sources-editor';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
+import { useModels } from '@/features/models/api/get-models';
+import { getModelIcon } from '@/features/models/utils/icons';
 import { cn } from '@/utils/cn';
 
-type DrawerTab = 'overview' | 'sources' | 'settings' | 'plugins';
+export type DrawerTab = 'overview' | 'sources' | 'settings' | 'plugins';
 
 type CameraDetailsDrawerProps = {
   camera: AdoptedCamera | null;
@@ -40,65 +31,30 @@ const statusClass = {
   Error: 'bg-red-500/15 text-red-700',
 } as const;
 
-const settingsSchema = z.object({
-  name: z.string().trim().min(1, 'Required'),
-  location: z.string().trim().min(1, 'Required'),
-  zone: z.string().optional(),
-  department: z.string().optional(),
-  cameraGroup: z.string().optional(),
-  cameraStatus: z.enum(['online', 'offline', 'disconnected']),
-});
-
-type SettingsFields = z.infer<typeof settingsSchema>;
-
-const optionalText = (value?: string): string | null => {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : null;
-};
-
-const toApiStatus = (
-  status: AdoptedCamera['status'] | string,
-): SettingsFields['cameraStatus'] => {
-  const value = status.toLowerCase();
-  if (value === 'online') return 'online';
-  if (value === 'disconnected' || value === 'error') return 'disconnected';
-  return 'offline';
-};
-
-const defaultSourcesForCamera = (
-  camera: AdoptedCamera,
-): CameraSourceDraft[] => [
-  createCameraSource({
-    name: 'High stream',
-    role: 'high',
-    url: camera.rtspUrl?.trim() || `rtsp://192.168.1.10/${camera.id}/high`,
-  }),
-  createCameraSource({
-    name: 'Snapshot',
-    role: 'snapshot',
-    url: `rtsp://192.168.1.10/${camera.id}/snapshot`,
-  }),
-];
-
 export const CameraDetailsDrawer = ({
   camera,
   open,
   onClose,
-  onDeleted,
 }: CameraDetailsDrawerProps) => {
-  const { addNotification } = useNotifications();
   const [tab, setTab] = useState<DrawerTab>('overview');
-  const [sources, setSources] = useState<CameraSourceDraft[]>([]);
-  const updateCamera = useUpdateCamera();
-  const updateStatus = useUpdateCameraStatus();
-  const deleteCamera = useDeleteCamera();
+
+  const { data: allModels = [], isLoading: isLoadingModels } = useModels();
+  const { data: assignments = [], isLoading: isLoadingAssignments } =
+    useCameraModelAssignments({
+      cameraId: camera?.id ?? '',
+      config: { enabled: open && !!camera && tab === 'plugins' } as any,
+    });
+
+  const assignedModelIds = useMemo(() => {
+    return new Set(
+      assignments.filter((a: any) => !a.is_deleted).map((a: any) => a.model_id),
+    );
+  }, [assignments]);
 
   useEffect(() => {
     if (!open || !camera) return;
     setTab('overview');
-    setSources(defaultSourcesForCamera(camera));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when a different camera is opened
-  }, [open, camera?.id]);
+  }, [open, camera]);
 
   useEffect(() => {
     if (!open) return;
@@ -120,53 +76,8 @@ export const CameraDetailsDrawer = ({
   if (!open || !camera) return null;
 
   const now = new Date().toLocaleString();
-  const liveCount = sources.filter((s) => s.role !== 'snapshot').length;
-
-  const saveSources = () => {
-    const incomplete = sources.some((s) => !s.name.trim() || !s.url.trim());
-    const hasLive = sources.some((s) => s.url.trim() && s.role !== 'snapshot');
-
-    if (incomplete) {
-      addNotification({
-        type: 'error',
-        title: 'Sources incomplete',
-        message: 'Each source needs a name and URL.',
-      });
-      return;
-    }
-    if (!hasLive) {
-      addNotification({
-        type: 'error',
-        title: 'Live stream required',
-        message: 'Add at least one live stream (not only snapshot).',
-      });
-      return;
-    }
-
-    const liveSource = sources.find(
-      (source) => source.role !== 'snapshot' && source.url.trim(),
-    );
-
-    updateCamera.mutate({
-      cameraId: camera.id,
-      data: { rtsp_url: liveSource?.url.trim() || null },
-    });
-  };
-
-  const handleDelete = () => {
-    if (!window.confirm(`Delete ${camera.name}?`)) return;
-    deleteCamera.mutate(camera.id, {
-      onSuccess: () => {
-        addNotification({
-          type: 'success',
-          title: 'Camera deleted',
-          message: `${camera.name} was removed.`,
-        });
-        onDeleted?.();
-        onClose();
-      },
-    });
-  };
+  const liveCount = camera.rtspUrl ? 1 : 0;
+  const sourcesCount = liveCount + 1; // plus snapshot
 
   return createPortal(
     <div className="fixed inset-0 z-[100]">
@@ -181,13 +92,13 @@ export const CameraDetailsDrawer = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="camera-drawer-title"
-        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col border-l border-slate-200/80 bg-white shadow-2xl duration-200 animate-in slide-in-from-right"
+        className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-md flex-col border-l border-slate-200/80 bg-white text-slate-900 shadow-2xl duration-200 animate-in slide-in-from-right dark:border-white/10 dark:bg-[#111724] dark:text-slate-100"
       >
-        <div className="shrink-0 border-b border-slate-200/80 bg-slate-50/50">
+        <div className="shrink-0 border-b border-slate-200/80 bg-slate-50/50 dark:border-white/10 dark:bg-[#182030]/50">
           <header className="flex items-center gap-3 px-6 py-4">
             <h2
               id="camera-drawer-title"
-              className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-slate-900"
+              className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-slate-900 dark:text-slate-100"
             >
               {camera.name}
             </h2>
@@ -196,7 +107,7 @@ export const CameraDetailsDrawer = ({
               onClick={onClose}
               title="Close"
               aria-label="Close"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-400 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 active:scale-[0.95]"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-400 shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.95] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300 dark:hover:bg-[#202b40] dark:hover:text-white"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -214,8 +125,8 @@ export const CameraDetailsDrawer = ({
                   className={cn(
                     'flex flex-1 flex-col items-center gap-1.5 px-2 pb-3 pt-1.5 text-xs font-semibold tracking-tight transition-[color,border-color] duration-150',
                     active
-                      ? 'border-b-2 border-slate-900 text-slate-900'
-                      : 'border-b-2 border-transparent text-slate-400 hover:text-slate-700',
+                      ? 'border-b-2 border-[#1b55f5] text-[#1b55f5] dark:text-[#3b82f6]'
+                      : 'border-b-2 border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300',
                   )}
                 >
                   <Icon className="size-4" aria-hidden="true" />
@@ -269,7 +180,7 @@ export const CameraDetailsDrawer = ({
                   </li>
                   <li className="flex items-center justify-between px-4 py-3 text-sm">
                     <span className="text-slate-500">Sources</span>
-                    <strong className="text-slate-900">{sources.length}</strong>
+                    <strong className="text-slate-900">{sourcesCount}</strong>
                   </li>
                   <li className="flex items-center justify-between px-4 py-3 text-sm">
                     <span className="text-slate-500">Live streams</span>
@@ -310,117 +221,171 @@ export const CameraDetailsDrawer = ({
 
           {tab === 'sources' ? (
             <div className="space-y-4">
-              <CameraSourcesEditor sources={sources} onChange={setSources} />
-              <Button type="button" className="w-full" onClick={saveSources}>
-                Save sources
-              </Button>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Configured Sources
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Read-only view of the camera&apos;s active streams.
+                </p>
+              </div>
+
+              <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-slate-900">
+                    High stream
+                  </p>
+                  <span className="rounded border bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                    high
+                  </span>
+                </div>
+                <p className="break-all text-sm text-slate-600">
+                  {camera.rtspUrl || `rtsp://192.168.1.10/${camera.id}/high`}
+                </p>
+              </div>
+
+              <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-slate-900">Snapshot</p>
+                  <span className="rounded border bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                    snapshot
+                  </span>
+                </div>
+                <p className="break-all text-sm text-slate-600">{`rtsp://192.168.1.10/${camera.id}/snapshot`}</p>
+              </div>
             </div>
           ) : null}
 
           {tab === 'settings' ? (
-            <div className="space-y-5">
-              <Form
-                key={camera.id}
-                schema={settingsSchema}
-                options={{
-                  defaultValues: {
-                    name: camera.name,
-                    location: camera.location,
-                    zone: camera.zone,
-                    department: camera.department,
-                    cameraGroup: camera.cameraGroup,
-                    cameraStatus: toApiStatus(
-                      camera.cameraStatus || camera.status,
-                    ),
-                  },
-                }}
-                onSubmit={(values: SettingsFields) => {
-                  updateCamera.mutate(
-                    {
-                      cameraId: camera.id,
-                      data: {
-                        camera_name: values.name.trim(),
-                        location: values.location.trim(),
-                        zone: optionalText(values.zone),
-                        department: optionalText(values.department),
-                        camera_group: optionalText(values.cameraGroup),
-                      },
-                    },
-                    {
-                      onSuccess: () => {
-                        updateStatus.mutate({
-                          cameraId: camera.id,
-                          cameraStatus: values.cameraStatus,
-                        });
-                      },
-                    },
-                  );
-                }}
-              >
-                {({ register, formState }) => (
-                  <div className="space-y-4">
-                    <Input
-                      label="Name"
-                      error={formState.errors['name']}
-                      registration={register('name')}
-                    />
-                    <Input
-                      label="Location"
-                      error={formState.errors['location']}
-                      registration={register('location')}
-                    />
-                    <Input
-                      label="Zone"
-                      error={formState.errors['zone']}
-                      registration={register('zone')}
-                    />
-                    <Input
-                      label="Department"
-                      error={formState.errors['department']}
-                      registration={register('department')}
-                    />
-                    <Input
-                      label="Camera group"
-                      error={formState.errors['cameraGroup']}
-                      registration={register('cameraGroup')}
-                    />
-                    <Select
-                      label="Status"
-                      error={formState.errors['cameraStatus']}
-                      registration={register('cameraStatus')}
-                      options={[
-                        { label: 'online', value: 'online' },
-                        { label: 'offline', value: 'offline' },
-                        { label: 'disconnected', value: 'disconnected' },
-                      ]}
-                    />
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      isLoading={
-                        updateCamera.isPending || updateStatus.isPending
-                      }
-                    >
-                      Save settings
-                    </Button>
-                  </div>
-                )}
-              </Form>
-              <Button
-                type="button"
-                variant="destructive"
-                className="w-full"
-                isLoading={deleteCamera.isPending}
-                onClick={handleDelete}
-              >
-                Delete camera
-              </Button>
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Camera Details
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Read-only view of the camera&apos;s settings. Edit these in
+                  the Edit Camera page.
+                </p>
+              </div>
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Name
+                  </span>
+                  <strong className="text-slate-900">{camera.name}</strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Status
+                  </span>
+                  <strong className="text-slate-900">
+                    {camera.cameraStatus || camera.status}
+                  </strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Location
+                  </span>
+                  <strong className="text-slate-900">
+                    {camera.location || '—'}
+                  </strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Zone
+                  </span>
+                  <strong className="text-slate-900">
+                    {camera.zone || '—'}
+                  </strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Department
+                  </span>
+                  <strong className="text-slate-900">
+                    {camera.department || '—'}
+                  </strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Group
+                  </span>
+                  <strong className="text-slate-900">
+                    {camera.cameraGroup || '—'}
+                  </strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Device Link
+                  </span>
+                  <strong className="break-all font-mono text-xs text-slate-900">
+                    {camera.companyDeviceId || '—'}
+                  </strong>
+                </li>
+              </ul>
             </div>
           ) : null}
+
           {tab === 'plugins' ? (
-            <p className="text-sm text-slate-600">
-              Plugins for this camera will go here.
-            </p>
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Assigned Models
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Read-only view of the AI models running on this camera.
+                </p>
+              </div>
+
+              {isLoadingModels || isLoadingAssignments ? (
+                <div className="flex items-center justify-center py-10">
+                  <Loader2 className="size-5 animate-spin text-slate-400" />
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3">
+                  {allModels
+                    .filter((model) => assignedModelIds.has(model.model_id))
+                    .map((model) => {
+                      const Icon = getModelIcon(model.model_name);
+
+                      return (
+                        <div
+                          key={model.model_id}
+                          className="relative flex w-full items-start gap-4 rounded-xl border border-slate-200 bg-white p-4 text-left transition-all"
+                        >
+                          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 p-2 text-slate-600 shadow-sm">
+                            <Icon className="size-6" aria-hidden="true" />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-slate-900">
+                              {model.model_name}
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                Confidence:{' '}
+                                {(model.confidence_threshold * 100).toFixed(0)}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                  {assignedModelIds.size === 0 && (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-8 text-center">
+                      <Puzzle className="mx-auto mb-2 size-6 text-slate-400" />
+                      <p className="text-sm font-medium text-slate-500">
+                        No models assigned
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Use the Edit Camera menu to assign models.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           ) : null}
         </div>
       </aside>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import { useCountries } from '@/features/company-address/api/get-countries';
 import { useStatesByCountry } from '@/features/company-address/api/get-states';
 import {
@@ -35,7 +35,7 @@ export const AddressSettings = ({ addressId }: AddressSettingsProps) => {
     );
   }
 
-  if (addressQuery.isLoading) return <Spinner />;
+  if (addressQuery.isLoading) return <SettingsFormSkeleton fields={5} />;
   if (!address) {
     return <p className="text-sm text-slate-500">Address not found.</p>;
   }
@@ -70,6 +70,7 @@ export const AddressSettings = ({ addressId }: AddressSettingsProps) => {
       <h2 className="text-sm font-semibold text-slate-900">Address</h2>
       <select
         name="country_id"
+        aria-label="Country"
         value={countryId}
         onChange={(e) => setCountryId(e.target.value)}
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
@@ -82,6 +83,7 @@ export const AddressSettings = ({ addressId }: AddressSettingsProps) => {
       </select>
       <select
         name="state_id"
+        aria-label="State or region"
         defaultValue={String(address.state_id)}
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
       >
@@ -95,36 +97,42 @@ export const AddressSettings = ({ addressId }: AddressSettingsProps) => {
         name="city"
         defaultValue={address.city}
         placeholder="City"
+        aria-label="City"
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
       />
       <input
         name="area"
         defaultValue={address.area ?? ''}
         placeholder="Area"
+        aria-label="Area"
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
       />
       <input
         name="locality"
         defaultValue={address.locality ?? ''}
         placeholder="Locality"
+        aria-label="Locality"
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
       />
       <input
         name="landmark"
         defaultValue={address.landmark ?? ''}
         placeholder="Landmark"
+        aria-label="Landmark"
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
       />
       <input
         name="street"
         defaultValue={address.street ?? ''}
         placeholder="Street"
+        aria-label="Street address"
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
       />
       <input
         name="postal_code"
         defaultValue={address.postal_code ?? ''}
         placeholder="Postal code"
+        aria-label="Postal code"
         className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
       />
       <div className="grid gap-2 sm:grid-cols-2">
@@ -132,12 +140,14 @@ export const AddressSettings = ({ addressId }: AddressSettingsProps) => {
           name="latitude"
           defaultValue={address.latitude ?? ''}
           placeholder="Latitude"
+          aria-label="Latitude coordinate"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
         <input
           name="longitude"
           defaultValue={address.longitude ?? ''}
           placeholder="Longitude"
+          aria-label="Longitude coordinate"
           className="h-9 rounded-md border border-slate-200 px-3 text-sm"
         />
       </div>

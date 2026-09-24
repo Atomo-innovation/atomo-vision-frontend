@@ -15,7 +15,7 @@ export type MockAdoptedCamera = {
   error_message?: string;
 };
 
-export type MockDiscoveredCamera = {
+type MockDiscoveredCamera = {
   id: string;
   name: string;
   manufacturer: string;
@@ -25,7 +25,7 @@ export type MockDiscoveredCamera = {
   hidden: boolean;
 };
 
-export type MockCameraEvent = {
+type MockCameraEvent = {
   id: string;
   camera_id: string;
   camera_name: string;

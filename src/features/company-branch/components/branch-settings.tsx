@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   useBranches,
   useDeleteBranch,
@@ -55,28 +56,33 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
         <input
           name="branchName"
           placeholder="Branch name"
+          aria-label="Branch name"
           className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
         />
         <div className="grid gap-2 sm:grid-cols-2">
           <input
             name="branchContactPersonName"
             placeholder="Contact name"
+            aria-label="Contact name"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
           <input
             name="branchContactPersonEmail"
             type="email"
             placeholder="Contact email"
+            aria-label="Contact email"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
           <input
             name="branchContactPersonPhone"
             placeholder="Contact phone"
+            aria-label="Contact phone"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
           <input
             name="branchContactPersonDesignation"
             placeholder="Contact designation"
+            aria-label="Contact designation"
             className="h-9 rounded-md border border-slate-200 px-3 text-sm"
           />
         </div>
@@ -87,94 +93,108 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-sm font-semibold text-slate-900">Branches</h2>
-        <ul className="mt-3 space-y-4">
-          {(branchesQuery.data ?? []).map((branch) => (
-            <li
-              key={branch.branch_id}
-              className="rounded-lg border border-slate-100 p-3"
-            >
-              <form
-                className="space-y-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const value = (name: string) =>
-                    (form.elements.namedItem(name) as HTMLInputElement).value;
-                  updateBranch.mutate({
-                    branchId: branch.branch_id,
-                    data: {
-                      branch_name: value('branch_name'),
-                      branch_contact_person_name: value(
-                        'branch_contact_person_name',
-                      ),
-                      branch_contact_person_email: value(
-                        'branch_contact_person_email',
-                      ),
-                      branch_contact_person_mobile_no: value(
-                        'branch_contact_person_mobile_no',
-                      ),
-                      branch_contact_person_designation: value(
-                        'branch_contact_person_designation',
-                      ),
-                    },
-                  });
-                }}
+        {branchesQuery.isLoading ? (
+          <div className="mt-3 space-y-3">
+            <Skeleton height={80} borderRadius={8} />
+            <Skeleton height={80} borderRadius={8} />
+          </div>
+        ) : (
+          <ul className="mt-3 space-y-4">
+            {(branchesQuery.data ?? []).map((branch) => (
+              <li
+                key={branch.branch_id}
+                className="rounded-lg border border-slate-100 p-3"
               >
-                <input
-                  name="branch_name"
-                  defaultValue={branch.branch_name}
-                  className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
-                />
-                <div className="grid gap-2 sm:grid-cols-2">
+                <form
+                  className="space-y-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    const value = (name: string) =>
+                      (form.elements.namedItem(name) as HTMLInputElement).value;
+                    updateBranch.mutate({
+                      branchId: branch.branch_id,
+                      data: {
+                        branch_name: value('branch_name'),
+                        branch_contact_person_name: value(
+                          'branch_contact_person_name',
+                        ),
+                        branch_contact_person_email: value(
+                          'branch_contact_person_email',
+                        ),
+                        branch_contact_person_mobile_no: value(
+                          'branch_contact_person_mobile_no',
+                        ),
+                        branch_contact_person_designation: value(
+                          'branch_contact_person_designation',
+                        ),
+                      },
+                    });
+                  }}
+                >
                   <input
-                    name="branch_contact_person_name"
-                    defaultValue={branch.branch_contact_person_name ?? ''}
-                    placeholder="Contact name"
-                    className="h-9 rounded-md border border-slate-200 px-3 text-sm"
+                    name="branch_name"
+                    defaultValue={branch.branch_name}
+                    aria-label="Edit branch name"
+                    className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm"
                   />
-                  <input
-                    name="branch_contact_person_email"
-                    defaultValue={branch.branch_contact_person_email ?? ''}
-                    placeholder="Contact email"
-                    className="h-9 rounded-md border border-slate-200 px-3 text-sm"
-                  />
-                  <input
-                    name="branch_contact_person_mobile_no"
-                    defaultValue={branch.branch_contact_person_mobile_no ?? ''}
-                    placeholder="Contact phone"
-                    className="h-9 rounded-md border border-slate-200 px-3 text-sm"
-                  />
-                  <input
-                    name="branch_contact_person_designation"
-                    defaultValue={
-                      branch.branch_contact_person_designation ?? ''
-                    }
-                    placeholder="Contact designation"
-                    className="h-9 rounded-md border border-slate-200 px-3 text-sm"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="submit" size="sm" variant="outline">
-                    Save
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => {
-                      if (!window.confirm(`Delete ${branch.branch_name}?`)) {
-                        return;
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input
+                      name="branch_contact_person_name"
+                      defaultValue={branch.branch_contact_person_name ?? ''}
+                      placeholder="Contact name"
+                      aria-label="Edit contact name"
+                      className="h-9 rounded-md border border-slate-200 px-3 text-sm"
+                    />
+                    <input
+                      name="branch_contact_person_email"
+                      defaultValue={branch.branch_contact_person_email ?? ''}
+                      placeholder="Contact email"
+                      aria-label="Edit contact email"
+                      className="h-9 rounded-md border border-slate-200 px-3 text-sm"
+                    />
+                    <input
+                      name="branch_contact_person_mobile_no"
+                      defaultValue={
+                        branch.branch_contact_person_mobile_no ?? ''
                       }
-                      deleteBranch.mutate(branch.branch_id);
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </form>
-            </li>
-          ))}
-        </ul>
+                      placeholder="Contact phone"
+                      aria-label="Edit contact phone"
+                      className="h-9 rounded-md border border-slate-200 px-3 text-sm"
+                    />
+                    <input
+                      name="branch_contact_person_designation"
+                      defaultValue={
+                        branch.branch_contact_person_designation ?? ''
+                      }
+                      placeholder="Contact designation"
+                      aria-label="Edit contact designation"
+                      className="h-9 rounded-md border border-slate-200 px-3 text-sm"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" size="sm" variant="outline">
+                      Save
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        if (!window.confirm(`Delete ${branch.branch_name}?`)) {
+                          return;
+                        }
+                        deleteBranch.mutate(branch.branch_id);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

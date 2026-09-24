@@ -19,7 +19,7 @@ const unwrapList = (
     | { data?: DeviceCameraAssignmentDto[] },
 ) => (Array.isArray(response) ? response : response.data ?? []);
 
-export type AssignmentCameraOption = {
+type AssignmentCameraOption = {
   id: string;
   name: string;
 };

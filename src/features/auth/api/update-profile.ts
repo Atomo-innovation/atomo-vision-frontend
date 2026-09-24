@@ -4,7 +4,7 @@ import { getUser } from '@/features/auth/api/get-user';
 import { api } from '@/lib/api-client';
 import { User } from '@/types/api';
 
-export type UpdateProfileInput = {
+type UpdateProfileInput = {
   name?: string;
   email?: string;
 };

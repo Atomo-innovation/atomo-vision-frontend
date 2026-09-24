@@ -37,9 +37,9 @@ FROM nginx:1.27-alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
-EXPOSE 80
+EXPOSE 80 81
 
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
-    CMD wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || exit 1
+    CMD wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || wget -qO- http://127.0.0.1:81/ >/dev/null 2>&1 || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

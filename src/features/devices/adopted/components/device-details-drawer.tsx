@@ -14,7 +14,11 @@ import {
 } from '@/features/devices/adopted/api/device-actions';
 import { useDeviceBranches } from '@/features/devices/adopted/api/get-device-branches';
 import { useUpdateDevice } from '@/features/devices/adopted/api/update-device';
-import type { AdoptedDevice } from '@/features/devices/adopted/components/adopted-devices';
+import {
+  type AdoptedDevice,
+  isMasterDevice,
+} from '@/features/devices/adopted/components/adopted-devices';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { cn } from '@/utils/cn';
 
 type DrawerTab = 'overview' | 'settings' | 'plugins';
@@ -80,6 +84,10 @@ export const DeviceDetailsDrawer = ({
     companyId: device?.companyId ?? '',
   });
   const [branchId, setBranchId] = useState(device?.branchId ?? '');
+
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const isCurrentNodeMaster =
+    (roleStatus?.role || '').toLowerCase().trim() === 'master';
 
   useEffect(() => {
     if (!open || !device) return;
@@ -379,28 +387,30 @@ export const DeviceDetailsDrawer = ({
                 </Button>
               </div>
 
-              <Button
-                type="button"
-                variant="destructive"
-                className="w-full"
-                isLoading={deleteDevice.isPending}
-                onClick={() => {
-                  if (!window.confirm(`Delete ${device.name}?`)) return;
-                  deleteDevice.mutate(device.id, {
-                    onSuccess: () => {
-                      addNotification({
-                        type: 'success',
-                        title: 'Device deleted',
-                        message: `${device.name} was removed.`,
-                      });
-                      onDeleted?.();
-                      onClose();
-                    },
-                  });
-                }}
-              >
-                Delete device
-              </Button>
+              {isCurrentNodeMaster && !isMasterDevice(device) && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="w-full"
+                  isLoading={deleteDevice.isPending}
+                  onClick={() => {
+                    if (!window.confirm(`Delete ${device.name}?`)) return;
+                    deleteDevice.mutate(device.id, {
+                      onSuccess: () => {
+                        addNotification({
+                          type: 'success',
+                          title: 'Device deleted',
+                          message: `${device.name} was removed.`,
+                        });
+                        onDeleted?.();
+                        onClose();
+                      },
+                    });
+                  }}
+                >
+                  Delete device
+                </Button>
+              )}
             </div>
           ) : null}
           {tab === 'plugins' ? (

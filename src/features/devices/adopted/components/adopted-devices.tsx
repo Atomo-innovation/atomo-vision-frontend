@@ -1,6 +1,8 @@
 import { Eye, MoreHorizontal, Trash2 } from 'lucide-react';
+import React from 'react';
 
 import { Button } from '@/components/ui/button';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { cn } from '@/utils/cn';
 
 export type DeviceRole = 'standalone' | 'master' | 'slave';
@@ -36,15 +38,22 @@ type AdoptedDevicesProps = {
   onOpenDevice: (device: AdoptedDevice) => void;
   onAdd: () => void;
   onDelete: (device: AdoptedDevice) => void;
-  title?: string;
-  description?: string;
 };
 
 const statusClass: Record<DeviceStatus, string> = {
-  Active: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  Inactive: 'bg-slate-100 text-slate-600 ring-slate-500/20',
-  Maintenance: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-  offline: 'bg-red-50 text-red-700 ring-red-600/20',
+  Active:
+    'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20 dark:ring-emerald-500/30',
+  Inactive:
+    'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 ring-slate-500/20',
+  Maintenance:
+    'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 ring-amber-600/20 dark:ring-amber-500/30',
+  offline:
+    'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 ring-red-600/20 dark:ring-red-500/30',
+};
+
+export const isMasterDevice = (device?: AdoptedDevice | null): boolean => {
+  if (!device) return false;
+  return (device.deviceRole || '').toLowerCase().trim() === 'master';
 };
 
 export const AdoptedDevices = ({
@@ -55,21 +64,23 @@ export const AdoptedDevices = ({
   onOpenDevice,
   onAdd,
   onDelete,
-  title = "Adopted Devices",
-  description = "List of added devices.",
 }: AdoptedDevicesProps) => {
   const selectedDevice =
     devices.find((device) => device.id === selectedId) ?? null;
+
+  const { data: roleStatus } = useDeviceRoleStatus();
+  const isCurrentNodeMaster =
+    (roleStatus?.role || '').toLowerCase().trim() === 'master';
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
-            {title}
+            Adopted Devices
           </h2>
           <p className="mt-0.5 text-sm text-slate-600">
-            {description}
+            List of added devices.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -86,16 +97,24 @@ export const AdoptedDevices = ({
           <Button type="button" onClick={onAdd}>
             + Add Device
           </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={!selectedDevice}
-            onClick={() => {
-              if (selectedDevice) onDelete(selectedDevice);
-            }}
-          >
-            Delete
-          </Button>
+          {isCurrentNodeMaster && (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!selectedDevice || isMasterDevice(selectedDevice)}
+              title={
+                isMasterDevice(selectedDevice)
+                  ? 'Master device cannot be deleted'
+                  : undefined
+              }
+              onClick={() => {
+                if (selectedDevice && !isMasterDevice(selectedDevice))
+                  onDelete(selectedDevice);
+              }}
+            >
+              Delete
+            </Button>
+          )}
         </div>
       </header>
 
@@ -175,19 +194,21 @@ export const AdoptedDevices = ({
                       >
                         <Eye className="size-4" aria-hidden="true" />
                       </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        title="Delete"
-                        aria-label={`Delete ${device.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(device);
-                        }}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </Button>
+                      {isCurrentNodeMaster && !isMasterDevice(device) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Delete"
+                          aria-label={`Delete ${device.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(device);
+                          }}
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"
@@ -211,9 +232,11 @@ export const AdoptedDevices = ({
         </table>
       </div>
 
-      <footer className="border-t border-slate-200 px-5 py-3 text-sm text-slate-500">
+      <footer className="border-t border-slate-200 bg-slate-50/60 px-5 py-3 text-xs text-slate-500 dark:border-white/10 dark:bg-[#182030]/60 dark:text-slate-400">
         Showing 1 to {devices.length} of {devices.length} devices
       </footer>
     </section>
   );
 };
+
+AdoptedDevices.displayName = 'AdoptedDevices';

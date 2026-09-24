@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 import { CompanyBranch, CompanyBranchCreatePayload } from '@/types/api';
 
-export type RegisterBranchInput = {
+type RegisterBranchInput = {
   companyId: string;
   branchName: string;
   branchContactPersonName: string;

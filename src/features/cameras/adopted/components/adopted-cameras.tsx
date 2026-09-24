@@ -10,6 +10,7 @@ import {
   type ViewModeOption,
 } from '@/features/cameras/common/components/camera-filter-bar';
 import { CameraMatrixGrid } from '@/features/cameras/matrix/components/camera-matrix-grid';
+import { useDebounce } from '@/hooks/use-debounce';
 import { cn } from '@/utils/cn';
 
 export type CameraStatus = 'Online' | 'Connecting' | 'Error';
@@ -65,6 +66,7 @@ export const AdoptedCameras = ({
 }: AdoptedCamerasProps) => {
   const [viewMode, setViewMode] = useState<ViewModeOption>('grid');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('All');
   const [groupBy, setGroupBy] = useState<GroupByOption>('none');
 
@@ -91,7 +93,7 @@ export const AdoptedCameras = ({
   }, [cameras]);
 
   const filteredCameras = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     return cameras.filter((cam) => {
       if (statusFilter !== 'All' && cam.status !== statusFilter) {
         return false;
@@ -122,7 +124,7 @@ export const AdoptedCameras = ({
       }
       return true;
     });
-  }, [cameras, statusFilter, searchQuery]);
+  }, [cameras, statusFilter, debouncedSearchQuery]);
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

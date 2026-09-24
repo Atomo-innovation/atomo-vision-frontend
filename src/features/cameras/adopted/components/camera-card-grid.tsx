@@ -71,12 +71,15 @@ const CameraCardGridComponent: React.FC<CameraCardGridProps> = ({
 
   if (cameras.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#111827] py-14 text-center text-white">
-        <Tv className="size-10 text-slate-500" aria-hidden="true" />
-        <p className="mt-3 text-sm font-semibold text-slate-200">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white py-14 text-center text-slate-900 shadow-sm dark:border-white/10 dark:bg-[#111724] dark:text-white">
+        <Tv
+          className="size-10 text-slate-400 dark:text-slate-500"
+          aria-hidden="true"
+        />
+        <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">
           No matching cameras
         </p>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Try adjusting your search query or status filter.
         </p>
       </div>

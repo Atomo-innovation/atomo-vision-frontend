@@ -4,22 +4,24 @@
  * Form always starts empty (no older values shown when revisiting).
  */
 
-import { useEffect, useRef } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { FieldWrapper } from '@/components/ui/form/field-wrapper';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
-import { useCompany, useUpdateCompany } from '@/features/company/api/manage-company';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
+import {
+  useCompanies,
+  useCompany,
+  useUpdateCompany,
+} from '@/features/company/api/manage-company';
 import { useRegisterCompany } from '@/features/company/api/register-company';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
+import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 import { Company } from '@/types/api';
 
 const companySchema = z.object({
@@ -75,22 +77,24 @@ type CompanyFormProps = {
 
 export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
   const { addNotification } = useNotifications();
-  const resetRef = useRef<UseFormReturn<CompanyFormInput>['reset'] | null>(
-    null,
-  );
 
   const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
   const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
 
-  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
-  const masterIp = masters?.[0]?.ip;
+  const { data: masters, isLoading: isLoadingMasters } =
+    useDiscoverMasters(isSlave);
+  const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
 
-  const masterDeviceName = masters && masters.length > 0 ? masters[0].device_name : null;
+  const masterDeviceName =
+    roleStatus?.device_name ||
+    (masters && masters.length > 0 ? masters[0].device_name : null);
 
   const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
     queryKey: ['master-config', masterIp, masterDeviceName],
     queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`);
+      const res = await axios.get(
+        `http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`,
+      );
       return res.data;
     },
     enabled: isSlave && !!masterIp && !!masterDeviceName,
@@ -99,38 +103,37 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
 
   const masterCompanyId = masterConfig?.company_id;
 
-  const { data: exactMasterCompany, isLoading: isLoadingExactMasterCompany } = useQuery({
-    queryKey: ['exact-master-company', masterIp, masterCompanyId],
-    queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/companies/${masterCompanyId}`);
-      return (res.data?.data || res.data) as Company;
-    },
-    enabled: isSlave && !!masterIp && !!masterCompanyId,
-    refetchInterval: isSlave ? 3000 : false,
-  });
+  const { data: exactMasterCompany, isLoading: isLoadingExactMasterCompany } =
+    useQuery({
+      queryKey: ['exact-master-company', masterIp, masterCompanyId],
+      queryFn: async () => {
+        const res = await axios.get(
+          `http://${masterIp}:8000/v1/companies/${masterCompanyId}`,
+        );
+        return (res.data?.data || res.data) as Company;
+      },
+      enabled: isSlave && !!masterIp && !!masterCompanyId,
+      refetchInterval: isSlave ? 3000 : false,
+    });
+
+  const { data: companies, isLoading: isLoadingCompanies } = useCompanies();
+  const existingCompany = companies?.[0];
 
   const setupState = readSetupState();
-  let companyId = setupState.company?.companyId;
+  const matchedCompany = companies?.find(
+    (c) => String(c.company_id) === setupState.company?.companyId,
+  );
+  const activeCompany = matchedCompany || existingCompany;
+  const companyId = activeCompany ? String(activeCompany.company_id) : '';
   const deviceId = setupState.device?.deviceId;
 
   const { data: localCompanyData, isLoading: isLoadingCompany } = useCompany(
-    (!isSlave && companyId) ? companyId : '',
+    !isSlave && companyId ? companyId : '',
   );
 
-  const displayedCompany = isSlave ? exactMasterCompany : localCompanyData;
-
-  useEffect(() => {
-    if (displayedCompany) {
-      resetRef.current?.({
-        companyName: displayedCompany.company_name,
-        companyDescription: displayedCompany.company_description || '',
-        contactPersonName: displayedCompany.contact_person_name || '',
-        contactPersonDesignation: displayedCompany.contact_person_designation || '',
-        contactPersonEmail: displayedCompany.contact_person_email || '',
-        contactPersonMobile: displayedCompany.contact_person_mobile_no || '',
-      });
-    }
-  }, [displayedCompany]);
+  const displayedCompany = isSlave
+    ? exactMasterCompany
+    : localCompanyData || activeCompany;
 
   const updateCompany = useUpdateCompany();
 
@@ -149,8 +152,6 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
           },
         });
 
-        resetRef.current?.(emptyCompany);
-
         addNotification({
           type: 'success',
           title: 'Company registered',
@@ -164,14 +165,14 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
 
   if (
     isLoadingRole ||
-    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingExactMasterCompany)) ||
+    isLoadingCompanies ||
+    (isSlave &&
+      (isLoadingMasters ||
+        isLoadingMasterConfig ||
+        isLoadingExactMasterCompany)) ||
     (!isSlave && companyId && isLoadingCompany)
   ) {
-    return (
-      <div className="flex h-48 items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <SettingsFormSkeleton fields={5} />;
   }
 
   const isPending = registerCompany.isPending || updateCompany.isPending;
@@ -192,23 +193,30 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 companyName: displayedCompany?.company_name || '',
                 companyDescription: displayedCompany?.company_description || '',
                 contactPersonName: displayedCompany?.contact_person_name || '',
-                contactPersonDesignation: displayedCompany?.contact_person_designation || '',
-                contactPersonEmail: displayedCompany?.contact_person_email || '',
-                contactPersonMobile: displayedCompany?.contact_person_mobile_no || '',
+                contactPersonDesignation:
+                  displayedCompany?.contact_person_designation || '',
+                contactPersonEmail:
+                  displayedCompany?.contact_person_email || '',
+                contactPersonMobile:
+                  displayedCompany?.contact_person_mobile_no || '',
               },
             });
             onSuccess();
             return;
           }
 
+          const targetCompanyId =
+            !isSlave && activeCompany ? String(activeCompany.company_id) : '';
           const isSameCompany =
-            values.companyName ===
-            (displayedCompany?.company_name || setupState.company?.companyName);
+            Boolean(targetCompanyId) &&
+            (values.companyName === displayedCompany?.company_name ||
+              values.companyName === setupState.company?.companyName ||
+              values.companyName === existingCompany?.company_name);
 
-          if (companyId && isSameCompany) {
+          if (targetCompanyId && isSameCompany) {
             updateCompany.mutate(
               {
-                companyId,
+                companyId: targetCompanyId,
                 data: {
                   company_name: values.companyName,
                   company_description: values.companyDescription,
@@ -223,7 +231,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 onSuccess: (company) => {
                   completeSetupStep('company', {
                     company: {
-                      companyId: String(company.company_id),
+                      companyId: String(company.company_id || targetCompanyId),
                       companyName: values.companyName,
                       companyDescription: values.companyDescription,
                       contactPersonName: values.contactPersonName,
@@ -236,10 +244,15 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                   addNotification({
                     type: 'success',
                     title: 'Company updated',
-                    message: 'Company updated successfully.',
+                    message: 'Company saved successfully.',
                   });
 
                   onSuccess();
+                },
+                onError: (err: any) => {
+                  if (err?.response?.status === 404) {
+                    registerCompany.mutate({ ...values, deviceId });
+                  }
                 },
               },
             );
@@ -249,11 +262,21 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
         }}
         options={{
           defaultValues: emptyCompany,
+          values: displayedCompany
+            ? {
+                companyName: displayedCompany.company_name,
+                companyDescription: displayedCompany.company_description || '',
+                contactPersonName: displayedCompany.contact_person_name || '',
+                contactPersonDesignation:
+                  displayedCompany.contact_person_designation || '',
+                contactPersonEmail: displayedCompany.contact_person_email || '',
+                contactPersonMobile:
+                  displayedCompany.contact_person_mobile_no || '',
+              }
+            : undefined,
         }}
       >
-        {({ register, formState, reset }) => {
-          resetRef.current = reset;
-
+        {({ register, formState }) => {
           return (
             <div className="space-y-4">
               <Input

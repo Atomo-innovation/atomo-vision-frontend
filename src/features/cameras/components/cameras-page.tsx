@@ -1,9 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Server, Trash2, X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
+import {
+  CameraGridSkeleton,
+  DeviceTableSkeleton,
+} from '@/components/ui/skeleton';
 import { useAddCamera } from '@/features/cameras/add/api/add-camera';
 import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { AddCameraDialog } from '@/features/cameras/add/components/add-camera-dialog';
@@ -25,6 +29,9 @@ import {
   DiscoverCameras,
   type DiscoveredCamera,
 } from '@/features/cameras/discover/components/discover-cameras';
+import { EditCameraDialog } from '@/features/cameras/edit/components/edit-camera-dialog';
+import type { EditCameraInput } from '@/features/cameras/edit/components/edit-camera-form';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 
 const formatElapsed = (seconds: number) => {
@@ -36,6 +43,7 @@ const formatElapsed = (seconds: number) => {
 
 export const CamerasPage: React.FC = () => {
   const { addNotification } = useNotifications();
+  const queryClient = useQueryClient();
   const devicesQuery = useCameraDevices();
   const cameraDevices = useMemo(
     () => devicesQuery.data ?? [],
@@ -64,6 +72,7 @@ export const CamerasPage: React.FC = () => {
   );
   const [selectedRoom, setSelectedRoom] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   // Multi-Select Checkbox State
   const [selectedCameraIds, setSelectedCameraIds] = useState<Set<string>>(
@@ -76,6 +85,9 @@ export const CamerasPage: React.FC = () => {
   const [detailsCamera, setDetailsCamera] = useState<AdoptedCamera | null>(
     null,
   );
+
+  const [editCamera, setEditCamera] = useState<AdoptedCamera | null>(null);
+
   const [addOpen, setAddOpen] = useState(false);
   const [devices, setDevices] = useState<DiscoveredCamera[]>([]);
   const [showHidden, setShowHidden] = useState(false);
@@ -128,7 +140,7 @@ export const CamerasPage: React.FC = () => {
 
   // Filtered cameras based on search and room
   const filteredCameras = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     return rawCameras.filter((cam) => {
       // Room Filter
       if (selectedRoom) {
@@ -162,7 +174,7 @@ export const CamerasPage: React.FC = () => {
 
       return true;
     });
-  }, [rawCameras, selectedRoom, searchQuery]);
+  }, [rawCameras, selectedRoom, debouncedSearchQuery]);
 
   // Counts for status
   const onlineCount = useMemo(
@@ -231,6 +243,15 @@ export const CamerasPage: React.FC = () => {
     } finally {
       setIsBatchDeleting(false);
     }
+  };
+
+  // Single Info/Edit Execution
+  const handleOpenInfo = (camera: AdoptedCamera) => {
+    setDetailsCamera(camera);
+  };
+
+  const handleOpenEdit = (camera: AdoptedCamera) => {
+    setEditCamera(camera);
   };
 
   // Single Delete Execution
@@ -315,21 +336,184 @@ export const CamerasPage: React.FC = () => {
 
   const handleSave = (values: AddCameraInput) => {
     addCamera.mutate(values, {
-      onSuccess: (camera) => {
-        addNotification({
-          type: 'success',
-          title: 'Camera saved',
-          message: `${camera.name} was added successfully.`,
-        });
+      onSuccess: async (camera) => {
+        // Chain model assignments if any selected
+        if (values.selectedModelIds.length > 0) {
+          try {
+            const { assignModelsToCamera } = await import(
+              '@/features/cameras/add/api/assign-models-to-camera'
+            );
+            const result = await assignModelsToCamera(
+              camera.id,
+              values.selectedModelIds,
+              values.companyDeviceId,
+            );
+
+            if (result.failed.length > 0 && result.succeeded.length > 0) {
+              addNotification({
+                type: 'success',
+                title: 'Camera saved',
+                message: `${camera.name} was added with ${result.succeeded.length} model(s) assigned.`,
+              });
+              addNotification({
+                type: 'warning',
+                title: 'Some models failed',
+                message: `${result.failed.length} model assignment(s) failed. You can assign them later.`,
+              });
+            } else if (result.failed.length > 0) {
+              addNotification({
+                type: 'success',
+                title: 'Camera saved',
+                message: `${camera.name} was added but model assignments failed. You can assign them later.`,
+              });
+            } else {
+              addNotification({
+                type: 'success',
+                title: 'Camera saved',
+                message: `${camera.name} was added with ${result.succeeded.length} model(s) assigned.`,
+              });
+            }
+          } catch {
+            addNotification({
+              type: 'success',
+              title: 'Camera saved',
+              message: `${camera.name} was added but model assignments could not be processed.`,
+            });
+          }
+        } else {
+          addNotification({
+            type: 'success',
+            title: 'Camera saved',
+            message: `${camera.name} was added successfully.`,
+          });
+        }
+
         setAddOpen(false);
       },
     });
   };
 
+  const handleEditSave = async (values: EditCameraInput) => {
+    if (!editCamera) return;
+
+    try {
+      const { updateCamera } = await import(
+        '@/features/cameras/adopted/api/update-camera'
+      );
+      const { updateCameraStatus } = await import(
+        '@/features/cameras/adopted/api/update-camera-status'
+      );
+      const { assignModelsToCamera } = await import(
+        '@/features/cameras/add/api/assign-models-to-camera'
+      );
+      const { getCameraModelAssignments } = await import(
+        '@/features/cameras/adopted/api/get-camera-model-assignments'
+      );
+      const { deleteCameraModelAssignment } = await import(
+        '@/features/cameras/adopted/api/delete-camera-model-assignment'
+      );
+
+      const highStream = values.sources.find((s) => s.role === 'high');
+
+      await updateCamera({
+        cameraId: editCamera.id,
+        data: {
+          camera_name: values.name,
+          location: values.location,
+          zone: values.zone,
+          department: values.department,
+          camera_group: values.cameraGroup,
+          rtsp_url: highStream?.url || '',
+        },
+      });
+
+      if (
+        values.cameraStatus !==
+        (editCamera.cameraStatus || editCamera.status)?.toLowerCase()
+      ) {
+        await updateCameraStatus({
+          cameraId: editCamera.id,
+          cameraStatus: values.cameraStatus,
+        });
+      }
+
+      // Handle model assignments diff
+      const existingAssignments = await getCameraModelAssignments(
+        editCamera.id,
+      );
+      const existingModelIds = new Set(
+        existingAssignments.map((a: any) => a.model_id),
+      );
+      const targetModelIds = new Set(values.selectedModelIds);
+
+      const modelsToAssign = values.selectedModelIds.filter(
+        (id) => !existingModelIds.has(id),
+      );
+      const assignmentsToDelete = existingAssignments.filter(
+        (a: any) => !targetModelIds.has(a.model_id),
+      );
+
+      if (modelsToAssign.length > 0) {
+        const assignResult = await assignModelsToCamera(
+          editCamera.id,
+          modelsToAssign,
+          values.companyDeviceId,
+        );
+        if (assignResult.failed.length > 0) {
+          throw new Error(
+            `Failed to assign models: ${assignResult.failed.map((f) => f.error).join(', ')}`,
+          );
+        }
+      }
+
+      for (const assignment of assignmentsToDelete) {
+        await deleteCameraModelAssignment(assignment.camera_model_assign_id);
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['adopted-cameras'] });
+      queryClient.invalidateQueries({
+        queryKey: ['camera-model-assignments', editCamera.id],
+      });
+
+      addNotification({
+        type: 'success',
+        title: 'Camera updated',
+        message: `${values.name} was successfully updated.`,
+      });
+      setEditCamera(null);
+    } catch (error: any) {
+      addNotification({
+        type: 'error',
+        title: 'Update failed',
+        message: error.message || 'Could not update camera.',
+      });
+    }
+  };
+
   if (devicesQuery.isLoading || adoptedQuery.isLoading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center p-8">
-        <Spinner size="lg" />
+      <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
+        <CameraManagementHeader
+          cameraCount={0}
+          onlineCount={0}
+          alertCount={0}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          selectedDeviceId={selectedCompanyDeviceId}
+          onDeviceChange={setSelectedCompanyDeviceId}
+          devices={cameraDevices}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedRoom={selectedRoom}
+          onRoomChange={setSelectedRoom}
+          rooms={rooms}
+          onAddCamera={() => openAdd()}
+        />
+        {viewMode === 'table' ? (
+          <DeviceTableSkeleton rows={6} />
+        ) : (
+          <CameraGridSkeleton count={6} densityMode="comfortable" />
+        )}
       </div>
     );
   }
@@ -361,11 +545,14 @@ export const CamerasPage: React.FC = () => {
           ──────────────────────────────────────────────────────── */}
       {filteredCameras.length === 0 ? (
         /* Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
-            <Server className="size-7 text-slate-800" aria-hidden="true" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white px-6 py-16 text-center shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-[#111724]">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-[#182030] dark:text-slate-300">
+            <Server
+              className="size-7 text-slate-800 dark:text-slate-200"
+              aria-hidden="true"
+            />
           </div>
-          <h3 className="mt-4 text-base font-bold text-slate-900">
+          <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100">
             {selectedRoom
               ? `No cameras found in ${selectedRoom}`
               : searchQuery
@@ -374,7 +561,7 @@ export const CamerasPage: React.FC = () => {
                   ? 'Add a Device First'
                   : 'No Cameras Configured'}
           </h3>
-          <p className="mt-1 max-w-md text-xs font-medium text-slate-500">
+          <p className="mt-1 max-w-md text-xs font-medium text-slate-500 dark:text-slate-400">
             {selectedRoom || searchQuery
               ? 'Try changing your search or room filter criteria.'
               : 'Add network RTSP cameras or run a network scan to manage your devices.'}
@@ -390,7 +577,7 @@ export const CamerasPage: React.FC = () => {
                   setSelectedRoom('');
                   setSearchQuery('');
                 }}
-                className="border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                className="border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-[#182030]"
               >
                 Clear Filters
               </Button>
@@ -398,10 +585,11 @@ export const CamerasPage: React.FC = () => {
 
             <Button
               type="button"
+              variant="brand"
               size="sm"
               onClick={() => openAdd()}
               disabled={cameraDevices.length === 0}
-              className="bg-slate-900 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
+              className="text-xs font-semibold"
             >
               <Plus className="mr-1 size-3.5" aria-hidden="true" />
               Add New Camera
@@ -416,7 +604,8 @@ export const CamerasPage: React.FC = () => {
             selectedCameraIds={selectedCameraIds}
             onToggleSelectCamera={handleToggleSelectCamera}
             onToggleSelectAll={handleToggleSelectAll}
-            onEditCamera={setDetailsCamera}
+            onInfoCamera={handleOpenInfo}
+            onEditCamera={handleOpenEdit}
             onDeleteCamera={handleExecuteSingleDelete}
             onAddCamera={() => openAdd()}
           />
@@ -431,7 +620,8 @@ export const CamerasPage: React.FC = () => {
                 camera={camera}
                 isSelected={selectedCameraIds.has(camera.id)}
                 onToggleSelect={handleToggleSelectCamera}
-                onEdit={setDetailsCamera}
+                onInfo={handleOpenInfo}
+                onEdit={handleOpenEdit}
                 onDelete={handleExecuteSingleDelete}
               />
             ))}
@@ -527,7 +717,7 @@ export const CamerasPage: React.FC = () => {
         isDeleting={isBatchDeleting}
       />
 
-      {/* Camera Details & Edit Drawer */}
+      {/* Camera Details Drawer (Info Mode) */}
       <CameraDetailsDrawer
         camera={detailsCamera}
         open={Boolean(detailsCamera)}
@@ -540,6 +730,15 @@ export const CamerasPage: React.FC = () => {
             return next;
           });
         }}
+      />
+
+      {/* Edit Camera Dialog */}
+      <EditCameraDialog
+        open={Boolean(editCamera)}
+        camera={editCamera}
+        devices={cameraDevices}
+        onClose={() => setEditCamera(null)}
+        onSave={handleEditSave}
       />
 
       {/* Connect Discovered Camera Form */}
