@@ -4,7 +4,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 
-import react from '@vitejs/plugin-react-oxc';
+import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin, type PluginOption } from 'vite';
 
 const SKIP_IFACE = /^(docker|br-|veth|virbr|cni|flannel|lo$)/i;
