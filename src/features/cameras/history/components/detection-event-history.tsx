@@ -26,6 +26,7 @@ const EVENT_TYPES: Array<{ label: string; value: string }> = [
     value: 'Face Detection + recognition',
   },
   { label: 'Safety', value: 'Safety' },
+  { label: 'Number Plate', value: 'number_plate_detected' },
 ];
 
 const ACK_OPTIONS: Array<{ label: string; value: string }> = [
@@ -89,8 +90,9 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
 
   const filters = useMemo(
     () => ({
+      search: searchQuery || undefined,
       camera_id: cameraId || undefined,
-      event_type: searchQuery || eventType || undefined,
+      event_type: eventType || undefined,
       created_from: createdFrom || undefined,
       created_to: createdTo || undefined,
       page,
