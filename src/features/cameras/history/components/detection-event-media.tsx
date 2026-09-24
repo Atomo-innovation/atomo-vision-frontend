@@ -27,7 +27,7 @@ export const DetectionEventMedia: React.FC<DetectionEventMediaProps> = ({
 
     void api
       .get<DetectionEventMediaItem[]>(
-        \`/v1/detection-events/\${encodeURIComponent(eventId)}/media\`,
+        `/v1/detection-events/${encodeURIComponent(eventId)}/media`,
       )
       .then((response) => {
         if (cancelled) return;
