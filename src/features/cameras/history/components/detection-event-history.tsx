@@ -15,6 +15,7 @@ import { useDetectionEvents } from '../api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 
 import { DetectionEventDetailModal } from './detection-event-detail-modal';
+import { DetectionEventMedia } from './detection-event-media';
 import { getEventTypeColor } from './event-colors';
 
 const EVENT_TYPES: Array<{ label: string; value: string }> = [
@@ -58,10 +59,36 @@ const formatConfidence = (value?: number | string | null) => {
   return `${(numeric <= 1 ? numeric * 100 : numeric).toFixed(1)}%`;
 };
 
-const getImageUrl = (event: DetectionEventDto) =>
-  typeof event.media_url === 'string' && event.media_url.length > 0
-    ? event.media_url
-    : undefined;
+const formatClassName = (value?: string | null) => {
+  if (!value) return '—';
+  const normalized = value.toLowerCase().replace(/[_-]+/g, ' ').trim();
+  const labels: Record<string, string> = {
+    number_plate: 'Number Plate',
+    numberplate: 'Number Plate',
+    license_plate: 'Number Plate',
+    licenseplate: 'Number Plate',
+    face: 'Face',
+    person: 'Person',
+    fire: 'Fire',
+    smoke: 'Smoke',
+    vehicle: 'Vehicle',
+    helmet: 'Helmet',
+    vest: 'Safety Vest',
+  };
+  return labels[normalized.replace(/ /g, '')] || normalized.replace(/\\b\\w/g, (char) => char.toUpperCase());
+};
+
+const getObjectValue = (event: DetectionEventDto) => {
+  if (event.object_identifier) return event.object_identifier;
+  const attrs = event.attributes;
+  if (attrs && typeof attrs === 'object') {
+    for (const key of ['plate_number', 'plate_text', 'license_plate', 'ocr_text', 'text', 'name']) {
+      const value = attrs[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return '—';
+};
 
 export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   defaultCameraId = '',
@@ -313,11 +340,11 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                     'Device',
                     'Camera',
                     'Zone',
-                    'Image',
                     'Class',
                     'Event type',
                     'Object',
                     'Confidence',
+                    'Image',
                   ].map((heading) => (
                     <th
                       key={heading}
@@ -367,23 +394,8 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                       <td className="max-w-[140px] truncate px-3 py-3 text-[11px] text-slate-600 dark:text-slate-400">
                         {event.zone_name || event.zone_id || '—'}
                       </td>
-                      <td className="px-3 py-2.5">
-                        {imageUrl ? (
-                          <img
-                            src={imageUrl}
-                            alt={event.object_identifier || event.class_name || 'Detection'}
-                            className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
-                            loading="lazy"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <span className="text-[11px] text-slate-400">—</span>
-                        )}
-                      </td>
                       <td className="px-3 py-3 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                        {event.class_name || event.object_type || '—'}
+                        {formatClassName(event.class_name || event.object_type)}
                       </td>
                       <td className="px-3 py-3">
                         <span
@@ -393,10 +405,18 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                         </span>
                       </td>
                       <td className="px-3 py-3 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                        {event.object_identifier || '—'}
+                        {getObjectValue(event)}
                       </td>
                       <td className="px-3 py-3 font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
                         {formatConfidence(event.confidence)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <DetectionEventMedia
+                          eventId={event.event_id}
+                          src={event.media_url}
+                          alt={getObjectValue(event)}
+                          className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
+                        />
                       </td>
                     </tr>
                   );
