@@ -144,13 +144,10 @@ export const getDetectionEventsQueryOptions = (
   queryOptions({
     queryKey: [
       'detection-events',
-      filters.search ? 'search' : 'list',
-      filters.search
-        ? buildDetectionEventSearchParams(filters)
-        : buildDetectionEventParams(filters),
+      'search',
+      buildDetectionEventSearchParams(filters),
     ],
-    queryFn: () =>
-      filters.search ? searchDetectionEvents(filters) : getDetectionEvents(filters),
+    queryFn: () => searchDetectionEvents(filters),
   });
 
 type UseDetectionEventsOptions = {
