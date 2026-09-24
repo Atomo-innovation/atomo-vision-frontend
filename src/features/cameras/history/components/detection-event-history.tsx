@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
-import type { DetectionEventDto, DetectionEventType } from '../api/detection-types';
+import type { DetectionEventDto } from '../api/detection-types';
 import { useDetectionEvents } from '../api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 
@@ -27,12 +27,6 @@ const EVENT_TYPES: Array<{ label: string; value: string }> = [
   },
   { label: 'Safety', value: 'Safety' },
   { label: 'Number Plate', value: 'number_plate_detected' },
-];
-
-const ACK_OPTIONS: Array<{ label: string; value: string }> = [
-  { label: 'All', value: '' },
-  { label: 'Acknowledged', value: 'true' },
-  { label: 'Unacknowledged', value: 'false' },
 ];
 
 const SORT_FIELDS: Array<{ label: string; value: string }> = [
@@ -57,6 +51,18 @@ const formatDateTime = (value?: string) => {
   return date.toLocaleString();
 };
 
+const formatConfidence = (value?: number | string | null) => {
+  if (value === undefined || value === null || value === '') return '—';
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return String(value);
+  return `${(numeric <= 1 ? numeric * 100 : numeric).toFixed(1)}%`;
+};
+
+const getImageUrl = (event: DetectionEventDto) =>
+  typeof event.media_url === 'string' && event.media_url.length > 0
+    ? event.media_url
+    : undefined;
+
 export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   defaultCameraId = '',
 }) => {
@@ -70,12 +76,10 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
-  // Keep the internal filter in sync when the parent changes the camera
   useEffect(() => {
     setCameraId(defaultCameraId);
   }, [defaultCameraId]);
 
-  // Any filter change resets pagination back to the first page
   useEffect(() => {
     setPage(1);
   }, [
@@ -97,7 +101,11 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
       created_to: createdTo || undefined,
       page,
       page_size: pageSize,
-      sort_by: sortBy as 'created_at' | 'event_type' | 'camera_name' | 'model_name',
+      sort_by: sortBy as
+        | 'created_at'
+        | 'event_type'
+        | 'camera_name'
+        | 'model_name',
       sort_order: sortOrder,
     }),
     [
@@ -121,20 +129,21 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const { data: cameras } = useAdoptedCameras();
   const cameraMap = useMemo(() => {
     const map = new Map();
-    cameras?.forEach((c) => map.set(c.id, c));
+    cameras?.forEach((camera) => map.set(camera.id, camera));
     return map;
   }, [cameras]);
 
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [selectedEvent, setSelectedEvent] = useState<DetectionEventDto | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<DetectionEventDto | null>(
+    null,
+  );
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] text-slate-900 dark:text-slate-100 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-colors duration-150">
-      {/* Header + Filters */}
-      <header className="space-y-3 border-b border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-[#182030]/60 px-6 py-4">
+    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-[#111724] dark:text-slate-100 dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+      <header className="space-y-3 border-b border-slate-200/90 bg-slate-50/80 px-6 py-4 dark:border-white/10 dark:bg-[#182030]/60">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 font-heading">
+            <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">
               <Filter className="size-4 text-[#1b55f5]" aria-hidden="true" />
               Detection Event History
             </h2>
@@ -142,7 +151,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               Historical AI detections across all cameras.
             </p>
           </div>
-          <span className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#182030] px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 dark:text-slate-300 shadow-sm">
+          <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
             {total} Events
           </span>
         </div>
@@ -158,9 +167,9 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               className={`${selectClass} w-36`}
             >
               <option value="">Any camera</option>
-              {cameras?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name || c.id}
+              {cameras?.map((camera) => (
+                <option key={camera.id} value={camera.id}>
+                  {camera.name || camera.id}
                 </option>
               ))}
             </select>
@@ -199,9 +208,9 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               onChange={(e) => setEventType(e.target.value)}
               className={`${selectClass} w-44`}
             >
-              {EVENT_TYPES.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {EVENT_TYPES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
@@ -213,7 +222,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
             </span>
             <input
               type="text"
-              placeholder="e.g. cars, plates..."
+              placeholder="e.g. GJ32AG2888..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`${selectClass} w-44`}
@@ -230,9 +239,9 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                 onChange={(e) => setSortBy(e.target.value)}
                 className={selectClass}
               >
-                {SORT_FIELDS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                {SORT_FIELDS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>
@@ -253,27 +262,17 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
         </div>
       </header>
 
-      {/* Body states */}
       {eventsQuery.isPending ? (
-        <div className="divide-y divide-slate-100">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center justify-between p-4">
-              <div className="flex items-center gap-3">
-                <Skeleton width={48} height={36} borderRadius={6} />
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <Skeleton width={110} height={15} />
-                    <Skeleton width={50} height={16} borderRadius={9999} />
-                  </div>
-                  <Skeleton width={160} height={12} />
-                </div>
+        <div className="overflow-x-auto">
+          <div className="min-w-[1200px] divide-y divide-slate-100 dark:divide-white/5">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="grid grid-cols-10 gap-3 p-3">
+                {Array.from({ length: 10 }).map((__, cell) => (
+                  <Skeleton key={cell} width="100%" height={34} borderRadius={6} />
+                ))}
               </div>
-              <div className="flex items-center gap-3">
-                <Skeleton width={80} height={14} />
-                <Skeleton width={65} height={26} borderRadius={6} />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       ) : eventsQuery.isError ? (
         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
@@ -304,51 +303,109 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-slate-100 dark:divide-white/5">
-            {items.map((event) => {
-              const color = getEventTypeColor(event.event_type || '');
-              return (
-                <li key={event.event_id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedEventId(event.event_id);
-                      setSelectedEvent(event);
-                    }}
-                    className="flex w-full cursor-pointer items-center gap-3.5 px-6 py-3.5 text-left transition-[background-color] duration-150 ease-out hover:bg-slate-50/90 dark:hover:bg-[#182030]/60"
-                  >
-                    <span
-                      className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ${color.chip}`}
+          <div className="overflow-x-auto">
+            <table className="min-w-[1280px] w-full border-collapse text-left">
+              <thead className="bg-slate-50/80 dark:bg-[#182030]/60">
+                <tr className="border-b border-slate-200 dark:border-white/10">
+                  {[
+                    'Occurred at',
+                    'Branch',
+                    'Device',
+                    'Camera',
+                    'Zone',
+                    'Image',
+                    'Class',
+                    'Event type',
+                    'Object',
+                    'Confidence',
+                  ].map((heading) => (
+                    <th
+                      key={heading}
+                      className="whitespace-nowrap px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400"
                     >
-                      <Filter className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
-                        {event.event_type || 'Unknown event'}
-                      </p>
-                      <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-slate-700 dark:text-slate-300">
-                          {cameraMap.get(event.camera_id || '')?.name || event.camera_id || '—'}
-                        </span>
-                        {' · '}
-                        <span className="tabular-nums">
-                          {formatDateTime(event.created_at)}
-                        </span>
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tabular-nums ring-1 ${color.badge}`}
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {items.map((event) => {
+                  const color = getEventTypeColor(event.event_type || '');
+                  const imageUrl = getImageUrl(event);
+                  return (
+                    <tr
+                      key={event.event_id}
+                      tabIndex={0}
+                      role="button"
+                      onClick={() => {
+                        setSelectedEventId(event.event_id);
+                        setSelectedEvent(event);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedEventId(event.event_id);
+                          setSelectedEvent(event);
+                        }
+                      }}
+                      className="cursor-pointer bg-white transition-colors hover:bg-slate-50 dark:bg-[#111724] dark:hover:bg-[#182030]/60"
                     >
-                      {event.event_type || 'unknown'}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                      <td className="whitespace-nowrap px-3 py-3 text-[11px] tabular-nums text-slate-700 dark:text-slate-300">
+                        {formatDateTime(event.occurred_at || event.created_at)}
+                      </td>
+                      <td className="max-w-[150px] truncate px-3 py-3 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                        {event.branch_name || '—'}
+                      </td>
+                      <td className="max-w-[150px] truncate px-3 py-3 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                        {event.device_name || event.company_device_id || '—'}
+                      </td>
+                      <td className="max-w-[150px] truncate px-3 py-3 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                        {event.camera_name ||
+                          cameraMap.get(event.camera_id || '')?.name ||
+                          '—'}
+                      </td>
+                      <td className="max-w-[140px] truncate px-3 py-3 text-[11px] text-slate-600 dark:text-slate-400">
+                        {event.zone_name || event.zone_id || '—'}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {imageUrl ? (
+                          <img
+                            src={imageUrl}
+                            alt={event.object_identifier || event.class_name || 'Detection'}
+                            className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                        {event.class_name || event.object_type || '—'}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 font-mono text-[10px] font-bold uppercase ring-1 ${color.badge}`}
+                        >
+                          {event.event_type || '—'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                        {event.object_identifier || '—'}
+                      </td>
+                      <td className="px-3 py-3 font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
+                        {formatConfidence(event.confidence)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-          {/* Pagination */}
-          <footer className="flex items-center justify-between border-t border-slate-200/90 dark:border-white/10 bg-slate-50/80 dark:bg-[#182030]/60 px-6 py-3">
+          <footer className="flex items-center justify-between border-t border-slate-200/90 bg-slate-50/80 px-6 py-3 dark:border-white/10 dark:bg-[#182030]/60">
             <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
               Page {data?.page ?? page} of {totalPages} · {total} total
             </p>
@@ -358,8 +415,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                 variant="outline"
                 size="sm"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                aria-label="Previous page"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
               >
                 <ChevronLeft className="size-3.5" aria-hidden="true" />
                 Prev
@@ -369,8 +425,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                 variant="outline"
                 size="sm"
                 disabled={page >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                aria-label="Next page"
+                onClick={() => setPage((current) => current + 1)}
               >
                 Next
                 <ChevronRight className="size-3.5" aria-hidden="true" />
