@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 import type { DetectionEventDto } from '../api/detection-types';
 import { useDetectionEvent } from '../api/get-detection-events';
+import { DetectionEventMedia } from './detection-event-media';
 
 type DetectionEventDetailModalProps = {
   eventId: string | null;
@@ -68,11 +69,6 @@ const DetailBody: React.FC<{
 }> = ({ eventId, event: initialEvent, onClose }) => {
   const detailQuery = useDetectionEvent({ eventId });
   const event = initialEvent ?? detailQuery.data;
-  const imageUrl =
-    event && typeof event.media_url === 'string' && event.media_url.length > 0
-      ? event.media_url
-      : undefined;
-
   return (
     <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#111724]">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 px-5 py-3.5 backdrop-blur dark:border-white/10 dark:bg-[#111724]/95">
@@ -99,19 +95,14 @@ const DetailBody: React.FC<{
       <div className="space-y-5 px-5 py-5">
         {event ? (
           <>
-            {imageUrl && (
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-slate-950">
-                <img
-                  src={imageUrl}
-                  alt={event.object_identifier || event.class_name || 'Detection event'}
-                  className="mx-auto max-h-[48vh] w-full object-contain"
-                  loading="eager"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              </div>
-            )}
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-slate-950">
+              <DetectionEventMedia
+                eventId={eventId}
+                alt={event.object_identifier || event.class_name || 'Detection event'}
+                className="mx-auto max-h-[60vh] w-full object-contain"
+                loading="eager"
+              />
+            </div>
 
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <DetailField
@@ -152,11 +143,7 @@ const DetailBody: React.FC<{
               />
             </dl>
 
-            {!imageUrl && (
-              <div className="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-center text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
-                No event image is available for this detection.
-              </div>
-            )}
+
           </>
         ) : detailQuery.isPending ? (
           <div className="space-y-4 py-2">
