@@ -34,7 +34,12 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 FROM nginx:1.27-alpine AS runtime
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# nginx.conf is a template: the image's entrypoint renders it with envsubst.
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+ENV BACKEND_UPSTREAM=host.docker.internal:8000 \
+    GO2RTC_UPSTREAM=192.168.1.21:1984 \
+    MEDIAMTX_UPSTREAM=192.168.1.35:8889 \
+    NATS_WS_UPSTREAM=192.168.1.31:9222
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80 81
