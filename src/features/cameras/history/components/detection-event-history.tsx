@@ -172,7 +172,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">
               <Filter className="size-4 text-[#1b55f5]" aria-hidden="true" />
-              Detection Event History
+              Detection Events
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
               Historical AI detections across all cameras.
