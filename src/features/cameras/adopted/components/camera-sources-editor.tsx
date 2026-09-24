@@ -1,8 +1,9 @@
-import { Button } from '@/components/ui/button';
-import { useNotifications } from '@/components/ui/notifications';
 import { v4 as uuidv4 } from 'uuid';
 
-export type SourceRole = 'high' | 'mid' | 'low' | 'snapshot';
+import { Button } from '@/components/ui/button';
+import { useNotifications } from '@/components/ui/notifications';
+
+type SourceRole = 'high' | 'mid' | 'low' | 'snapshot';
 
 export type CameraSourceDraft = {
   id: string;

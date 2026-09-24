@@ -8,7 +8,7 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { ApiResponse } from '@/types/api';
 
-export type CurrentDevice = {
+type CurrentDevice = {
   id: string;
   name: string;
   ip: string;

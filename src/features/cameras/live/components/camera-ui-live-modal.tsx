@@ -5,21 +5,22 @@ import {
   Car,
   ChevronDown,
   Circle,
-  Crosshair,
-  Mic,
-  MicOff,
   Radio,
-  StopCircle,
   User,
   Video,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 
-import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { IncidentReplayModal } from '@/features/cameras/components/incident-replay-modal';
@@ -29,7 +30,10 @@ import {
   type CameraLiveEventKind,
 } from '@/features/cameras/live/api/get-camera-events';
 import { saveCameraSnapshot } from '@/features/cameras/live/api/snapshot-service';
-import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
+import {
+  StreamPlayer,
+  type StreamPlayerRef,
+} from '@/features/cameras/live/components/stream-player';
 import { cn } from '@/utils/cn';
 
 type CameraUILiveModalProps = {
@@ -56,8 +60,6 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordSec, setRecordSec] = useState(0);
-  const [isIntercomActive, setIsIntercomActive] = useState(false);
-  const [showPtzWidget, setShowPtzWidget] = useState(true);
   const [eventFilter, setEventFilter] = useState<'All' | CameraLiveEventKind>(
     'All',
   );
@@ -65,10 +67,37 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
   const [activePreset, setActivePreset] = useState<string | null>(null);
 
   // Digital PTZ state
+  const playerRef = useRef<StreamPlayerRef>(null);
   const [ptzZoom, setPtzZoom] = useState(1);
   const [, setPtzPan] = useState({ x: 0, y: 0 });
 
-  // Escape key listener & body lock
+  const handleNudgePan = useCallback((dx: number, dy: number) => {
+    setPtzPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+  }, []);
+
+  const handleResetPtz = useCallback(() => {
+    setPtzPan({ x: 0, y: 0 });
+    setPtzZoom(1);
+    setActivePreset(null);
+  }, []);
+
+  const handleZoomIn = useCallback(() => {
+    setPtzZoom((prev) => Math.min(4, Number((prev + 0.5).toFixed(1))));
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setPtzZoom((prev) => Math.max(1, Number((prev - 0.5).toFixed(1))));
+  }, []);
+
+  const presets = useMemo(
+    () => [
+      { name: 'Entrance', dx: 0, dy: -20, zoom: 1.5 },
+      { name: 'Yard', dx: 25, dy: 10, zoom: 2.0 },
+      { name: 'Perimeter', dx: -30, dy: 15, zoom: 2.5 },
+    ],
+    [],
+  );
+  // Lock background scroll when modal is open
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -117,6 +146,26 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
   const handleCaptureSnapshot = useCallback(() => {
     if (!camera) return;
 
+    const capturedDataUrl = playerRef.current?.captureFrame();
+    if (capturedDataUrl) {
+      saveCameraSnapshot({
+        cameraId: camera.id,
+        cameraName: camera.name,
+        room: camera.room,
+        dataUrl: capturedDataUrl,
+        label: 'Inspection Frame',
+        confidence: 98.5,
+      });
+
+      addNotification({
+        type: 'success',
+        title: 'Evidence Frame Captured',
+        message: `Saved genuine video snapshot for ${camera.name}.`,
+      });
+      return;
+    }
+
+    // Fallback synthetic render if video element is offline
     const canvas = document.createElement('canvas');
     canvas.width = 1280;
     canvas.height = 720;
@@ -331,8 +380,9 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
           {/* ════ LEFT COLUMN: Live Stream & Controls ════ */}
           <div className="relative flex flex-col justify-between overflow-hidden border-r border-slate-800 bg-slate-950 p-4">
             {/* Video Container */}
-            <div className="relative flex-1 w-full overflow-hidden rounded-2xl bg-black ring-1 ring-slate-800">
+            <div className="relative w-full flex-1 overflow-hidden rounded-2xl bg-black ring-1 ring-slate-800">
               <StreamPlayer
+                ref={playerRef}
                 camera={camera}
                 quality={qualityProfile === 'hd' ? 'High' : 'Low'}
                 protocol="WebRTC"
@@ -387,15 +437,13 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
               </div>
 
               {/* Live Telemetry Badge */}
-              <div className="absolute right-3 bottom-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 font-mono text-[10px] font-bold text-white/90 shadow-lg backdrop-blur-md">
+              <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 font-mono text-[10px] font-bold text-white/90 shadow-lg backdrop-blur-md">
                 <Radio
                   className="size-3 animate-pulse text-emerald-400"
                   aria-hidden="true"
                 />
                 <span>30 FPS · 2.4 Mbps · ~3.8ms Latency</span>
               </div>
-
-
 
               {/* Recording Indicator Overlay */}
               {isRecording ? (
@@ -411,6 +459,180 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
               ) : null}
             </div>
 
+            {/* ────────────────────────────────────────────────────────
+                Ergonomic PTZ & Tactical Camera Control Tray (DESIGN.md §3.1 & §3.3)
+                ──────────────────────────────────────────────────────── */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-3 shadow-lg">
+              {/* Left: Directional D-Pad & Zoom */}
+              <div className="flex flex-wrap items-center gap-3">
+                {/* D-Pad Buttons */}
+                <div className="flex items-center gap-1">
+                  <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    PTZ:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleNudgePan(-10, 0)}
+                    title="Pan Left"
+                    aria-label="Pan Left"
+                    className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white transition-transform duration-100 ease-spring hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff671d] active:scale-90"
+                  >
+                    ◀
+                  </button>
+                  <div className="flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleNudgePan(0, 10)}
+                      title="Tilt Up"
+                      aria-label="Tilt Up"
+                      className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white transition-transform duration-100 ease-spring hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff671d] active:scale-90"
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNudgePan(0, -10)}
+                      title="Tilt Down"
+                      aria-label="Tilt Down"
+                      className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white transition-transform duration-100 ease-spring hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff671d] active:scale-90"
+                    >
+                      ▼
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleNudgePan(10, 0)}
+                    title="Pan Right"
+                    aria-label="Pan Right"
+                    className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white transition-transform duration-100 ease-spring hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff671d] active:scale-90"
+                  >
+                    ▶
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetPtz}
+                    title="Reset PTZ Home"
+                    aria-label="Reset PTZ Home"
+                    className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-[10px] font-bold text-slate-300 transition-transform duration-100 ease-spring hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff671d] active:scale-90"
+                  >
+                    ●
+                  </button>
+                </div>
+
+                <div className="h-6 w-px bg-slate-800" />
+
+                {/* Zoom Controls */}
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Zoom:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleZoomOut}
+                    disabled={ptzZoom <= 1}
+                    className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white transition-transform duration-100 ease-spring hover:bg-slate-700 active:scale-90 disabled:opacity-40"
+                  >
+                    -
+                  </button>
+                  <span className="min-w-8 text-center font-mono text-xs font-bold tabular-nums text-slate-200">
+                    {ptzZoom.toFixed(1)}x
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleZoomIn}
+                    disabled={ptzZoom >= 4}
+                    className="flex size-7 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-xs font-bold text-white transition-transform duration-100 ease-spring hover:bg-slate-700 active:scale-90 disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <div className="h-6 w-px bg-slate-800" />
+
+                {/* Presets */}
+                <div className="flex items-center gap-1">
+                  <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Presets:
+                  </span>
+                  {presets.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() =>
+                        handleJumpPreset(
+                          preset.name,
+                          preset.dx,
+                          preset.dy,
+                          preset.zoom,
+                        )
+                      }
+                      className={cn(
+                        'rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold transition-all duration-150 active:scale-95',
+                        activePreset === preset.name
+                          ? 'border-[#1b55f5] bg-[#1b55f5] text-white shadow-sm'
+                          : 'border-white/10 bg-slate-800/80 text-slate-300 hover:border-[#1b55f5] hover:text-white',
+                      )}
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Right: REC, Snapshot, Audio Actions */}
+              <div className="flex items-center gap-2">
+                {/* Manual 30s Recording */}
+                <button
+                  type="button"
+                  onClick={() => setIsRecording((prev) => !prev)}
+                  className={cn(
+                    'flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-all duration-150 active:scale-95 shadow-sm',
+                    isRecording
+                      ? 'border-red-500 bg-red-600 text-white animate-pulse'
+                      : 'border-[#ff671d]/60 bg-[#ff671d] text-white hover:bg-[#e85610]',
+                  )}
+                >
+                  <Circle className="size-3 fill-current" aria-hidden="true" />
+                  <span>
+                    {isRecording ? `REC (${30 - recordSec}s)` : 'RECORD'}
+                  </span>
+                </button>
+
+                {/* Snapshot Button */}
+                <button
+                  type="button"
+                  onClick={handleCaptureSnapshot}
+                  className="flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-slate-800 px-3 text-xs font-bold text-white transition-all duration-150 hover:border-emerald-500/50 hover:bg-slate-700 active:scale-95"
+                >
+                  <Camera
+                    className="size-3.5 text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>SNAPSHOT</span>
+                </button>
+
+                {/* Audio Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setIsAudioMuted((prev) => !prev)}
+                  className="flex size-8 items-center justify-center rounded-lg border border-white/10 bg-slate-800 text-slate-300 transition-all duration-150 hover:bg-slate-700 active:scale-95"
+                  title={isAudioMuted ? 'Unmute Audio' : 'Mute Audio'}
+                  aria-label={isAudioMuted ? 'Unmute Audio' : 'Mute Audio'}
+                >
+                  {isAudioMuted ? (
+                    <VolumeX
+                      className="size-3.5 text-slate-400"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Volume2
+                      className="size-3.5 text-cyan-400"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* ════ RIGHT COLUMN: AI Incident Feed ════ */}

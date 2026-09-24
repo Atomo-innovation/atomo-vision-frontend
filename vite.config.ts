@@ -5,8 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
-import viteTsconfigPaths from 'vite-tsconfig-paths';
+import { defineConfig, loadEnv, type Plugin, type PluginOption } from 'vite';
 
 const SKIP_IFACE = /^(docker|br-|veth|virbr|cni|flannel|lo$)/i;
 
@@ -18,7 +17,7 @@ const lanInterface = () => {
     if (!addrs || SKIP_IFACE.test(name)) continue;
 
     for (const addr of addrs) {
-      const family = addr.family === 'IPv4' || addr.family === 4;
+      const family = addr.family === 'IPv4';
       if (!family || addr.internal) continue;
       found.push({ name, ip: addr.address, mac: addr.mac });
     }
@@ -65,16 +64,34 @@ const registryDevices: Array<{
   port?: number;
 }> = [];
 
+const sanitizePayload = (obj: any): any => {
+  if (obj === null || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(sanitizePayload);
+  const clean: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+      continue;
+    clean[key] = sanitizePayload(value);
+  }
+  return clean;
+};
+
 const currentDevicePlugin = (): Plugin => {
   const getBody = (req: IncomingMessage): Promise<any> => {
     return new Promise((resolve) => {
       let body = '';
+      const MAX_BODY_SIZE = 1024 * 1024; // 1MB ceiling
       req.on('data', (chunk) => {
         body += chunk.toString();
+        if (body.length > MAX_BODY_SIZE) {
+          req.destroy();
+          resolve({});
+        }
       });
       req.on('end', () => {
         try {
-          resolve(body ? JSON.parse(body) : {});
+          const parsed = body ? JSON.parse(body) : {};
+          resolve(sanitizePayload(parsed));
         } catch {
           resolve(body);
         }
@@ -94,8 +111,38 @@ const currentDevicePlugin = (): Plugin => {
     const sendJson = (statusCode: number, data: any) => {
       res.statusCode = statusCode;
       res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, PUT, DELETE, OPTIONS',
+      );
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Requested-With',
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('X-XSS-Protection', '0');
+      res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
       res.end(JSON.stringify(data));
     };
+
+    // Preflight OPTIONS handling for CORS
+    if (method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader(
+        'Access-Control-Allow-Methods',
+        'GET, POST, PUT, DELETE, OPTIONS',
+      );
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Requested-With',
+      );
+      res.setHeader('Access-Control-Max-Age', '86400');
+      res.end();
+      return;
+    }
 
     // GET /v1/devices/current or /api/v1/devices/current
     if (
@@ -149,24 +196,44 @@ const currentDevicePlugin = (): Plugin => {
     // POST /v1/device-role/role
     if (method === 'POST' && url === '/v1/device-role/role') {
       const body = await getBody(req);
+      const allowedRoles = ['master', 'client', 'standalone'];
+      const rawRole =
+        typeof body?.role === 'string' ? body.role.toLowerCase() : 'standalone';
+      const validatedRole = allowedRoles.includes(rawRole)
+        ? rawRole
+        : 'standalone';
+      const sanitizedDns =
+        typeof body?.dns === 'string'
+          ? body.dns.replace(/[^a-zA-Z0-9._-]/g, '')
+          : '';
+      const sanitizedDeviceName =
+        typeof body?.device_name === 'string'
+          ? body.device_name.slice(0, 64)
+          : '';
+
       roleState.has_role = true;
-      roleState.role = body?.role || 'standalone';
-      roleState.dns = body?.dns || '';
+      roleState.role = validatedRole;
+      roleState.dns = sanitizedDns;
 
       const { ip, mac } = lanInterface();
       const hostname = os.hostname();
-      const existingIdx = registryDevices.findIndex((d) => d.dns === body?.dns);
+      const existingIdx = registryDevices.findIndex(
+        (d) => d.dns === sanitizedDns,
+      );
       const devItem = {
-        device_name: body?.device_name || hostname,
-        dns: body?.dns || `${hostname.toLowerCase()}.local`,
-        ip: body?.ip || ip,
-        role: body?.role || 'standalone',
+        device_name: sanitizedDeviceName || hostname,
+        dns: sanitizedDns || `${hostname.toLowerCase()}.local`,
+        ip: (typeof body?.ip === 'string' && body.ip) || ip,
+        role: validatedRole,
         mac: mac || '',
         added_at: new Date().toISOString(),
       };
       if (existingIdx >= 0) {
         registryDevices[existingIdx] = devItem;
       } else {
+        if (registryDevices.length >= 100) {
+          registryDevices.shift(); // Evict oldest to bound memory
+        }
         registryDevices.push(devItem);
       }
 
@@ -212,16 +279,32 @@ const currentDevicePlugin = (): Plugin => {
     if (method === 'POST' && url === '/v1/device-role/devices/join') {
       const body = await getBody(req);
       const assignedDns =
-        body?.dns || `client-${Date.now().toString(36)}.local`;
+        (typeof body?.dns === 'string' &&
+          body.dns.replace(/[^a-zA-Z0-9._-]/g, '')) ||
+        `client-${Date.now().toString(36)}.local`;
+      const allowedRoles = ['master', 'client', 'standalone'];
+      const rawRole =
+        typeof body?.role === 'string' ? body.role.toLowerCase() : 'client';
+      const role = allowedRoles.includes(rawRole) ? rawRole : 'client';
+
       const newDevice = {
-        device_name: body?.device_name || 'Client Device',
+        device_name:
+          (typeof body?.device_name === 'string' &&
+            body.device_name.slice(0, 64)) ||
+          'Client Device',
         dns: assignedDns,
-        ip: body?.ip || '127.0.0.1',
-        role: body?.role || 'client',
-        mac: body?.mac || '',
-        port: body?.port || 8000,
+        ip: (typeof body?.ip === 'string' && body.ip) || '127.0.0.1',
+        role,
+        mac: (typeof body?.mac === 'string' && body.mac) || '',
+        port:
+          typeof body?.port === 'number' && body.port > 0 && body.port <= 65535
+            ? body.port
+            : 8000,
         added_at: new Date().toISOString(),
       };
+      if (registryDevices.length >= 100) {
+        registryDevices.shift();
+      }
       registryDevices.push(newDevice);
       sendJson(200, {
         success: true,
@@ -267,6 +350,9 @@ const currentDevicePlugin = (): Plugin => {
     // POST /v1/devices/registry
     if (method === 'POST' && url === '/v1/devices/registry') {
       const body = await getBody(req);
+      if (registryDevices.length >= 100) {
+        registryDevices.shift();
+      }
       registryDevices.push({
         device_name: body?.name || 'Registered Device',
         dns: `${(body?.name || 'dev').toLowerCase().replace(/[^a-z0-9]/g, '-')}.local`,
@@ -314,14 +400,17 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_GO2RTC_URL ||
     'http://localhost:1984';
 
-  const enableMocking = env.VITE_APP_ENABLE_API_MOCKING === 'true' || process.env.VITE_APP_ENABLE_API_MOCKING === 'true';
-  const plugins = [react(), viteTsconfigPaths()];
+  const enableMocking =
+    env.VITE_APP_ENABLE_API_MOCKING === 'true' ||
+    process.env.VITE_APP_ENABLE_API_MOCKING === 'true';
+  const plugins: PluginOption[] = [react()];
   if (enableMocking) {
     plugins.push(currentDevicePlugin());
   }
 
   return {
     base: './',
+    resolve: { tsconfigPaths: true },
     plugins,
     server: {
       port: 5173,
@@ -329,12 +418,27 @@ export default defineConfig(({ mode }) => {
       // Proxy API calls to FastAPI and MediaMTX (port 8889) — avoids CORS & origin rejection.
       proxy: {
         '/v1': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    detail:
+                      'Cannot reach the backend server at http://localhost:8000. Ensure FastAPI is running.',
+                    error: err?.message || 'Backend connection refused',
+                  }),
+                );
+              }
+            });
+          },
         },
         // Realtime AI detection WebSocket endpoint (FastAPI)
         '/ws': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           ws: true,
           configure: (proxy) => {
@@ -427,10 +531,25 @@ export default defineConfig(({ mode }) => {
         '/v1': {
           target: 'http://localhost:8000',
           changeOrigin: true,
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(
+                  JSON.stringify({
+                    code: 502,
+                    detail:
+                      'Cannot reach the backend server at http://localhost:8000. Ensure FastAPI is running.',
+                    error: err?.message || 'Backend connection refused',
+                  }),
+                );
+              }
+            });
+          },
         },
         // Realtime AI detection WebSocket endpoint (FastAPI)
         '/ws': {
-          target: 'http://localhost:8000',
+          target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           ws: true,
           configure: (proxy) => {
@@ -519,6 +638,7 @@ export default defineConfig(({ mode }) => {
       setupFiles: './src/testing/setup-tests.ts',
       exclude: ['**/node_modules/**', '**/e2e/**'],
       coverage: {
+        provider: 'v8',
         include: ['src/**'],
       },
     },
@@ -527,21 +647,36 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         external: ['fs/promises'],
         output: {
-          experimentalMinChunkSize: 3500,
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              if (
-                id.includes('react') ||
-                id.includes('react-dom') ||
-                id.includes('react-router')
-              ) {
-                return 'vendor-react';
+              if (id.includes('@ngneat/falso')) {
+                return 'vendor-falso';
+              }
+              if (id.includes('@mswjs') || id.includes('msw')) {
+                return 'vendor-msw';
+              }
+              if (id.includes('lucide-react')) {
+                return 'vendor-icons';
               }
               if (id.includes('@tanstack') || id.includes('axios')) {
                 return 'vendor-query';
               }
-              if (id.includes('lucide-react')) {
-                return 'vendor-icons';
+              if (
+                id.includes('react-hook-form') ||
+                id.includes('@hookform') ||
+                id.includes('zod')
+              ) {
+                return 'vendor-forms';
+              }
+              if (id.includes('@radix-ui') || id.includes('@base-ui')) {
+                return 'vendor-ui';
+              }
+              if (
+                /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(
+                  id,
+                )
+              ) {
+                return 'vendor-react';
               }
             }
           },

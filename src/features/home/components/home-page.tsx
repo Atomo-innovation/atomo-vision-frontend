@@ -22,6 +22,7 @@ import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-
 import { CameraMatrixGrid } from '@/features/cameras/matrix/components/camera-matrix-grid';
 import { useRecentEvents } from '@/features/home/api/get-recent-events';
 import { RecentEvents } from '@/features/home/components/recent-events';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 
 export const HomePage: React.FC = () => {
@@ -48,6 +49,7 @@ export const HomePage: React.FC = () => {
   // Local UI and Filtering State
   const [selectedRoom, setSelectedRoom] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [densityMode, setDensityMode] = useLocalStorage<CameraDensityMode>(
     'atomo_home_camera_density',
     'comfortable',
@@ -86,7 +88,7 @@ export const HomePage: React.FC = () => {
 
   // Filtered cameras based on room tabs and search query
   const filteredCameras = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     return rawCameras.filter((cam) => {
       // Room / Zone Filter
       if (selectedRoom && selectedRoom !== 'all') {
@@ -118,7 +120,7 @@ export const HomePage: React.FC = () => {
 
       return true;
     });
-  }, [rawCameras, selectedRoom, searchQuery]);
+  }, [rawCameras, selectedRoom, debouncedSearchQuery]);
 
   // Counts for top status pill
   const onlineCount = useMemo(
@@ -261,8 +263,8 @@ export const HomePage: React.FC = () => {
         </section>
       ) : filteredCameras.length === 0 ? (
         /* Contextual Empty State */
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] px-6 py-16 text-center shadow-sm transition-colors duration-150">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-[#182030] text-slate-700 dark:text-slate-300">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white px-6 py-16 text-center shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-[#111724]">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-[#182030] dark:text-slate-300">
             <Server
               className="size-7 text-slate-800 dark:text-slate-200"
               aria-hidden="true"
@@ -288,7 +290,7 @@ export const HomePage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={handleClearFilters}
-                className="border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182030]"
+                className="border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-[#182030]"
               >
                 View All Cameras
               </Button>

@@ -23,49 +23,60 @@ const SetupLoginRoute = () => {
   const progress = readSetupProgress();
   const isReturningUser = Object.keys(progress).length === 0;
 
-  return (
-    <SetupStepGuard step={7}>
-      <SetupLayout
-        currentStep={isSlave ? 6 : 7}
-        title="Login"
-        hideStepper={isReturningUser}
-      >
-        <p className="mb-6 text-sm text-slate-600">
-          Sign in with your email and password to continue.
-        </p>
+  const content = (
+    <SetupLayout
+      currentStep={isSlave ? 6 : 7}
+      title="Login"
+      hideStepper={isReturningUser}
+    >
+      <p className="mb-6 text-sm text-slate-600">
+        {isReturningUser
+          ? 'Sign in to access your surveillance dashboard.'
+          : 'Sign in with your email and password to continue.'}
+      </p>
 
-        <LoginForm
-          defaultEmail={createdUser?.email}
-          onSuccess={() => {
-            const searchParams = new URLSearchParams(window.location.search);
-            const rawRedirect = searchParams.get('redirectTo');
-            const target =
-              rawRedirect && !rawRedirect.includes('/setup/login')
-                ? rawRedirect
-                : paths.app.home.getHref();
-            navigate(target, { replace: true });
-          }}
-        />
+      <LoginForm
+        defaultEmail={createdUser?.email}
+        onSuccess={() => {
+          const searchParams = new URLSearchParams(window.location.search);
+          const rawRedirect = searchParams.get('redirectTo');
+          const isValidRedirect =
+            rawRedirect &&
+            rawRedirect.startsWith('/') &&
+            !rawRedirect.startsWith('//') &&
+            !rawRedirect.startsWith('/\\') &&
+            !rawRedirect.includes('/setup/login');
+          const target = isValidRedirect
+            ? rawRedirect
+            : paths.app.home.getHref();
+          navigate(target, { replace: true });
+        }}
+      />
 
-        {!isReturningUser && (
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-4"
-            onClick={() =>
-              navigate(
-                isSlave
-                  ? paths.setup.companyAddress.getHref()
-                  : paths.setup.user.getHref(),
-              )
-            }
-          >
-            Back
-          </Button>
-        )}
-      </SetupLayout>
-    </SetupStepGuard>
+      {!isReturningUser && (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4"
+          onClick={() =>
+            navigate(
+              isSlave
+                ? paths.setup.companyAddress.getHref()
+                : paths.setup.user.getHref(),
+            )
+          }
+        >
+          Back
+        </Button>
+      )}
+    </SetupLayout>
   );
+
+  if (isReturningUser) {
+    return content;
+  }
+
+  return <SetupStepGuard step={7}>{content}</SetupStepGuard>;
 };
 
 export default SetupLoginRoute;

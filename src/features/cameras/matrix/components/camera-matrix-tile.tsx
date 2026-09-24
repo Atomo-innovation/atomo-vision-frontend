@@ -15,6 +15,8 @@ type CameraMatrixTileProps = {
   onOpenDetails: (camera: AdoptedCamera) => void;
   onOpenLiveDialog?: (camera: AdoptedCamera) => void;
   isFocused?: boolean;
+  className?: string;
+  aspectRatioClass?: string;
 };
 
 const CameraMatrixTileComponent: React.FC<CameraMatrixTileProps> = ({
@@ -27,19 +29,27 @@ const CameraMatrixTileComponent: React.FC<CameraMatrixTileProps> = ({
   onOpenDetails,
   onOpenLiveDialog,
   isFocused = false,
+  className,
+  aspectRatioClass,
 }) => {
   const [showPicker, setShowPicker] = useState(false);
 
   if (!camera) {
     return (
-      <div className="group relative flex aspect-video size-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center transition-all duration-200 hover:border-slate-400 hover:bg-slate-100">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-slate-200 text-slate-600 transition-colors group-hover:bg-slate-300 group-hover:text-slate-900">
+      <div
+        className={cn(
+          'group relative flex size-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-[#111724] p-4 text-center transition-all duration-200 hover:border-slate-400 dark:hover:border-white/20 hover:bg-slate-100 dark:hover:bg-[#182030]',
+          aspectRatioClass || 'aspect-video',
+          className,
+        )}
+      >
+        <div className="flex size-10 items-center justify-center rounded-xl bg-slate-200 text-slate-600 transition-colors group-hover:bg-slate-300 group-hover:text-slate-900 dark:bg-[#182030] dark:text-slate-400 dark:group-hover:bg-[#202b40] dark:group-hover:text-white">
           <Tv className="size-5" aria-hidden="true" />
         </div>
-        <p className="mt-2 text-xs font-bold text-slate-800">
+        <p className="mt-2 text-xs font-bold text-slate-800 dark:text-slate-200">
           Slot {slotIndex + 1} Unassigned
         </p>
-        <p className="mt-0.5 text-[11px] text-slate-500">
+        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
           Choose a camera to monitor
         </p>
 
@@ -52,13 +62,13 @@ const CameraMatrixTileComponent: React.FC<CameraMatrixTileProps> = ({
                 onSelectCamera(slotIndex, e.target.value);
               }
             }}
-            className="h-8 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 outline-none transition-colors hover:border-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+            className="h-8 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 outline-none transition-colors hover:border-slate-400 focus:border-[#1b55f5] focus:ring-1 focus:ring-[#1b55f5] dark:border-white/10 dark:bg-[#182030] dark:text-slate-200 dark:hover:border-white/20"
           >
-            <option value="" disabled>
+            <option value="" disabled className="dark:bg-[#111724]">
               + Assign camera
             </option>
             {allCameras.map((cam) => (
-              <option key={cam.id} value={cam.id}>
+              <option key={cam.id} value={cam.id} className="dark:bg-[#111724]">
                 {cam.name} ({cam.room || cam.location || 'Default'})
               </option>
             ))}
@@ -85,8 +95,10 @@ const CameraMatrixTileComponent: React.FC<CameraMatrixTileProps> = ({
       }}
       onDoubleClick={() => onOpenLiveDialog?.(camera)}
       className={cn(
-        'group relative flex aspect-video size-full flex-col overflow-hidden rounded-2xl bg-slate-950 shadow-md ring-1 ring-slate-200 transition-all focus:outline-none focus:ring-2 focus:ring-slate-900 hover:shadow-lg',
+        'group relative flex size-full flex-col overflow-hidden rounded-2xl bg-slate-950 shadow-md ring-1 ring-slate-200 dark:ring-white/10 transition-all focus:outline-none focus:ring-2 focus:ring-[#1b55f5] hover:shadow-lg',
+        aspectRatioClass || 'aspect-video',
         isFocused && 'ring-2 ring-emerald-500',
+        className,
       )}
     >
       <StreamPlayer

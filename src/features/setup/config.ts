@@ -59,7 +59,7 @@ export type DeviceRegistrationRole =
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
 
 /** Company fields saved in step 2. */
-export type CompanyRegistration = {
+type CompanyRegistration = {
   companyId: string;
   companyName: string;
   companyDescription: string;
@@ -70,14 +70,14 @@ export type CompanyRegistration = {
 };
 
 /** Branch fields saved in step 3. */
-export type CompanyBranchRegistration = {
+type CompanyBranchRegistration = {
   branchId: string;
   companyId: string;
   branchName: string;
 };
 
 /** Address fields saved in step 4 (Address table — form fields only). */
-export type CompanyAddressRegistration = {
+type CompanyAddressRegistration = {
   addressId: string;
   companyId: string;
   branchId: string;
@@ -94,7 +94,7 @@ export type CompanyAddressRegistration = {
 };
 
 /** Device fields saved in step 1 (Device table — form fields only). */
-export type DeviceRegistration = {
+type DeviceRegistration = {
   deviceId: string;
   companyId: string;
   branchId: string;
@@ -108,7 +108,7 @@ export type DeviceRegistration = {
 };
 
 /** User fields saved in step 5. */
-export type UserRegistration = {
+type UserRegistration = {
   userId: string;
   roleId: string;
   companyId: string;
@@ -137,19 +137,19 @@ export const DEVICE_STATUSES = [
 ] as const;
 
 export const createCompanyId = () =>
-  `cmp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `cmp_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createBranchId = () =>
-  `br_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `br_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createAddressId = () =>
-  `addr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `addr_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createDeviceId = () =>
-  `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `dev_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createUserId = () =>
-  `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `usr_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 const SETUP_STORAGE_KEY = 'bp-setup';
 const SETUP_PROGRESS_KEY = 'bp-setup-progress';
@@ -193,7 +193,7 @@ const SETUP_STEP_REQUIREMENTS: Record<SetupStepNumber, SetupProgressKey[]> = {
   7: ['device-role', 'device', 'company', 'branch', 'address', 'user'],
 };
 
-const SETUP_STEP_DATA_KEYS: Record<
+export const SETUP_STEP_DATA_KEYS: Record<
   SetupProgressKey,
   keyof Pick<
     SetupState,
@@ -226,7 +226,10 @@ const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
     case 'address':
       return Boolean(state.companyAddress?.addressId?.trim());
     case 'user':
-      if (state.deviceRole?.roleSelected && state.device?.deviceRole === 'slave') {
+      if (
+        state.deviceRole?.roleSelected &&
+        state.device?.deviceRole === 'slave'
+      ) {
         return true;
       }
       return Boolean(state.user?.userId?.trim());
@@ -336,7 +339,10 @@ export const syncSetupStateFromApi = (apiStatus: any) => {
     current.deviceRole = { roleSelected: true };
     progress['device-role'] = true;
     if (apiStatus.current_role) {
-      current.device = { ...current.device, deviceRole: apiStatus.current_role as any } as any;
+      current.device = {
+        ...current.device,
+        deviceRole: apiStatus.current_role as any,
+      } as any;
     }
   }
   if (apiStatus.is_device_configured) {
@@ -344,15 +350,24 @@ export const syncSetupStateFromApi = (apiStatus: any) => {
     progress['device'] = true;
   }
   if (apiStatus.is_company_configured) {
-    current.company = { ...current.company, companyId: 'synced-from-api' } as any;
+    current.company = {
+      ...current.company,
+      companyId: 'synced-from-api',
+    } as any;
     progress['company'] = true;
   }
   if (apiStatus.is_branch_configured) {
-    current.companyBranch = { ...current.companyBranch, branchId: 'synced-from-api' } as any;
+    current.companyBranch = {
+      ...current.companyBranch,
+      branchId: 'synced-from-api',
+    } as any;
     progress['branch'] = true;
   }
   if (apiStatus.is_address_configured) {
-    current.companyAddress = { ...current.companyAddress, addressId: 'synced-from-api' } as any;
+    current.companyAddress = {
+      ...current.companyAddress,
+      addressId: 'synced-from-api',
+    } as any;
     progress['address'] = true;
   }
   if (apiStatus.is_user_configured) {

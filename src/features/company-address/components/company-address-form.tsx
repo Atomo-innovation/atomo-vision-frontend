@@ -14,22 +14,17 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
-import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useCompanies } from '@/features/company/api/manage-company';
 import { useCountries } from '@/features/company-address/api/get-countries';
 import { useStatesByCountry } from '@/features/company-address/api/get-states';
-import {
-  useAddress,
-  useUpdateAddress,
-} from '@/features/company-address/api/manage-address';
+import { useUpdateAddress } from '@/features/company-address/api/manage-address';
 import { useRegisterAddress } from '@/features/company-address/api/register-address';
+import { useBranches } from '@/features/company-branch/api/manage-branch';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
-
 import { api } from '@/lib/api-client';
-import { useCompanies } from '@/features/company/api/manage-company';
-import { useBranches } from '@/features/company-branch/api/manage-branch';
 
 const addressSchema = z.object({
   countryId: z.string().min(1, 'Required'),
@@ -101,29 +96,40 @@ export const CompanyAddressForm = ({
   const defaultCompany = companies?.[0];
 
   const setup = readSetupState();
-  const company = setup.company || (defaultCompany ? {
-    companyId: String(defaultCompany.company_id),
-    companyName: defaultCompany.company_name,
-    companyDescription: defaultCompany.company_description || '',
-    contactPersonName: defaultCompany.contact_person_name || '',
-    contactPersonDesignation: defaultCompany.contact_person_designation || '',
-    contactPersonEmail: defaultCompany.contact_person_email || '',
-    contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
-  } : undefined);
+  const company =
+    setup.company ||
+    (defaultCompany
+      ? {
+          companyId: String(defaultCompany.company_id),
+          companyName: defaultCompany.company_name,
+          companyDescription: defaultCompany.company_description || '',
+          contactPersonName: defaultCompany.contact_person_name || '',
+          contactPersonDesignation:
+            defaultCompany.contact_person_designation || '',
+          contactPersonEmail: defaultCompany.contact_person_email || '',
+          contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
+        }
+      : undefined);
   const companyId = company?.companyId || '';
 
-  const { data: existingBranches, isLoading: isLoadingBranches } = useBranches(companyId);
+  const { data: existingBranches, isLoading: isLoadingBranches } =
+    useBranches(companyId);
   const defaultBranch = existingBranches?.[0];
-  const branch = setup.companyBranch || (defaultBranch ? {
-    branchId: String(defaultBranch.branch_id),
-    companyId,
-    branchName: defaultBranch.branch_name,
-  } : undefined);
+  const matchedBranch = existingBranches?.find(
+    (b) => String(b.branch_id) === setup.companyBranch?.branchId,
+  );
+  const activeBranch = matchedBranch || defaultBranch;
+  const branch = activeBranch
+    ? {
+        branchId: String(activeBranch.branch_id),
+        companyId,
+        branchName: activeBranch.branch_name,
+      }
+    : setup.companyBranch;
   const branchId = branch?.branchId || '';
 
-  const addressId = setup.companyAddress?.addressId;
-
-  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
+  const { data: masters, isLoading: isLoadingMasters } =
+    useDiscoverMasters(isSlave);
   const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
   const masterDeviceName = roleStatus?.device_name || masters?.[0]?.device_name;
 
@@ -152,24 +158,23 @@ export const CompanyAddressForm = ({
     refetchInterval: isSlave ? 3000 : false,
   });
 
-  const { data: localBranchAddress, isLoading: isLoadingLocalBranchAddress } = useQuery({
-    queryKey: ['address-by-branch', branchId],
-    queryFn: async () => {
-      try {
-        const res = await api.get<never, any>(`/v1/addresses/by-branch/${branchId}`);
-        return res?.data || res;
-      } catch {
-        return null;
-      }
-    },
-    enabled: !isSlave && !!branchId && !addressId,
-  });
+  const { data: localBranchAddress, isLoading: isLoadingLocalBranchAddress } =
+    useQuery({
+      queryKey: ['address-by-branch', branchId],
+      queryFn: async () => {
+        try {
+          const res = await api.get<never, any>(
+            `/v1/addresses/by-branch/${branchId}`,
+          );
+          return res?.data || res;
+        } catch {
+          return null;
+        }
+      },
+      enabled: !isSlave && Boolean(branchId),
+    });
 
-  const { data: localAddressData, isLoading: isLoadingAddress } = useAddress(
-    (!isSlave && addressId) ? addressId : '',
-  );
-
-  const addressData = isSlave ? masterAddress : (localAddressData || localBranchAddress);
+  const addressData = isSlave ? masterAddress : localBranchAddress;
 
   const countriesQuery = useCountries();
   const statesQuery = useStatesByCountry({
@@ -202,8 +207,8 @@ export const CompanyAddressForm = ({
     isLoadingCompanies ||
     isLoadingBranches ||
     isLoadingLocalBranchAddress ||
-    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingMasterAddress)) ||
-    (!isSlave && addressId && isLoadingAddress)
+    (isSlave &&
+      (isLoadingMasters || isLoadingMasterConfig || isLoadingMasterAddress))
   ) {
     return (
       <div className="flex h-48 items-center justify-center">
@@ -295,7 +300,10 @@ export const CompanyAddressForm = ({
             return;
           }
 
-          const resolvedAddressId = addressId || (addressData ? String(addressData.address_id) : '');
+          const resolvedAddressId =
+            !isSlave && addressData?.address_id
+              ? String(addressData.address_id)
+              : '';
           if (resolvedAddressId) {
             updateAddress.mutate(
               {
@@ -319,10 +327,10 @@ export const CompanyAddressForm = ({
                 },
               },
               {
-                onSuccess: () => {
+                onSuccess: (saved) => {
                   completeSetupStep('address', {
                     companyAddress: {
-                      addressId: resolvedAddressId,
+                      addressId: String(saved?.address_id || resolvedAddressId),
                       companyId: company.companyId,
                       branchId: branch.branchId,
                       countryId: values.countryId,
@@ -345,6 +353,54 @@ export const CompanyAddressForm = ({
                   });
 
                   onSuccess();
+                },
+                onError: (err: any) => {
+                  if (err?.response?.status === 404) {
+                    registerAddress.mutate(
+                      {
+                        branchId: branch.branchId,
+                        countryId: values.countryId,
+                        stateId: values.stateId,
+                        city: values.city,
+                        area: values.area,
+                        locality: values.locality || undefined,
+                        landmark: values.landmark || undefined,
+                        street: values.street || undefined,
+                        postalCode: values.postalCode,
+                        latitude: values.latitude || undefined,
+                        longitude: values.longitude || undefined,
+                      },
+                      {
+                        onSuccess: (address) => {
+                          completeSetupStep('address', {
+                            companyAddress: {
+                              addressId: String(address.address_id),
+                              companyId: company.companyId,
+                              branchId: branch.branchId,
+                              countryId: values.countryId,
+                              stateId: values.stateId,
+                              city: values.city,
+                              area: values.area,
+                              locality: values.locality,
+                              landmark: values.landmark,
+                              street: values.street,
+                              postalCode: values.postalCode,
+                              latitude: values.latitude,
+                              longitude: values.longitude,
+                            },
+                          });
+
+                          addNotification({
+                            type: 'success',
+                            title: 'Address registered',
+                            message: 'Address saved successfully.',
+                          });
+
+                          onSuccess();
+                        },
+                      },
+                    );
+                  }
                 },
               },
             );

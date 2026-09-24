@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -191,16 +192,26 @@ describe('Webapp Testing: UI/UX Pro Max Components Suite', () => {
       const onAdd = vi.fn();
       const onDelete = vi.fn();
 
+      const queryClient = new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+          },
+        },
+      });
+
       render(
-        <AdoptedDevices
-          devices={mockDevices}
-          selectedId={null}
-          onSelect={onSelect}
-          onOpenDetails={onOpenDetails}
-          onOpenDevice={onOpenDevice}
-          onAdd={onAdd}
-          onDelete={onDelete}
-        />,
+        <QueryClientProvider client={queryClient}>
+          <AdoptedDevices
+            devices={mockDevices}
+            selectedId={null}
+            onSelect={onSelect}
+            onOpenDetails={onOpenDetails}
+            onOpenDevice={onOpenDevice}
+            onAdd={onAdd}
+            onDelete={onDelete}
+          />
+        </QueryClientProvider>,
       );
 
       expect(screen.getByText('Main Edge Node')).toBeInTheDocument();

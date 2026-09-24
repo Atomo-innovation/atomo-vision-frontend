@@ -350,6 +350,7 @@ export const DeviceDetailPage = ({
               type="number"
               step="0.1"
               placeholder="CPU %"
+              aria-label="CPU usage percentage"
               className="h-8 rounded-md border border-slate-200 px-2 text-sm"
             />
             <input
@@ -357,6 +358,7 @@ export const DeviceDetailPage = ({
               type="number"
               step="0.1"
               placeholder="NPU %"
+              aria-label="NPU usage percentage"
               className="h-8 rounded-md border border-slate-200 px-2 text-sm"
             />
             <input
@@ -364,6 +366,7 @@ export const DeviceDetailPage = ({
               type="number"
               step="0.1"
               placeholder="RAM %"
+              aria-label="RAM usage percentage"
               className="h-8 rounded-md border border-slate-200 px-2 text-sm"
             />
             <input
@@ -371,6 +374,7 @@ export const DeviceDetailPage = ({
               type="number"
               step="0.1"
               placeholder="Temp °C"
+              aria-label="Temperature in Celsius"
               className="h-8 rounded-md border border-slate-200 px-2 text-sm"
             />
             <Button type="submit" size="sm" isLoading={ingestHealth.isPending}>
@@ -435,11 +439,13 @@ export const DeviceDetailPage = ({
           <input
             name="model_id"
             placeholder="model id (person)"
+            aria-label="Model ID"
             className="h-8 flex-1 rounded-md border border-slate-200 px-2 text-sm"
           />
           <input
             name="subscription_key"
             placeholder="subscription key"
+            aria-label="Subscription key"
             className="h-8 flex-1 rounded-md border border-slate-200 px-2 text-sm"
           />
           <Button type="submit" size="sm">

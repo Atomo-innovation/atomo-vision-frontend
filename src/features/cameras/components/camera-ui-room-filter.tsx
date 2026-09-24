@@ -47,14 +47,14 @@ export const CameraUIRoomFilter: React.FC<CameraUIRoomFilterProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] sm:flex-row sm:items-center sm:justify-between transition-colors duration-150">
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/85 bg-white p-3 shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] sm:flex-row sm:items-center sm:justify-between">
       {/* Horizontal Filter Pill Strip */}
       <div className="relative flex min-w-0 flex-1 items-center">
         <button
           type="button"
           onClick={() => handleScroll(-180)}
           aria-label="Scroll rooms left"
-          className="mr-2 hidden size-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-[#182030] text-slate-600 dark:text-slate-300 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-[transform,background-color,color] duration-150 hover:bg-slate-100 dark:hover:bg-[#202b40] hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.96] sm:flex"
+          className="mr-2 hidden size-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50 text-slate-600 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-[transform,background-color,color] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.96] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300 dark:hover:bg-[#202b40] dark:hover:text-white sm:flex"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
         </button>
@@ -102,7 +102,7 @@ export const CameraUIRoomFilter: React.FC<CameraUIRoomFilterProps> = ({
           type="button"
           onClick={() => handleScroll(180)}
           aria-label="Scroll rooms right"
-          className="ml-2 mr-3 hidden size-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-[#182030] text-slate-600 dark:text-slate-300 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-[transform,background-color,color] duration-150 hover:bg-slate-100 dark:hover:bg-[#202b40] hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.96] sm:flex"
+          className="ml-2 mr-3 hidden size-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50 text-slate-600 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-[transform,background-color,color] duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.96] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300 dark:hover:bg-[#202b40] dark:hover:text-white sm:flex"
         >
           <ChevronRight className="size-4" aria-hidden="true" />
         </button>
@@ -122,7 +122,7 @@ export const CameraUIRoomFilter: React.FC<CameraUIRoomFilterProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Filter feeds by name or zone..."
           aria-label="Filter feeds by name or room"
-          className="h-9 w-full rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-[#0c121e] px-8 text-xs font-medium text-slate-900 dark:text-slate-100 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:border-[#1b55f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5]/20"
+          className="h-9 w-full rounded-xl border border-slate-200/90 bg-slate-50 px-8 text-xs font-medium text-slate-900 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 focus-visible:border-[#1b55f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5]/20 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100 dark:placeholder:text-slate-500"
         />
         {searchQuery ? (
           <button

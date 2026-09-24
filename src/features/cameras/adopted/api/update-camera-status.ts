@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 import { CameraDto } from '@/types/api';
 
-export type UpdateCameraStatusInput = {
+type UpdateCameraStatusInput = {
   cameraId: string;
   cameraStatus: 'online' | 'offline' | 'disconnected';
 };

@@ -26,7 +26,7 @@ const PRIORITY_WEIGHT: Record<StreamPriority, number> = {
   low: 10, // Off-screen, background, dormant inventory
 };
 
-export type StreamLease = {
+type StreamLease = {
   cameraId: string;
   priority: StreamPriority;
   weight: number;
@@ -35,7 +35,7 @@ export type StreamLease = {
   onEvict: () => void;
 };
 
-export type PoolStats = {
+type PoolStats = {
   activeLeases: number;
   maxDecoders: number;
   queueLength: number;
