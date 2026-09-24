@@ -200,6 +200,12 @@ export function useStream(options: UseStreamOptions) {
       onProtocolChange: (newProtocol) => {
         setProtocol(newProtocol);
       },
+      onMediaStreamChange: (stream) => {
+        setConnection((current) => ({
+          ...current,
+          mediaStream: stream,
+        }));
+      },
     });
 
     connectionRef.current = conn;

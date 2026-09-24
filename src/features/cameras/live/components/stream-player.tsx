@@ -325,22 +325,55 @@ export const StreamPlayer = React.memo(
         }
       };
 
-      if (connection.mediaStream) {
-        video.srcObject = connection.mediaStream;
+if (connection.mediaStream) {
+  if (video.srcObject !== connection.mediaStream) {
+    console.debug('[StreamPlayer] Attaching MediaStream to video', {
+      streamId: connection.mediaStream.id,
+      tracks: connection.mediaStream.getTracks().map((track) => ({
+        kind: track.kind,
+        id: track.id,
+        readyState: track.readyState,
+        enabled: track.enabled,
+        muted: track.muted,
+      })),
+    });
+
+    video.srcObject = connection.mediaStream;
+  }
+
+  video.removeAttribute('src');
+
+  if (autoPlay && isVisible) {
+    safePlay();
+  }
+
+  return;
+}
+      if (connection.directUrl) {
+        video.srcObject = null;
+
+        if (video.src !== connection.directUrl) {
+          video.src = connection.directUrl;
+          video.load();
+        }
+
         if (autoPlay && isVisible) {
           safePlay();
         }
-      } else if (connection.directUrl) {
-        video.srcObject = null;
-        video.src = connection.directUrl;
-        video.load();
-        if (autoPlay && isVisible) {
-          safePlay();
-        }
-      } else {
-        video.srcObject = null;
-        video.src = '';
+
+        return;
       }
+
+      // IMPORTANT:
+      // Do not clear src/srcObject here.
+      //
+      // During WebRTC reconnects the connection object can
+      // temporarily have no mediaStream. Clearing src here
+      // causes Chrome:
+      //
+      // MEDIA_ELEMENT_ERROR: Empty src attribute
+      //
+      // and removes the working WebRTC stream from the video.
     }, [connection.mediaStream, connection.directUrl, autoPlay, isVisible]);
 
     // Playback control on visibility change
@@ -448,7 +481,6 @@ export const StreamPlayer = React.memo(
       if (camera.name) ids.add(String(camera.name));
       if (streamName) ids.add(String(streamName));
       if (camera.rtspUrl) {
-        ids.add(camera.rtspUrl);
         const clean = camera.rtspUrl.trim().replace(/\/+$/, '');
         const last = clean.split('/').pop();
         if (last) ids.add(last);

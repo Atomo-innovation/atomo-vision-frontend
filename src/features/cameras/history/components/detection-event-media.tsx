@@ -36,7 +36,7 @@ export const DetectionEventMedia: React.FC<DetectionEventMediaProps> = ({
       })
       .then((blob) => {
         if (cancelled || !blob) return;
-        objectUrl = URL.createObjectURL(blob);
+        objectUrl = URL.createObjectURL(blob.data);
         setMediaSrc(objectUrl);
       })
       .catch(() => {

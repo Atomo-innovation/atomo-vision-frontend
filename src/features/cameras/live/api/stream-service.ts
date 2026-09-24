@@ -263,6 +263,38 @@ async function connectViaWhep(
     bundlePolicy: 'max-bundle',
   });
 
+(window as typeof window & {
+  __ATMO_PC__?: RTCPeerConnection;
+}).__ATMO_PC__ = pc;
+
+pc.oniceconnectionstatechange = () => {
+  console.log(
+    '[stream] ICE connection state:',
+    pc.iceConnectionState,
+  );
+};
+
+pc.onconnectionstatechange = () => {
+  console.log(
+    '[stream] WebRTC connection state:',
+    pc.connectionState,
+  );
+};
+
+pc.onicegatheringstatechange = () => {
+  console.log(
+    '[stream] ICE gathering state:',
+    pc.iceGatheringState,
+  );
+};
+
+pc.onsignalingstatechange = () => {
+  console.log(
+    '[stream] signaling state:',
+    pc.signalingState,
+  );
+};
+
   pc.addTransceiver('video', { direction: 'recvonly' });
   if (enableAudio) {
     pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -270,20 +302,27 @@ async function connectViaWhep(
 
   const stream = new MediaStream();
 
-  pc.ontrack = (event) => {
-    if (event.streams && event.streams[0]) {
-      event.streams[0].getTracks().forEach((track) => {
-        if (!stream.getTracks().includes(track)) {
-          stream.addTrack(track);
-        }
-      });
-    } else if (event.track) {
-      if (!stream.getTracks().includes(event.track)) {
-        stream.addTrack(event.track);
-      }
-    }
-  };
+pc.ontrack = (event) => {
+  console.log('[stream] 🎥 TRACK RECEIVED', {
+    kind: event.track.kind,
+    readyState: event.track.readyState,
+    muted: event.track.muted,
+    enabled: event.track.enabled,
+    streamCount: event.streams.length,
+  });
 
+  if (event.streams && event.streams[0]) {
+    event.streams[0].getTracks().forEach((track) => {
+      if (!stream.getTracks().includes(track)) {
+        stream.addTrack(track);
+      }
+    });
+  } else if (event.track) {
+    if (!stream.getTracks().includes(event.track)) {
+      stream.addTrack(event.track);
+    }
+  }
+};
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
 
@@ -374,6 +413,7 @@ export function createStreamConnection(
     engine = 'mediamtx',
     onStatusChange,
     onProtocolChange,
+    onMediaStreamChange,
   } = config;
 
   let currentStatus: StreamStatus = 'idle';
@@ -408,6 +448,7 @@ export function createStreamConnection(
       mediaStream.getTracks().forEach((t) => t.stop());
       mediaStream = null;
       connection.mediaStream = null;
+      onMediaStreamChange?.(null);
     }
     connection.mjpegUrl = null;
     connection.directUrl = null;
@@ -424,14 +465,21 @@ export function createStreamConnection(
     mediaStream = stream;
     connection.mediaStream = stream;
 
+    // Notify React immediately so the <video> element receives
+    // the newly-created MediaStream through its srcObject.
+    onMediaStreamChange?.(stream);
+
     peerConnection.onconnectionstatechange = () => {
       if (!peerConnection) return;
       const state = peerConnection.connectionState;
       if (state === 'connected') {
         setStatus('live');
-      } else if (state === 'disconnected' || state === 'failed') {
-        setProtocol('simulated');
-        setStatus('live');
+      } else if (state === 'disconnected') {
+        setStatus('stalled');
+      } else if (state === 'failed') {
+        setStatus('error', 'WebRTC connection failed');
+      } else if (state === 'closed') {
+        setStatus('disconnected');
       }
     };
   };

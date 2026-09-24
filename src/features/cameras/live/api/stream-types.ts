@@ -42,6 +42,7 @@ export type StreamServiceConfig = {
   engine?: StreamEngine;
   onStatusChange?: (status: StreamStatus, error?: string) => void;
   onProtocolChange?: (protocol: StreamProtocol | 'simulated') => void;
+  onMediaStreamChange?: (stream: MediaStream | null) => void;
 };
 
 export type ResolvedStreamEndpoints = {
