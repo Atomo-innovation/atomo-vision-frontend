@@ -15,6 +15,7 @@ import type {
 } from './detection-types';
 
 const HISTORY_ENDPOINT = '/v1/detection-events';
+const SEARCH_ENDPOINT = '/v1/detection-events/search';
 
 /** Build a clean query string, dropping empty/undefined filter values */
 export const buildDetectionEventParams = (
@@ -32,6 +33,31 @@ export const buildDetectionEventParams = (
     ['page_size', filters.page_size ?? 20],
     ['sort_by', filters.sort_by ?? 'created_at'],
     ['sort_order', filters.sort_order ?? 'desc'],
+  ];
+
+  for (const [key, value] of entries) {
+    if (value !== undefined && value !== null && String(value).length > 0) {
+      params[key] = String(value);
+    }
+  }
+  return params;
+};
+
+
+export const buildDetectionEventSearchParams = (
+  filters: DetectionEventFilters,
+): Record<string, string> => {
+  const params: Record<string, string> = {
+    search: filters.search ?? '',
+    page_size: String(filters.page_size ?? 20),
+    page_number: String(filters.page ?? 1),
+  };
+
+  const entries: Array<[string, unknown]> = [
+    ['camera_id', filters.camera_id],
+    ['event_type', filters.event_type],
+    ['from_time', filters.created_from],
+    ['to_time', filters.created_to],
   ];
 
   for (const [key, value] of entries) {
@@ -76,12 +102,55 @@ export const getDetectionEvents = async (
   };
 };
 
+
+export const searchDetectionEvents = async (
+  filters: DetectionEventFilters,
+): Promise<DetectionEventListDto> => {
+  const response = await api.get<unknown, unknown>(SEARCH_ENDPOINT, {
+    params: buildDetectionEventSearchParams(filters),
+  });
+
+  const payload = Array.isArray(response)
+    ? response
+    : Array.isArray((response as { data?: unknown })?.data)
+      ? (response as { data: unknown[] }).data
+      : [];
+
+  const items: DetectionEventDto[] = payload.map((row) => {
+    const item = row as Record<string, unknown>;
+    return {
+      ...item,
+      event_id: String(item.event_id ?? ''),
+      frame_id: typeof item.frame_id === 'number' ? item.frame_id : undefined,
+      camera_id: typeof item.camera_id === 'string' ? item.camera_id : undefined,
+      camera_name: typeof item.camera_name === 'string' ? item.camera_name : undefined,
+      event_type: typeof item.event_type === 'string' ? item.event_type : undefined,
+      occurred_at: typeof item.occurred_at === 'string' ? item.occurred_at : undefined,
+      created_at: typeof item.occurred_at === 'string' ? item.occurred_at : undefined,
+    };
+  });
+
+  return {
+    items,
+    page: filters.page ?? 1,
+    page_size: filters.page_size ?? 20,
+    total: items.length,
+  };
+};
+
 export const getDetectionEventsQueryOptions = (
   filters: DetectionEventFilters,
 ) =>
   queryOptions({
-    queryKey: ['detection-events', 'list', buildDetectionEventParams(filters)],
-    queryFn: () => getDetectionEvents(filters),
+    queryKey: [
+      'detection-events',
+      filters.search ? 'search' : 'list',
+      filters.search
+        ? buildDetectionEventSearchParams(filters)
+        : buildDetectionEventParams(filters),
+    ],
+    queryFn: () =>
+      filters.search ? searchDetectionEvents(filters) : getDetectionEvents(filters),
   });
 
 type UseDetectionEventsOptions = {
