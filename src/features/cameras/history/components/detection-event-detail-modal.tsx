@@ -154,7 +154,7 @@ export const DetectionEventDetailModal: React.FC<
         if (e.key === 'Escape') onClose();
       }}
     >
-      <DetailBody eventId={eventId} event={event} onClose={onClose} />
+      <DetailBody eventId={eventId} event={initialEvent} onClose={onClose} />
     </div>
   );
 };
