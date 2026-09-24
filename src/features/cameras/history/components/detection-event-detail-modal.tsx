@@ -11,6 +11,7 @@ import { useDetectionEvent } from '../api/get-detection-events';
 
 type DetectionEventDetailModalProps = {
   eventId: string | null;
+  event?: DetectionEventDto | null;
   onClose: () => void;
 };
 
@@ -95,7 +96,23 @@ const DetectionCard: React.FC<{ detection: EventDetection }> = ({
 );
 
 const ResultPayload: React.FC<{ event: DetectionEventDto }> = ({ event }) => {
-  const detections = event.result?.detections ?? [];
+  const fallbackConfidence = event.confidence == null ? 0 : Number(event.confidence);
+  const normalizedDetection: EventDetection | null =
+    event.object_identifier || event.object_type || event.class_name
+      ? {
+          class_id: event.class_id ?? undefined,
+          class_name: event.class_name || event.object_type || 'unknown',
+          event_type: event.event_type,
+          confidence: Number.isFinite(fallbackConfidence) ? fallbackConfidence : 0,
+          bbox: Array.isArray(event.bbox) ? event.bbox : [],
+          name: event.object_type === 'number_plate' ? event.object_identifier : undefined,
+        }
+      : null;
+  const detections = event.result?.detections?.length
+    ? event.result.detections
+    : normalizedDetection
+      ? [normalizedDetection]
+      : [];
 
   return (
     <div>
@@ -137,16 +154,18 @@ export const DetectionEventDetailModal: React.FC<
         if (e.key === 'Escape') onClose();
       }}
     >
-      <DetailBody eventId={eventId} onClose={onClose} />
+      <DetailBody eventId={eventId} event={event} onClose={onClose} />
     </div>
   );
 };
 
 const DetailBody: React.FC<{
   eventId: string;
+  event?: DetectionEventDto | null;
   onClose: () => void;
-}> = ({ eventId, onClose }) => {
+}> = ({ eventId, event: initialEvent, onClose }) => {
   const detailQuery = useDetectionEvent({ eventId });
+  const event = initialEvent ?? detailQuery.data;
 
   return (
     <div className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
@@ -170,7 +189,12 @@ const DetailBody: React.FC<{
       </header>
 
       <div className="space-y-5 px-5 py-4">
-        {detailQuery.isPending ? (
+        {event ? (
+          <>
+            <MetaGrid event={event} />
+            <ResultPayload event={event} />
+          </>
+        ) : detailQuery.isPending ? (
           <div className="space-y-4 py-2">
             <Skeleton width="100%" height={180} borderRadius={12} />
             <Skeleton width="100%" height={80} borderRadius={12} />
@@ -179,11 +203,6 @@ const DetailBody: React.FC<{
           <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-xs font-medium text-red-600">
             Failed to load event details.
           </p>
-        ) : detailQuery.data ? (
-          <>
-            <MetaGrid event={detailQuery.data} />
-            <ResultPayload event={detailQuery.data} />
-          </>
         ) : (
           <p className="py-6 text-center text-xs font-medium text-slate-500">
             Event details unavailable.
@@ -219,6 +238,12 @@ const MetaGrid: React.FC<{ event: DetectionEventDto }> = ({ event }) => (
       <dd className="mt-0.5 truncate text-slate-700">
         {event.camera_name || event.camera_id || '—'}
       </dd>
+    </div>
+    <div>
+      <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        Zone
+      </dt>
+      <dd className="mt-0.5 text-slate-700">{event.zone_name || event.zone_id || '—'}</dd>
     </div>
     <div>
       <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
