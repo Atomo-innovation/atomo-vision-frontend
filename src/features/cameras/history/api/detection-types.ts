@@ -38,6 +38,27 @@ export interface DetectionEventDto {
   received_at?: string;
   created_at?: string;
   result?: DetectionEventResult;
+  // Fields returned by the normalized /detection-events/search endpoint.
+  message_id?: string;
+  job_id?: string;
+  site_id?: string;
+  slave_id?: string;
+  camera_status?: string;
+  telemetry_id?: string;
+  camera_model_assign_id?: string;
+  class_id?: number | null;
+  class_name?: string;
+  zone_id?: string | null;
+  zone_name?: string | null;
+  tracking_id?: string | null;
+  count?: number | null;
+  object_id?: string;
+  object_type?: string;
+  object_identifier?: string | null;
+  confidence?: number | string | null;
+  bbox?: number[] | null;
+  searchable_text?: string | null;
+  attributes?: Record<string, unknown> | null;
   [key: string]: unknown;
 }
 
