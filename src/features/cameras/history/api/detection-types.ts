@@ -33,6 +33,9 @@ export interface DetectionEventDto {
   model_id?: string;
   model_name?: string;
   company_device_id?: string;
+  branch_name?: string | null;
+  device_name?: string | null;
+  media_url?: string | null;
   event_type?: string;
   occurred_at?: string;
   received_at?: string;
