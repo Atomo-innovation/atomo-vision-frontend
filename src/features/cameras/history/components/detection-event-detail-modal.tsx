@@ -140,7 +140,7 @@ const ResultPayload: React.FC<{ event: DetectionEventDto }> = ({ event }) => {
 
 export const DetectionEventDetailModal: React.FC<
   DetectionEventDetailModalProps
-> = ({ eventId, onClose }) => {
+> = ({ eventId, event: initialEvent, onClose }) => {
   if (!eventId) return null;
 
   return (
