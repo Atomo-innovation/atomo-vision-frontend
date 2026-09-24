@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
-import type { DetectionEventType } from '../api/detection-types';
+import type { DetectionEventDto, DetectionEventType } from '../api/detection-types';
 import { useDetectionEvents } from '../api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 
@@ -126,6 +126,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   }, [cameras]);
 
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<DetectionEventDto | null>(null);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111724] text-slate-900 dark:text-slate-100 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-colors duration-150">
@@ -310,7 +311,10 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                 <li key={event.event_id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedEventId(event.event_id)}
+                    onClick={() => {
+                      setSelectedEventId(event.event_id);
+                      setSelectedEvent(event);
+                    }}
                     className="flex w-full cursor-pointer items-center gap-3.5 px-6 py-3.5 text-left transition-[background-color] duration-150 ease-out hover:bg-slate-50/90 dark:hover:bg-[#182030]/60"
                   >
                     <span
@@ -378,7 +382,11 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
 
       <DetectionEventDetailModal
         eventId={selectedEventId}
-        onClose={() => setSelectedEventId(null)}
+        event={selectedEvent}
+        onClose={() => {
+          setSelectedEventId(null);
+          setSelectedEvent(null);
+        }}
       />
     </section>
   );
