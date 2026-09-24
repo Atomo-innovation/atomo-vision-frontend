@@ -49,6 +49,7 @@ export interface DetectionEventListDto {
 }
 
 export interface DetectionEventFilters {
+  search?: string;
   camera_id?: string;
   model_id?: string;
   company_device_id?: string;
