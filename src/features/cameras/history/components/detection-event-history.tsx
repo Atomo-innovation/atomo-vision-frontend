@@ -75,7 +75,7 @@ const formatClassName = (value?: string | null) => {
     helmet: 'Helmet',
     vest: 'Safety Vest',
   };
-  return labels[normalized.replace(/ /g, '')] || normalized.replace(/\\b\\w/g, (char) => char.toUpperCase());
+  return labels[normalized.replace(/ /g, '')] || normalized.replace(/\b\w/g, (char) => char.toUpperCase());
 };
 
 const getObjectValue = (event: DetectionEventDto) => {
@@ -358,7 +358,6 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                 {items.map((event) => {
                   const color = getEventTypeColor(event.event_type || '');
-                  const imageUrl = getImageUrl(event);
                   return (
                     <tr
                       key={event.event_id}
@@ -384,7 +383,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                         {event.branch_name || '—'}
                       </td>
                       <td className="max-w-[150px] truncate px-3 py-3 text-[11px] font-medium text-slate-700 dark:text-slate-300">
-                        {event.device_name || event.company_device_id || '—'}
+                        {event.device_name || '—'}
                       </td>
                       <td className="max-w-[150px] truncate px-3 py-3 text-[11px] font-medium text-slate-700 dark:text-slate-300">
                         {event.camera_name ||
@@ -392,7 +391,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                           '—'}
                       </td>
                       <td className="max-w-[140px] truncate px-3 py-3 text-[11px] text-slate-600 dark:text-slate-400">
-                        {event.zone_name || event.zone_id || '—'}
+                        {event.zone_name || '—'}
                       </td>
                       <td className="px-3 py-3 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                         {formatClassName(event.class_name || event.object_type)}
