@@ -147,7 +147,7 @@ export const FaceRecognitionPage = () => {
     const duplicate = addedPeople.find(
       (cluster) =>
         cluster.id !== clusterId &&
-        cluster.name.trim().casefold?.() === name.casefold?.(),
+        cluster.name.trim().toLowerCase() === name.toLowerCase(),
     );
 
     if (duplicate) {
