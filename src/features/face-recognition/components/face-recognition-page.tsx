@@ -18,6 +18,7 @@ import {
   getFaceEventMedia,
   useClearFaceEvents,
   useClearUnknownClusters,
+  useDeleteFaceCluster,
   useFaceClusters,
   useFaceEvents,
   useRebuildFaceClusters,
@@ -101,6 +102,7 @@ export const FaceRecognitionPage = () => {
   const clearEventsMutation = useClearFaceEvents();
   const clearUnknownEventsMutation = useClearFaceEvents();
   const clearUnknownClustersMutation = useClearUnknownClusters();
+  const deleteClusterMutation = useDeleteFaceCluster();
 
   const [activeTab, setActiveTab] = useState<FaceTab>('overview');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -187,6 +189,16 @@ All photos from this cluster will be moved into the existing person.`,
     if (!confirmed) return;
 
     await clearUnknownEventsMutation.mutateAsync({ unknownOnly: true });
+    await refreshFaceData();
+  };
+
+  const deleteCluster = async (cluster: (typeof clusters)[number]) => {
+    const confirmed = window.confirm(
+      `Delete "${cluster.name}" completely? All photos and embeddings in this cluster will be removed. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    await deleteClusterMutation.mutateAsync(cluster.id);
     await refreshFaceData();
   };
 
@@ -281,6 +293,16 @@ All photos from this cluster will be moved into the existing person.`,
               </span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => void deleteCluster(cluster)}
+            disabled={deleteClusterMutation.isPending}
+            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"
+          >
+            <Trash2 className="size-3.5" />
+            Delete cluster
+          </button>
 
           {!isNamed ? (
             <p className="mt-2 text-xs leading-5 text-slate-500">
