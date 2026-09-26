@@ -73,6 +73,9 @@ const FaceImage = ({ eventId }: { eventId: string }) => {
 const ClusterPhotos = ({
   urls,
   name,
+  photos,
+  onDeletePhoto,
+  deletingPhotoId,
 }: {
   urls: string[];
   name: string;
