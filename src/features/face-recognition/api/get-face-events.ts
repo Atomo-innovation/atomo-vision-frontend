@@ -110,14 +110,14 @@ export const clearFaceEvents = async (unknownOnly = false): Promise<number> => {
   const response = await api.delete<{ deleted: number }>('/v1/face-recognition/events', {
     params: { unknown_only: unknownOnly },
   });
-  return response?.deleted ?? 0;
+  return (response as unknown as { deleted: number })?.deleted ?? 0;
 };
 
 export const clearUnknownClusters = async (): Promise<number> => {
   const response = await api.delete<{ deleted: number }>(
     '/v1/person-clusters/unknown',
   );
-  return response?.deleted ?? 0;
+  return (response as unknown as { deleted: number })?.deleted ?? 0;
 };
 
 export const useClearFaceEvents = () =>
@@ -129,4 +129,15 @@ export const useClearFaceEvents = () =>
 export const useClearUnknownClusters = () =>
   useMutation({
     mutationFn: clearUnknownClusters,
+  });
+
+export const deleteFaceCluster = async (clusterId: string): Promise<void> => {
+  await api.delete(
+    `/v1/person-clusters/${encodeURIComponent(clusterId)}`,
+  );
+};
+
+export const useDeleteFaceCluster = () =>
+  useMutation({
+    mutationFn: deleteFaceCluster,
   });
