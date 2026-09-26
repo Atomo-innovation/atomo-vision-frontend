@@ -10,6 +10,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 
 import {
+  getFaceEventMedia,
   useFaceClusters,
   useFaceEvents,
   useRebuildFaceClusters,
@@ -27,9 +28,7 @@ const FaceImage = ({ eventId }: { eventId: string }) => {
 
   useEffect(() => {
     let cancelled = false;
-    import('../api/get-face-events')
-      .then(({ getFaceEventMedia }) => getFaceEventMedia(eventId))
-      .then((url) => {
+    getFaceEventMedia(eventId).then((url) => {
         if (!cancelled) setSrc(url);
       })
       .catch(() => {
