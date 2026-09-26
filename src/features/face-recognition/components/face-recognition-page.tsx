@@ -84,33 +84,39 @@ const ClusterPhotos = ({
   deletingPhotoId?: string | null;
 }) => (
   <div className="max-h-96 overflow-y-auto">
-  <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 dark:bg-[#0c121e]">
-    {(photos?.length ? photos : urls.map((url) => ({ id: url, url }))).map((photo, index) => (
-      <div key={photo.id || `${photo.url}-${index}`} className="group relative">
-        <img
-          src={photo.url}
-          alt={name}
-          className="aspect-square w-full object-cover"
-        />
-        {onDeletePhoto ? (
-          <button
-            type="button"
-            onClick={() => onDeletePhoto(photo.id)}
-            disabled={deletingPhotoId === photo.id}
-            title="Remove this photo from the cluster"
-            className="absolute right-1 top-1 rounded-md bg-red-600/90 p-1.5 text-white opacity-0 shadow transition group-hover:opacity-100 disabled:opacity-50"
+    <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 dark:bg-[#0c121e]">
+      {(photos?.length
+        ? photos
+        : urls.map((url) => ({ id: '', url })))
+        .map((photo, index) => (
+          <div
+            key={photo.id || `${photo.url}-${index}`}
+            className="group relative"
           >
-            <Trash2 className="size-3.5" />
-          </button>
-        ) : null}
-      </div>
-    ))}
-    {urls.length === 0 ? (
-      <div className="col-span-3 flex aspect-[3/1] items-center justify-center text-xs text-slate-400">
-        No preview available
-      </div>
-    ) : null}
-  </div>
+            <img
+              src={photo.url}
+              alt={name}
+              className="aspect-square w-full object-cover"
+            />
+            {onDeletePhoto && photo.id ? (
+              <button
+                type="button"
+                onClick={() => onDeletePhoto(photo.id)}
+                disabled={deletingPhotoId === photo.id}
+                title="Remove this photo from the cluster"
+                className="absolute right-1 top-1 rounded-md bg-red-600/90 p-1.5 text-white opacity-0 shadow transition group-hover:opacity-100 disabled:opacity-50"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
+        ))}
+      {(!photos?.length && urls.length === 0) ? (
+        <div className="col-span-3 flex aspect-[3/1] items-center justify-center text-xs text-slate-400">
+          No preview available
+        </div>
+      ) : null}
+    </div>
   </div>
 );
 
