@@ -79,6 +79,7 @@ const ClusterPhotos = ({
   onDeletePhoto?: (photoId: string) => void;
   deletingPhotoId?: string | null;
 }) => (
+  <div className="max-h-96 overflow-y-auto">
   <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 dark:bg-[#0c121e]">
     {(photos?.length ? photos : urls.map((url) => ({ id: url, url }))).map((photo, index) => (
       <div key={photo.id || `${photo.url}-${index}`} className="group relative">
@@ -105,6 +106,7 @@ const ClusterPhotos = ({
         No preview available
       </div>
     ) : null}
+  </div>
   </div>
 );
 
