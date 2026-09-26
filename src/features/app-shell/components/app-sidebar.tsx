@@ -1,4 +1,4 @@
-import { Camera, Cpu, Home, Radio, Settings, ShieldCheck } from 'lucide-react';
+import { Camera, Cpu, Home, Radio, ScanFace, Settings, ShieldCheck } from 'lucide-react';
 import React from 'react';
 import { NavLink } from 'react-router';
 
@@ -16,6 +16,11 @@ const navItems = [
     label: 'Cameras',
     to: paths.app.cameras.getHref(),
     icon: Camera,
+  },
+  {
+    label: 'Face Recognition',
+    to: paths.app.faceRecognition.getHref(),
+    icon: ScanFace,
   },
   {
     label: 'Devices',
