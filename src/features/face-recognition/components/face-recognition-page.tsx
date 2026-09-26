@@ -22,6 +22,7 @@ import {
   useFaceClusters,
   useFaceEvents,
   useRebuildFaceClusters,
+  useDeleteFacePhoto,
   useRenameFaceCluster,
 } from '../api/get-face-events';
 
