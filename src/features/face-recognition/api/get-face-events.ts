@@ -105,3 +105,28 @@ export const getFaceEventMedia = async (
   );
   return Array.isArray(response) ? response[0]?.presigned_url ?? null : null;
 };
+
+export const clearFaceEvents = async (unknownOnly = false): Promise<number> => {
+  const response = await api.delete<{ deleted: number }>('/v1/face-recognition/events', {
+    params: { unknown_only: unknownOnly },
+  });
+  return response?.deleted ?? 0;
+};
+
+export const clearUnknownClusters = async (): Promise<number> => {
+  const response = await api.delete<{ deleted: number }>(
+    '/v1/person-clusters/unknown',
+  );
+  return response?.deleted ?? 0;
+};
+
+export const useClearFaceEvents = () =>
+  useMutation({
+    mutationFn: ({ unknownOnly }: { unknownOnly: boolean }) =>
+      clearFaceEvents(unknownOnly),
+  });
+
+export const useClearUnknownClusters = () =>
+  useMutation({
+    mutationFn: clearUnknownClusters,
+  });
