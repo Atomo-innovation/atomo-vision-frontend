@@ -45,12 +45,12 @@ export const renameFaceCluster = async (
   return api.patch<FaceCluster>(
     `/v1/person-clusters/${encodeURIComponent(clusterId)}`,
     { name },
-  );
+  ) as unknown as FaceCluster;
 };
 
 export const rebuildFaceClusters =
   async (): Promise<FaceClusterRebuildResult> => {
-    return api.post<FaceClusterRebuildResult>(REBUILD_ENDPOINT);
+    return api.post<FaceClusterRebuildResult>(REBUILD_ENDPOINT) as unknown as FaceClusterRebuildResult;
   };
 
 export const useRenameFaceCluster = () =>
