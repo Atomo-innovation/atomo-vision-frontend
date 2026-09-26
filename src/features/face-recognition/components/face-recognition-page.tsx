@@ -75,15 +75,30 @@ const ClusterPhotos = ({
 }: {
   urls: string[];
   name: string;
+  photos?: Array<{ id: string; url: string }>;
+  onDeletePhoto?: (photoId: string) => void;
+  deletingPhotoId?: string | null;
 }) => (
   <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 dark:bg-[#0c121e]">
-    {urls.slice(0, 6).map((url, index) => (
-      <img
-        key={`${url}-${index}`}
-        src={url}
-        alt={name}
-        className="aspect-square w-full object-cover"
-      />
+    {(photos?.length ? photos : urls.map((url) => ({ id: url, url }))).map((photo, index) => (
+      <div key={photo.id || `${photo.url}-${index}`} className="group relative">
+        <img
+          src={photo.url}
+          alt={name}
+          className="aspect-square w-full object-cover"
+        />
+        {onDeletePhoto ? (
+          <button
+            type="button"
+            onClick={() => onDeletePhoto(photo.id)}
+            disabled={deletingPhotoId === photo.id}
+            title="Remove this photo from the cluster"
+            className="absolute right-1 top-1 rounded-md bg-red-600/90 p-1.5 text-white opacity-0 shadow transition group-hover:opacity-100 disabled:opacity-50"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        ) : null}
+      </div>
     ))}
     {urls.length === 0 ? (
       <div className="col-span-3 flex aspect-[3/1] items-center justify-center text-xs text-slate-400">
@@ -103,6 +118,7 @@ export const FaceRecognitionPage = () => {
   const clearUnknownEventsMutation = useClearFaceEvents();
   const clearUnknownClustersMutation = useClearUnknownClusters();
   const deleteClusterMutation = useDeleteFaceCluster();
+  const deletePhotoMutation = useDeleteFacePhoto();
 
   const [activeTab, setActiveTab] = useState<FaceTab>('overview');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -192,6 +208,16 @@ All photos from this cluster will be moved into the existing person.`,
     await refreshFaceData();
   };
 
+  const deletePhoto = async (clusterName: string, photoId: string) => {
+    const confirmed = window.confirm(
+      `Remove this photo from "${clusterName}"? Its embedding will also be deleted and it will no longer be used for recognition.`,
+    );
+    if (!confirmed) return;
+
+    await deletePhotoMutation.mutateAsync(photoId);
+    await refreshFaceData();
+  };
+
   const deleteCluster = async (cluster: (typeof clusters)[number]) => {
     const confirmed = window.confirm(
       `Delete "${cluster.name}" completely? All photos and embeddings in this cluster will be removed. This cannot be undone.`,
@@ -234,7 +260,13 @@ All photos from this cluster will be moved into the existing person.`,
         key={cluster.id}
         className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-white/10 dark:bg-[#111724]"
       >
-        <ClusterPhotos urls={cluster.preview_urls} name={cluster.name} />
+        <ClusterPhotos
+          urls={cluster.preview_urls}
+          photos={cluster.photo_previews}
+          name={cluster.name}
+          onDeletePhoto={(photoId) => void deletePhoto(cluster.name, photoId)}
+          deletingPhotoId={deletePhotoMutation.isPending ? deletePhotoMutation.variables : null}
+        />
 
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
