@@ -1,5 +1,68 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
+
+export type FaceCluster = {
+  id: string;
+  name: string;
+  gender: string;
+  type: 'person' | 'cluster';
+  created_at: string;
+  photo_count: number;
+  preview_urls: string[];
+};
+
+export type FaceClusterRebuildResult = {
+  cluster_count: number;
+  photo_count: number;
+  similarity_threshold: number;
+};
+
+const CLUSTERS_ENDPOINT = '/v1/person-clusters/directory';
+const REBUILD_ENDPOINT = '/v1/person-clusters/rebuild';
+const REFRESH_MS = 5000;
+
+export const getFaceClusters = async (): Promise<FaceCluster[]> => {
+  const response = await api.get<FaceCluster[]>(CLUSTERS_ENDPOINT, {
+    params: { skip: 0, limit: 500 },
+  });
+  return Array.isArray(response) ? response : [];
+};
+
+export const getFaceClustersQueryOptions = () =>
+  queryOptions({
+    queryKey: ['face-recognition', 'clusters'],
+    queryFn: getFaceClusters,
+    refetchInterval: REFRESH_MS,
+    refetchIntervalInBackground: false,
+  });
+
+export const useFaceClusters = () => useQuery(getFaceClustersQueryOptions());
+
+export const renameFaceCluster = async (
+  clusterId: string,
+  name: string,
+): Promise<FaceCluster> => {
+  return api.patch<FaceCluster>(
+    `/v1/person-clusters/${encodeURIComponent(clusterId)}`,
+    { name },
+  );
+};
+
+export const rebuildFaceClusters =
+  async (): Promise<FaceClusterRebuildResult> => {
+    return api.post<FaceClusterRebuildResult>(REBUILD_ENDPOINT);
+  };
+
+export const useRenameFaceCluster = () =>
+  useMutation({
+    mutationFn: ({ clusterId, name }: { clusterId: string; name: string }) =>
+      renameFaceCluster(clusterId, name),
+  });
+
+export const useRebuildFaceClusters = () =>
+  useMutation({
+    mutationFn: rebuildFaceClusters,
+  });
 
 export type FaceEvent = {
   event_id: string;
@@ -15,11 +78,10 @@ export type FaceEvent = {
   attributes?: Record<string, unknown> | null;
 };
 
-const ENDPOINT = '/v1/face-recognition/events';
-const REFRESH_MS = 3000;
+const EVENTS_ENDPOINT = '/v1/face-recognition/events';
 
 export const getFaceEvents = async (): Promise<FaceEvent[]> => {
-  const response = await api.get<FaceEvent[]>(ENDPOINT, {
+  const response = await api.get<FaceEvent[]>(EVENTS_ENDPOINT, {
     params: { page_size: 50, page_number: 1 },
   });
   return Array.isArray(response) ? response : [];
@@ -29,13 +91,15 @@ export const getFaceEventsQueryOptions = () =>
   queryOptions({
     queryKey: ['face-recognition', 'events'],
     queryFn: getFaceEvents,
-    refetchInterval: REFRESH_MS,
+    refetchInterval: 3000,
     refetchIntervalInBackground: false,
   });
 
 export const useFaceEvents = () => useQuery(getFaceEventsQueryOptions());
 
-export const getFaceEventMedia = async (eventId: string): Promise<string | null> => {
+export const getFaceEventMedia = async (
+  eventId: string,
+): Promise<string | null> => {
   const response = await api.get<Array<{ presigned_url?: string | null }>>(
     `/v1/detection-events/${encodeURIComponent(eventId)}/media`,
   );
