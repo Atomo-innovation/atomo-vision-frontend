@@ -9,6 +9,7 @@ export type FaceCluster = {
   created_at: string;
   photo_count: number;
   preview_urls: string[];
+  photo_previews: Array<{ id: string; url: string }>;
 };
 
 export type FaceClusterRebuildResult = {
@@ -140,4 +141,13 @@ export const deleteFaceCluster = async (clusterId: string): Promise<void> => {
 export const useDeleteFaceCluster = () =>
   useMutation({
     mutationFn: deleteFaceCluster,
+  });
+
+export const deleteFacePhoto = async (photoId: string): Promise<void> => {
+  await api.delete(`/v1/person-photos/${encodeURIComponent(photoId)}`);
+};
+
+export const useDeleteFacePhoto = () =>
+  useMutation({
+    mutationFn: deleteFacePhoto,
   });
