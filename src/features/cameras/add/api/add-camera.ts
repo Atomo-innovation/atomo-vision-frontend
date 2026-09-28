@@ -44,7 +44,7 @@ export const addCamera = async (
 ): Promise<AdoptedCamera> => {
   const camera = await api.post<
     CameraCreatePayload,
-    CameraDto | { data?: CameraDto }
+    CameraDto
   >('/v1/cameras', toCreatePayload(data));
 
   return parseCameraResponse(camera);

@@ -10,7 +10,7 @@ import { MutationConfig } from '@/lib/react-query';
 import { DeviceDto } from '@/types/api';
 
 const parseDevice = (
-  response: DeviceDto | { data?: DeviceDto },
+  response: DeviceDto,
 ): AdoptedDevice => {
   const dto = unwrapDevice(response);
   if (!dto?.device_id) throw new Error('Device action failed');

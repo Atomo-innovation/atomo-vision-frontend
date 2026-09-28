@@ -13,11 +13,7 @@ import {
   DeviceCameraAssignmentDto,
 } from '@/types/api';
 
-const unwrapList = (
-  response:
-    | DeviceCameraAssignmentDto[]
-    | { data?: DeviceCameraAssignmentDto[] },
-) => (Array.isArray(response) ? response : response.data ?? []);
+const unwrapList = (response: DeviceCameraAssignmentDto[]) => response;
 
 type AssignmentCameraOption = {
   id: string;
@@ -27,10 +23,8 @@ type AssignmentCameraOption = {
 export const getCamerasForAssignment = async (): Promise<
   AssignmentCameraOption[]
 > => {
-  const response = await api.get<unknown, CameraDto[] | { data?: CameraDto[] }>(
-    '/v1/cameras',
-  );
-  const list = Array.isArray(response) ? response : response.data ?? [];
+  const response = await api.get<never, CameraDto[]>('/v1/cameras');
+  const list = response;
   return list.map((camera) => ({
     id: String(camera.camera_id),
     name: camera.camera_name,
@@ -40,10 +34,9 @@ export const getCamerasForAssignment = async (): Promise<
 export const getCameraAssignments = async (
   deviceId: string,
 ): Promise<DeviceCameraAssignmentDto[]> => {
-  const response = await api.get<
-    unknown,
-    DeviceCameraAssignmentDto[] | { data?: DeviceCameraAssignmentDto[] }
-  >(`/v1/devices/${deviceId}/camera-assignments`);
+  const response = await api.get<never, DeviceCameraAssignmentDto[]>(
+    `/v1/devices/${deviceId}/camera-assignments`
+  );
   return unwrapList(response);
 };
 

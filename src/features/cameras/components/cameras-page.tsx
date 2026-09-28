@@ -24,11 +24,10 @@ import {
   type ManagementViewMode,
 } from '@/features/cameras/components/camera-management-header';
 import { ConnectCameraForm } from '@/features/cameras/connect/components/connect-camera-form';
-import { useScanNetwork } from '@/features/cameras/discover/api/scan-network';
 import {
   DiscoverCameras,
-  type DiscoveredCamera,
 } from '@/features/cameras/discover/components/discover-cameras';
+import { useNetworkScanner } from '@/features/cameras/discover/hooks/use-network-scanner';
 import { EditCameraDialog } from '@/features/cameras/edit/components/edit-camera-dialog';
 import type { EditCameraInput } from '@/features/cameras/edit/components/edit-camera-form';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -56,7 +55,6 @@ export const CamerasPage: React.FC = () => {
     queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
   });
 
-  const scanNetwork = useScanNetwork();
   const addCamera = useAddCamera();
   const deleteCamera = useDeleteCamera();
 
@@ -89,21 +87,9 @@ export const CamerasPage: React.FC = () => {
   const [editCamera, setEditCamera] = useState<AdoptedCamera | null>(null);
 
   const [addOpen, setAddOpen] = useState(false);
-  const [devices, setDevices] = useState<DiscoveredCamera[]>([]);
-  const [showHidden, setShowHidden] = useState(false);
-  const [scanLabel, setScanLabel] = useState('Idle');
-  const [scanPercent, setScanPercent] = useState(0);
-  const [foundCount, setFoundCount] = useState(0);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [ipRange, setIpRange] = useState('192.168.1.1 – 255');
-  const [isScanning, setIsScanning] = useState(false);
-  const [connectDevice, setConnectDevice] = useState<DiscoveredCamera | null>(
-    null,
-  );
   const [addDefaults, setAddDefaults] = useState({ name: '' });
 
-  const scanTimer = useRef<number | null>(null);
-  const elapsedTimer = useRef<number | null>(null);
+  const scanner = useNetworkScanner();
 
   // Auto-select first device
   useEffect(() => {
@@ -119,14 +105,7 @@ export const CamerasPage: React.FC = () => {
     setSelectedCameraIds(new Set());
   }, [selectedCompanyDeviceId]);
 
-  const clearScanTimers = () => {
-    if (scanTimer.current) window.clearInterval(scanTimer.current);
-    if (elapsedTimer.current) window.clearInterval(elapsedTimer.current);
-    scanTimer.current = null;
-    elapsedTimer.current = null;
-  };
 
-  useEffect(() => () => clearScanTimers(), []);
 
   // Distinct room names
   const rooms = useMemo(() => {
@@ -293,46 +272,7 @@ export const CamerasPage: React.FC = () => {
     setAddOpen(true);
   };
 
-  const startScan = () => {
-    clearScanTimers();
-    setIsScanning(true);
-    setScanLabel('Scanning');
-    setScanPercent(0);
-    setFoundCount(0);
-    setElapsedSec(0);
-    setDevices([]);
 
-    elapsedTimer.current = window.setInterval(() => {
-      setElapsedSec((s) => s + 1);
-    }, 1000);
-
-    let pct = 0;
-    scanTimer.current = window.setInterval(() => {
-      pct = Math.min(pct + 10, 90);
-      setScanPercent(pct);
-    }, 200);
-
-    scanNetwork.mutate(
-      {},
-      {
-        onSuccess: (result) => {
-          clearScanTimers();
-          setDevices(result.devices);
-          setFoundCount(result.devices.length);
-          setIpRange(result.ipRange);
-          setScanPercent(100);
-          setScanLabel('Complete');
-          setIsScanning(false);
-        },
-        onError: () => {
-          clearScanTimers();
-          setScanPercent(0);
-          setScanLabel('Failed');
-          setIsScanning(false);
-        },
-      },
-    );
-  };
 
   const handleSave = (values: AddCameraInput) => {
     addCamera.mutate(values, {
@@ -340,9 +280,8 @@ export const CamerasPage: React.FC = () => {
         // Chain model assignments if any selected
         if (values.selectedModelIds.length > 0) {
           try {
-            const { assignModelsToCamera } = await import(
-              '@/features/cameras/add/api/assign-models-to-camera'
-            );
+            const { assignModelsToCamera } =
+              await import('@/features/cameras/add/api/assign-models-to-camera');
             const result = await assignModelsToCamera(
               camera.id,
               values.selectedModelIds,
@@ -397,21 +336,16 @@ export const CamerasPage: React.FC = () => {
     if (!editCamera) return;
 
     try {
-      const { updateCamera } = await import(
-        '@/features/cameras/adopted/api/update-camera'
-      );
-      const { updateCameraStatus } = await import(
-        '@/features/cameras/adopted/api/update-camera-status'
-      );
-      const { assignModelsToCamera } = await import(
-        '@/features/cameras/add/api/assign-models-to-camera'
-      );
-      const { getCameraModelAssignments } = await import(
-        '@/features/cameras/adopted/api/get-camera-model-assignments'
-      );
-      const { deleteCameraModelAssignment } = await import(
-        '@/features/cameras/adopted/api/delete-camera-model-assignment'
-      );
+      const { updateCamera } =
+        await import('@/features/cameras/adopted/api/update-camera');
+      const { updateCameraStatus } =
+        await import('@/features/cameras/adopted/api/update-camera-status');
+      const { assignModelsToCamera } =
+        await import('@/features/cameras/add/api/assign-models-to-camera');
+      const { getCameraModelAssignments } =
+        await import('@/features/cameras/adopted/api/get-camera-model-assignments');
+      const { deleteCameraModelAssignment } =
+        await import('@/features/cameras/adopted/api/delete-camera-model-assignment');
 
       const highStream = values.sources.find((s) => s.role === 'high');
 
@@ -685,22 +619,18 @@ export const CamerasPage: React.FC = () => {
           ──────────────────────────────────────────────────────── */}
       <section className="pt-2">
         <DiscoverCameras
-          devices={devices}
-          showHidden={showHidden}
-          onShowHiddenChange={setShowHidden}
-          scanLabel={scanLabel}
-          scanPercent={scanPercent}
-          foundCount={foundCount}
-          elapsed={formatElapsed(elapsedSec)}
-          ipRange={ipRange}
-          isScanning={isScanning || scanNetwork.isPending}
-          onScan={startScan}
-          onConnect={setConnectDevice}
-          onToggleHidden={(id) =>
-            setDevices((prev) =>
-              prev.map((d) => (d.id === id ? { ...d, hidden: !d.hidden } : d)),
-            )
-          }
+          devices={scanner.devices}
+          showHidden={scanner.showHidden}
+          onShowHiddenChange={scanner.setShowHidden}
+          scanLabel={scanner.scanLabel}
+          scanPercent={scanner.scanPercent}
+          foundCount={scanner.foundCount}
+          elapsed={formatElapsed(scanner.elapsedSec)}
+          ipRange={scanner.ipRange}
+          isScanning={scanner.isScanning}
+          onScan={scanner.startScan}
+          onConnect={scanner.setConnectDevice}
+          onToggleHidden={scanner.toggleHidden}
         />
       </section>
 
@@ -743,14 +673,14 @@ export const CamerasPage: React.FC = () => {
 
       {/* Connect Discovered Camera Form */}
       <ConnectCameraForm
-        open={Boolean(connectDevice)}
-        deviceId={connectDevice?.id ?? ''}
-        deviceName={connectDevice?.name ?? ''}
-        onCancel={() => setConnectDevice(null)}
+        open={Boolean(scanner.connectDevice)}
+        deviceId={scanner.connectDevice?.id ?? ''}
+        deviceName={scanner.connectDevice?.name ?? ''}
+        onCancel={() => scanner.setConnectDevice(null)}
         onContinue={() => {
-          if (!connectDevice) return;
-          const next = { name: connectDevice.name };
-          setConnectDevice(null);
+          if (!scanner.connectDevice) return;
+          const next = { name: scanner.connectDevice.name };
+          scanner.setConnectDevice(null);
           openAdd(next);
         }}
       />

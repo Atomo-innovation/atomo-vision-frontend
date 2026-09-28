@@ -271,7 +271,7 @@ export const devicesHandlers = [
   }),
 
   http.get(api('/v1/device-role/role/status'), async () => {
-    await networkDelay();
+    await new Promise((r) => setTimeout(r, 30000));
     return HttpResponse.json({
       has_role: false,
       role: null,

@@ -104,15 +104,8 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
       ? setup.company
       : defaultCompany
         ? {
-            companyId: String(defaultCompany.company_id),
-            companyName: defaultCompany.company_name,
-            companyDescription: defaultCompany.company_description || '',
-            contactPersonName: defaultCompany.contact_person_name || '',
-            contactPersonDesignation:
-              defaultCompany.contact_person_designation || '',
-            contactPersonEmail: defaultCompany.contact_person_email || '',
-            contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
-          }
+          companyId: String(defaultCompany.company_id),
+        }
         : setup.company;
 
   const companyId = resolvedCompanyId;
@@ -124,24 +117,20 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   const activeBranch = matchedBranch || defaultBranch;
   const branch = activeBranch
     ? {
-        branchId: String(activeBranch.branch_id),
-        companyId,
-        branchName: activeBranch.branch_name,
-      }
+      branchId: String(activeBranch.branch_id),
+      companyId,
+      branchName: activeBranch.branch_name,
+    }
     : setup.companyBranch;
 
   const registerUser = useRegisterUser({
     mutationConfig: {
-      onSuccess: (user, variables) => {
+      onSuccess: (user) => {
         if (!company?.companyId) return;
 
         completeSetupStep('user', {
           user: {
             userId: user.userId,
-            roleId: variables.roleId,
-            companyId: company.companyId,
-            name: variables.name,
-            email: variables.email,
           },
         });
         resetRef.current?.(emptyUser);
@@ -162,9 +151,8 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   return (
     <>
       <p className="mb-6 text-sm text-slate-600">
-        Create a new account for {company.companyName}. The first user is
-        created as Owner. You will log in with this email and password on the
-        next step.
+        Create a new account for the company. The first user is created as
+        Owner. You will log in with this email and password on the next step.
       </p>
 
       <div className="mb-6 space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">

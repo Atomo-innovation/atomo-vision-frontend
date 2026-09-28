@@ -15,10 +15,10 @@ export const getCompany = async (companyId: string): Promise<Company> => {
 };
 
 export const listCompanies = async (): Promise<Company[]> => {
-  const response = await api.get<never, Company[] | { data?: Company[] }>(
+  const response = await api.get<never, Company[]>(
     '/v1/companies',
   );
-  return Array.isArray(response) ? response : response.data ?? [];
+  return response;
 };
 
 export const updateCompany = async ({

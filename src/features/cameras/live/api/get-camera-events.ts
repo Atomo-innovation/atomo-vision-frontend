@@ -3,11 +3,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { QueryConfig } from '@/lib/react-query';
 
 export type CameraLiveEventKind =
-  | 'Motion'
-  | 'Person'
-  | 'Vehicle'
-  | 'Doorbell'
-  | 'Face';
+  'Motion' | 'Person' | 'Vehicle' | 'Doorbell' | 'Face';
 
 export type CameraLiveEvent = {
   id: string;

@@ -97,10 +97,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
       page,
       page_size: pageSize,
       sort_by: sortBy as
-        | 'created_at'
-        | 'event_type'
-        | 'camera_name'
-        | 'model_name',
+        'created_at' | 'event_type' | 'camera_name' | 'model_name',
       sort_order: sortOrder,
     }),
     [

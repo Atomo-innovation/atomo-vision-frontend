@@ -12,7 +12,7 @@ import { DeviceDto } from '@/types/api';
 export const getDevicesByBranch = async (
   branchId: string,
 ): Promise<AdoptedDevice[]> => {
-  const response = await api.get<unknown, DeviceDto[] | { data?: DeviceDto[] }>(
+  const response = await api.get<never, DeviceDto[]>(
     `/v1/branches/${branchId}/devices`,
   );
   return unwrapDeviceList(response).map(mapDeviceDto);
@@ -24,7 +24,7 @@ export const getPendingDevices = async (
   const url = branchId
     ? `/v1/branches/${branchId}/devices/pending-approval`
     : `/v1/devices/pending`;
-  const response = await api.get<unknown, DeviceDto[] | { data?: DeviceDto[] }>(
+  const response = await api.get<never, DeviceDto[]>(
     url,
   );
   return unwrapDeviceList(response).map(mapDeviceDto);

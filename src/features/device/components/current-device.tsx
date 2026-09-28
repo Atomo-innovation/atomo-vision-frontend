@@ -19,8 +19,18 @@ type CurrentDeviceProps = {
 };
 
 export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
-  const query = useCurrentDevice();
-  const device = query.data;
+  // const query = useCurrentDevice();
+  // const device = query.data;
+  const query = { isLoading: false, refetch: () => {} };
+  const device = {
+    id: 'dummy-id',
+    name: 'Dummy Device',
+    ip: '192.168.1.1',
+    dns: 'dummy.local',
+    macId: '00:00:00:00:00:00',
+    serialNo: 'SN-00000001',
+    deviceRole: 'slave'
+  };
   const { data: roleStatus } = useDeviceRoleStatus();
 
   const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
@@ -74,15 +84,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
       completeSetupStep('device', {
         device: {
           deviceId: resolvedDeviceId,
-          companyId: '',
-          branchId: '',
-          deviceName,
-          ip,
           deviceRole: activeRole as any,
-          status: device.status,
-          serialNo,
-          macId: device.macId,
-          manufacturingDate: '',
         },
       });
       onContinue();
