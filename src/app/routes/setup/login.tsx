@@ -21,7 +21,12 @@ const SetupLoginRoute = () => {
   const localRole = setupState.device?.deviceRole;
   const isSlave = roleStatus?.role === 'slave' || localRole === 'slave';
   const progress = readSetupProgress();
-  const isReturningUser = Object.keys(progress).length === 0;
+  const isFullyConfigured = isSlave
+    ? setupState.device?.deviceId === 'synced-from-api'
+    : setupState.user?.userId === 'synced-from-api';
+  const isMasterBypass = setupState.deviceRole?.roleSelected && setupState.device?.deviceRole === 'master';
+  const isReturningUser =
+    Object.keys(progress).length === 0 || isFullyConfigured || isMasterBypass;
 
   const content = (
     <SetupLayout
@@ -36,7 +41,8 @@ const SetupLoginRoute = () => {
       </p>
 
       <LoginForm
-        defaultEmail={createdUser?.email}
+        defaultEmail={undefined}
+        hideRegistrationLinks={isReturningUser}
         onSuccess={() => {
           const searchParams = new URLSearchParams(window.location.search);
           const rawRedirect = searchParams.get('redirectTo');

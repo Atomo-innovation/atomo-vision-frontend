@@ -34,7 +34,9 @@ export const HomePage: React.FC = () => {
     [devicesQuery.data],
   );
 
-  const [selectedCompanyDeviceId, setSelectedCompanyDeviceId] = useState('');
+  const [selectedCompanyDeviceIdState, setSelectedCompanyDeviceIdState] = useState('');
+  const selectedCompanyDeviceId = selectedCompanyDeviceIdState || cameraDevices[0]?.companyDeviceId || '';
+
   const adoptedQuery = useAdoptedCameras({
     companyDeviceId: selectedCompanyDeviceId || undefined,
     queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
@@ -58,33 +60,20 @@ export const HomePage: React.FC = () => {
   const [isSnapshotGalleryOpen, setIsSnapshotGalleryOpen] = useState(false);
 
   // Dialog & Drawer Targets
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIdState, setSelectedIdState] = useState<string | null>(null);
+  const selectedId = selectedIdState || rawCameras[0]?.id || null;
+
+  const handleDeviceChange = useCallback((id: string) => {
+    setSelectedCompanyDeviceIdState(id);
+    setSelectedIdState(null);
+  }, []);
+
   const [detailsCamera, setDetailsCamera] = useState<AdoptedCamera | null>(
     null,
   );
   const [liveModalCamera, setLiveModalCamera] = useState<AdoptedCamera | null>(
     null,
   );
-
-  // Auto-select first device
-  useEffect(() => {
-    if (selectedCompanyDeviceId) return;
-    const firstDeviceId = cameraDevices[0]?.companyDeviceId;
-    if (firstDeviceId) {
-      setSelectedCompanyDeviceId(firstDeviceId);
-    }
-  }, [cameraDevices, selectedCompanyDeviceId]);
-
-  useEffect(() => {
-    setSelectedId(null);
-  }, [selectedCompanyDeviceId]);
-
-  useEffect(() => {
-    const firstCameraId = rawCameras[0]?.id;
-    if (!selectedId && firstCameraId) {
-      setSelectedId(firstCameraId);
-    }
-  }, [rawCameras, selectedId]);
 
   // Filtered cameras based on room tabs and search query
   const filteredCameras = useMemo(() => {
@@ -195,7 +184,7 @@ export const HomePage: React.FC = () => {
           onAddCamera={handleAddCameraRedirect}
           onScanNetwork={handleScanNetwork}
           selectedDeviceId={selectedCompanyDeviceId}
-          onDeviceChange={setSelectedCompanyDeviceId}
+          onDeviceChange={handleDeviceChange}
           devices={cameraDevices}
         />
         <section aria-label="Loading Camera Feeds">
@@ -228,7 +217,7 @@ export const HomePage: React.FC = () => {
         onAddCamera={handleAddCameraRedirect}
         onScanNetwork={handleScanNetwork}
         selectedDeviceId={selectedCompanyDeviceId}
-        onDeviceChange={setSelectedCompanyDeviceId}
+        onDeviceChange={handleDeviceChange}
         devices={cameraDevices}
       />
 
@@ -316,7 +305,7 @@ export const HomePage: React.FC = () => {
             density={densityMode}
             isGlobalMuted={isGlobalMuted}
             groupBy="none"
-            onSelect={setSelectedId}
+            onSelect={setSelectedIdState}
             onOpenDetails={setDetailsCamera}
             onOpenCamera={setLiveModalCamera}
             onDelete={handleDeleteCamera}

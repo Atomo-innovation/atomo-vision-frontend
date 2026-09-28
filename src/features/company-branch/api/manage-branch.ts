@@ -11,11 +11,8 @@ import { CompanyBranch } from '@/types/api';
 export const getBranches = async (
   companyId: string,
 ): Promise<CompanyBranch[]> => {
-  const response = await api.get<
-    never,
-    CompanyBranch[] | { data?: CompanyBranch[] }
-  >(`/v1/companies/${companyId}/branches`);
-  return Array.isArray(response) ? response : response.data ?? [];
+  const response = await api.get<never, CompanyBranch[]>(`/v1/companies/${companyId}/branches`);
+  return response;
 };
 
 export const getBranch = async (branchId: string): Promise<CompanyBranch> => {

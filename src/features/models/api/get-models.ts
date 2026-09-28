@@ -6,13 +6,7 @@ import { QueryConfig } from '@/lib/react-query';
 import { DetectionModel } from '../types';
 
 export const getModels = async (): Promise<DetectionModel[]> => {
-  const response = await api.get<
-    unknown,
-    DetectionModel[] | { data?: DetectionModel[] }
-  >('/v1/models');
-
-  if (Array.isArray(response)) return response;
-  return response?.data ?? [];
+  return await api.get<never, DetectionModel[]>('/v1/models');
 };
 
 export const getModelsQueryOptions = () =>

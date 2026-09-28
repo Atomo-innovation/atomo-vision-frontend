@@ -12,19 +12,14 @@ import {
   DeviceModelSubscriptionDto,
 } from '@/types/api';
 
-const unwrapList = (
-  response:
-    | DeviceModelSubscriptionDto[]
-    | { data?: DeviceModelSubscriptionDto[] },
-) => (Array.isArray(response) ? response : response.data ?? []);
+const unwrapList = (response: DeviceModelSubscriptionDto[]) => response;
 
 export const getModelSubscriptions = async (
   deviceId: string,
 ): Promise<DeviceModelSubscriptionDto[]> => {
-  const response = await api.get<
-    unknown,
-    DeviceModelSubscriptionDto[] | { data?: DeviceModelSubscriptionDto[] }
-  >(`/v1/devices/${deviceId}/model-subscriptions`);
+  const response = await api.get<never, DeviceModelSubscriptionDto[]>(
+    `/v1/devices/${deviceId}/model-subscriptions`
+  );
   return unwrapList(response);
 };
 

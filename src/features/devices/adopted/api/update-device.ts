@@ -24,7 +24,7 @@ export const updateDevice = async ({
 }: UpdateDeviceInput): Promise<AdoptedDevice> => {
   const device = await api.patch<
     DeviceUpdatePayload,
-    DeviceDto | { data?: DeviceDto }
+    DeviceDto
   >(`/v1/devices/${deviceId}`, data);
 
   const dto = unwrapDevice(device);

@@ -50,10 +50,7 @@ export type DeviceRole = 'master' | 'slave' | 'client';
 
 /** Device role on Device Registration (matches Device table enum). */
 export type DeviceRegistrationRole =
-  | 'standalone'
-  | 'master'
-  | 'slave'
-  | 'client';
+  'standalone' | 'master' | 'slave' | 'client';
 
 /** Device status on Device Registration (matches Device table enum). */
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
@@ -61,19 +58,12 @@ export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
 /** Company fields saved in step 2. */
 type CompanyRegistration = {
   companyId: string;
-  companyName: string;
-  companyDescription: string;
-  contactPersonName: string;
-  contactPersonDesignation: string;
-  contactPersonEmail: string;
-  contactPersonMobile: string;
 };
 
 /** Branch fields saved in step 3. */
 type CompanyBranchRegistration = {
   branchId: string;
   companyId: string;
-  branchName: string;
 };
 
 /** Address fields saved in step 4 (Address table — form fields only). */
@@ -81,39 +71,17 @@ type CompanyAddressRegistration = {
   addressId: string;
   companyId: string;
   branchId: string;
-  countryId: string;
-  stateId: string;
-  city: string;
-  area: string;
-  locality: string;
-  landmark: string;
-  street: string;
-  postalCode: string;
-  latitude: string;
-  longitude: string;
 };
 
 /** Device fields saved in step 1 (Device table — form fields only). */
 type DeviceRegistration = {
   deviceId: string;
-  companyId: string;
-  branchId: string;
-  deviceName: string;
-  ip: string;
-  deviceRole: DeviceRegistrationRole;
-  status: DeviceStatus;
-  serialNo: string;
-  macId: string;
-  manufacturingDate: string;
+  deviceRole?: DeviceRegistrationRole;
 };
 
 /** User fields saved in step 5. */
 type UserRegistration = {
   userId: string;
-  roleId: string;
-  companyId: string;
-  name: string;
-  email: string;
 };
 
 export const SETUP_ROLES = [
@@ -156,12 +124,7 @@ const SETUP_PROGRESS_KEY = 'bp-setup-progress';
 
 /** Tracks which wizard steps were completed in order (not just stale IDs). */
 export type SetupProgressKey =
-  | 'device-role'
-  | 'device'
-  | 'company'
-  | 'branch'
-  | 'address'
-  | 'user';
+  'device-role' | 'device' | 'company' | 'branch' | 'address' | 'user';
 
 export type SetupProgress = Partial<Record<SetupProgressKey, boolean>>;
 
@@ -270,6 +233,11 @@ export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
 ): string | null => {
   const state = readSetupState();
+
+  // If role is master, allow direct access to login.
+  if (targetStep === 7 && state.deviceRole?.roleSelected && state.device?.deviceRole === 'master') {
+    return null;
+  }
 
   for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
     if (!hasStepData(state, key)) {

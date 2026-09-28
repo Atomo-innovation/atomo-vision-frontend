@@ -46,6 +46,9 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
           return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
         }
         // If they have a role but haven't finished, let them continue where they left off
+        if (setupStatus.current_role === 'master') {
+          return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
+        }
         return <Navigate to={paths.setup.login.getHref()} replace />;
       }
     }

@@ -14,14 +14,10 @@ type CameraDeviceOption = {
   companyDeviceId: string;
 };
 
-const unwrapList = (
-  response: DeviceDto[] | { data?: DeviceDto[] },
-): DeviceDto[] => (Array.isArray(response) ? response : response.data ?? []);
+const unwrapList = (response: DeviceDto[]): DeviceDto[] => response;
 
 export const getCameraDevices = async (): Promise<CameraDeviceOption[]> => {
-  const response = await api.get<unknown, DeviceDto[] | { data?: DeviceDto[] }>(
-    '/v1/devices',
-  );
+  const response = await api.get<never, DeviceDto[]>('/v1/devices');
 
   return unwrapList(response)
     .filter((device) => device.current_assignment?.company_device_id)

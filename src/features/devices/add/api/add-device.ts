@@ -89,7 +89,7 @@ export const addDevice = async (
 
   const device = await api.post<
     DeviceCreatePayload,
-    DeviceDto | { data?: DeviceDto }
+    DeviceDto
   >('/v1/devices', await toCreatePayload(data));
 
   const dto = unwrapDevice(device);

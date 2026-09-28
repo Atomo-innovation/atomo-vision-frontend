@@ -6,7 +6,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
+
 import { useEffect, useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
@@ -15,15 +15,16 @@ import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
-import { useCompanies } from '@/features/company/api/manage-company';
+
 import { useCountries } from '@/features/company-address/api/get-countries';
 import { useStatesByCountry } from '@/features/company-address/api/get-states';
 import { useUpdateAddress } from '@/features/company-address/api/manage-address';
 import { useRegisterAddress } from '@/features/company-address/api/register-address';
-import { useBranches } from '@/features/company-branch/api/manage-branch';
+
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
+import { useMasterAddress, useMasterConfig } from '@/features/devices/roles/api/master-sync-api';
 import { api } from '@/lib/api-client';
 
 const addressSchema = z.object({
@@ -92,71 +93,28 @@ export const CompanyAddressForm = ({
   const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
   const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
 
-  const { data: companies, isLoading: isLoadingCompanies } = useCompanies();
-  const defaultCompany = companies?.[0];
-
   const setup = readSetupState();
-  const company =
-    setup.company ||
-    (defaultCompany
-      ? {
-          companyId: String(defaultCompany.company_id),
-          companyName: defaultCompany.company_name,
-          companyDescription: defaultCompany.company_description || '',
-          contactPersonName: defaultCompany.contact_person_name || '',
-          contactPersonDesignation:
-            defaultCompany.contact_person_designation || '',
-          contactPersonEmail: defaultCompany.contact_person_email || '',
-          contactPersonMobile: defaultCompany.contact_person_mobile_no || '',
-        }
-      : undefined);
-  const companyId = company?.companyId || '';
-
-  const { data: existingBranches, isLoading: isLoadingBranches } =
-    useBranches(companyId);
-  const defaultBranch = existingBranches?.[0];
-  const matchedBranch = existingBranches?.find(
-    (b) => String(b.branch_id) === setup.companyBranch?.branchId,
-  );
-  const activeBranch = matchedBranch || defaultBranch;
-  const branch = activeBranch
-    ? {
-        branchId: String(activeBranch.branch_id),
-        companyId,
-        branchName: activeBranch.branch_name,
-      }
-    : setup.companyBranch;
-  const branchId = branch?.branchId || '';
+  const companyId = setup.company?.companyId || '';
+  const branchId = setup.companyBranch?.branchId || '';
 
   const { data: masters, isLoading: isLoadingMasters } =
     useDiscoverMasters(isSlave);
   const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
   const masterDeviceName = roleStatus?.device_name || masters?.[0]?.device_name;
 
-  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
-    queryKey: ['master-config', masterIp, masterDeviceName],
-    queryFn: async () => {
-      const res = await axios.get(
-        `http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`,
-      );
-      return res.data;
-    },
-    enabled: isSlave && !!masterIp && !!masterDeviceName,
-  });
+  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useMasterConfig(
+    masterIp,
+    masterDeviceName,
+    isSlave
+  );
 
   const masterBranchId = masterConfig?.branch_id;
 
-  const { data: masterAddress, isLoading: isLoadingMasterAddress } = useQuery({
-    queryKey: ['master-address', masterIp, masterBranchId],
-    queryFn: async () => {
-      const res = await axios.get(
-        `http://${masterIp}:8000/v1/addresses/by-branch/${masterBranchId}`,
-      );
-      return (res.data?.data || res.data) as any;
-    },
-    enabled: isSlave && !!masterIp && !!masterBranchId,
-    refetchInterval: isSlave ? 3000 : false,
-  });
+  const { data: masterAddress, isLoading: isLoadingMasterAddress } = useMasterAddress(
+    masterIp,
+    masterBranchId,
+    isSlave
+  );
 
   const { data: localBranchAddress, isLoading: isLoadingLocalBranchAddress } =
     useQuery({
@@ -204,8 +162,7 @@ export const CompanyAddressForm = ({
 
   if (
     isLoadingRole ||
-    isLoadingCompanies ||
-    isLoadingBranches ||
+    isLoadingRole ||
     isLoadingLocalBranchAddress ||
     (isSlave &&
       (isLoadingMasters || isLoadingMasterConfig || isLoadingMasterAddress))
@@ -217,11 +174,11 @@ export const CompanyAddressForm = ({
     );
   }
 
-  if (!company?.companyId || !branch?.branchId) {
+  if (!companyId || !branchId) {
     return null;
   }
 
-  const hasValidBranchId = branch.branchId.trim().length > 0;
+  const hasValidBranchId = branchId.trim().length > 0;
   const isPending = registerAddress.isPending || updateAddress.isPending;
 
   const countryOptions = [
@@ -248,7 +205,7 @@ export const CompanyAddressForm = ({
             Company ID
           </p>
           <p className="mt-1 font-mono text-sm text-slate-800">
-            {company.companyId}
+            {companyId}
           </p>
         </div>
         <div className="border-t border-slate-200 pt-3">
@@ -256,7 +213,7 @@ export const CompanyAddressForm = ({
             Branch ID
           </p>
           <p className="mt-1 font-mono text-sm text-slate-800">
-            {branch.branchId}
+            {branchId}
           </p>
         </div>
       </div>
@@ -278,22 +235,8 @@ export const CompanyAddressForm = ({
             completeSetupStep('address', {
               companyAddress: {
                 addressId: String(addressData?.address_id || ''),
-                companyId: company.companyId,
-                branchId: masterBranchId || branch.branchId,
-                countryId: String(addressData?.country_id || ''),
-                stateId: String(addressData?.state_id || ''),
-                city: addressData?.city || '',
-                area: addressData?.area || '',
-                locality: addressData?.locality || '',
-                landmark: addressData?.landmark || '',
-                street: addressData?.street || '',
-                postalCode: addressData?.postal_code || '',
-                latitude: addressData?.latitude
-                  ? String(addressData?.latitude)
-                  : '',
-                longitude: addressData?.longitude
-                  ? String(addressData?.longitude)
-                  : '',
+                companyId: companyId,
+                branchId: masterBranchId || branchId,
               },
             });
             onSuccess();
@@ -309,7 +252,7 @@ export const CompanyAddressForm = ({
               {
                 addressId: resolvedAddressId,
                 data: {
-                  branch_id: branch.branchId,
+                  branch_id: branchId,
                   country_id: values.countryId,
                   state_id: values.stateId,
                   city: values.city,
@@ -331,18 +274,8 @@ export const CompanyAddressForm = ({
                   completeSetupStep('address', {
                     companyAddress: {
                       addressId: String(saved?.address_id || resolvedAddressId),
-                      companyId: company.companyId,
-                      branchId: branch.branchId,
-                      countryId: values.countryId,
-                      stateId: values.stateId,
-                      city: values.city,
-                      area: values.area,
-                      locality: values.locality,
-                      landmark: values.landmark,
-                      street: values.street,
-                      postalCode: values.postalCode,
-                      latitude: values.latitude,
-                      longitude: values.longitude,
+                      companyId: companyId,
+                      branchId: branchId,
                     },
                   });
 
@@ -358,7 +291,7 @@ export const CompanyAddressForm = ({
                   if (err?.response?.status === 404) {
                     registerAddress.mutate(
                       {
-                        branchId: branch.branchId,
+                        branchId: branchId,
                         countryId: values.countryId,
                         stateId: values.stateId,
                         city: values.city,
@@ -375,18 +308,8 @@ export const CompanyAddressForm = ({
                           completeSetupStep('address', {
                             companyAddress: {
                               addressId: String(address.address_id),
-                              companyId: company.companyId,
-                              branchId: branch.branchId,
-                              countryId: values.countryId,
-                              stateId: values.stateId,
-                              city: values.city,
-                              area: values.area,
-                              locality: values.locality,
-                              landmark: values.landmark,
-                              street: values.street,
-                              postalCode: values.postalCode,
-                              latitude: values.latitude,
-                              longitude: values.longitude,
+                              companyId: companyId,
+                              branchId: branchId,
                             },
                           });
 
@@ -407,7 +330,7 @@ export const CompanyAddressForm = ({
           } else {
             registerAddress.mutate(
               {
-                branchId: branch.branchId,
+                branchId: branchId,
                 countryId: values.countryId,
                 stateId: values.stateId,
                 city: values.city,
@@ -424,18 +347,8 @@ export const CompanyAddressForm = ({
                   completeSetupStep('address', {
                     companyAddress: {
                       addressId: String(address.address_id),
-                      companyId: company.companyId,
-                      branchId: branch.branchId,
-                      countryId: values.countryId,
-                      stateId: values.stateId,
-                      city: values.city,
-                      area: values.area,
-                      locality: values.locality,
-                      landmark: values.landmark,
-                      street: values.street,
-                      postalCode: values.postalCode,
-                      latitude: values.latitude,
-                      longitude: values.longitude,
+                      companyId: companyId,
+                      branchId: branchId,
                     },
                   });
 

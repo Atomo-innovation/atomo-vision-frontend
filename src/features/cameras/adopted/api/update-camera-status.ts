@@ -21,7 +21,7 @@ export const updateCameraStatus = async ({
 }: UpdateCameraStatusInput): Promise<AdoptedCamera> => {
   const camera = await api.patch<
     { camera_status: string },
-    CameraDto | { data?: CameraDto }
+    CameraDto
   >(`/v1/cameras/${cameraId}/status`, { camera_status: cameraStatus });
 
   return parseCameraResponse(camera);

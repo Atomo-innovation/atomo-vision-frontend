@@ -54,25 +54,25 @@ export const getDetectionEvents = async (
   const payload =
     response && typeof response === 'object' && 'items' in response
       ? response
-      : (response as { data?: DetectionEventListDto })?.data ??
+      : ((response as { data?: DetectionEventListDto })?.data ??
         ({
           items: [],
           page: 1,
           page_size: 20,
           total: 0,
-        } as DetectionEventListDto);
+        } as DetectionEventListDto));
 
   return {
     items: Array.isArray(payload.items) ? payload.items : [],
-    page: typeof payload.page === 'number' ? payload.page : filters.page ?? 1,
+    page: typeof payload.page === 'number' ? payload.page : (filters.page ?? 1),
     page_size:
       typeof payload.page_size === 'number'
         ? payload.page_size
-        : filters.page_size ?? 20,
+        : (filters.page_size ?? 20),
     total:
       typeof payload.total === 'number'
         ? payload.total
-        : payload.items?.length ?? 0,
+        : (payload.items?.length ?? 0),
   };
 };
 

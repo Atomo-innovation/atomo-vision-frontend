@@ -13,16 +13,9 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { DeviceDto } from '@/types/api';
 
-export const unwrapDeviceList = (
-  response: DeviceDto[] | { data?: DeviceDto[] },
-): DeviceDto[] => (Array.isArray(response) ? response : response.data ?? []);
+export const unwrapDeviceList = (response: DeviceDto[]): DeviceDto[] => response;
 
-export const unwrapDevice = (
-  response: DeviceDto | { data?: DeviceDto },
-): DeviceDto | undefined =>
-  response && typeof response === 'object' && 'device_id' in response
-    ? (response as DeviceDto)
-    : (response as { data?: DeviceDto }).data;
+export const unwrapDevice = (response: DeviceDto): DeviceDto | undefined => response;
 
 const toDeviceRole = (value?: string): DeviceRole => {
   const normalized = (value || '').toLowerCase().trim();
@@ -77,9 +70,7 @@ export const mapDeviceDto = (dto: DeviceDto): AdoptedDevice => ({
 });
 
 export const getAdoptedDevices = async (): Promise<AdoptedDevice[]> => {
-  const response = await api.get<unknown, DeviceDto[] | { data?: DeviceDto[] }>(
-    '/v1/devices',
-  );
+  const response = await api.get<never, DeviceDto[]>('/v1/devices');
 
   return unwrapDeviceList(response).map(mapDeviceDto);
 };

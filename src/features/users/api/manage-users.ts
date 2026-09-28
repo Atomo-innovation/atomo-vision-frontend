@@ -33,11 +33,10 @@ const toUser = (dto: UserDto): User => ({
   is_deleted: dto.is_deleted,
 });
 
-const unwrapUsers = (response: UserDto[] | { data?: UserDto[] }) =>
-  (Array.isArray(response) ? response : response.data ?? []).map(toUser);
+const unwrapUsers = (response: UserDto[]) => response.map(toUser);
 
 export const listCompanyUsers = async (companyId: string): Promise<User[]> => {
-  const response = await api.get<never, UserDto[] | { data?: UserDto[] }>(
+  const response = await api.get<never, UserDto[]>(
     `/v1/companies/${companyId}/users`,
   );
   return unwrapUsers(response);
@@ -107,10 +106,7 @@ export const forceLogoutUser = async (userId: string): Promise<User> =>
   toUser(await api.post(`/v1/users/${userId}/force-logout`, {}));
 
 export const listRoles = async (): Promise<RoleDto[]> => {
-  const response = await api.get<never, RoleDto[] | { data?: RoleDto[] }>(
-    '/v1/roles',
-  );
-  return Array.isArray(response) ? response : response.data ?? [];
+  return await api.get<never, RoleDto[]>('/v1/roles');
 };
 
 export const getRolePermissions = async (

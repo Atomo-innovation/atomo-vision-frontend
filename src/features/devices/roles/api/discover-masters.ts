@@ -17,6 +17,6 @@ export const useDiscoverMasters = (enabled: boolean = false) => {
     queryKey: ['discover-masters'],
     queryFn: discoverMasters,
     enabled,
-    refetchInterval: 5000, // Re-poll every 5 seconds while discovering
+    staleTime: Infinity, // Do not automatically refetch
   });
 };

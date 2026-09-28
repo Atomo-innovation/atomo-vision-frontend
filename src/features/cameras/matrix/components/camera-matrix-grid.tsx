@@ -413,7 +413,7 @@ const CameraMatrixGridComponent: React.FC<CameraMatrixGridProps> = ({
           {Array.from({ length: slotCount }).map((_, index) => {
             const cameraId = assignedIds[index];
             const camera = cameraId
-              ? cameras.find((item) => item.id === cameraId) ?? null
+              ? (cameras.find((item) => item.id === cameraId) ?? null)
               : null;
             const isHero = layout === '1-hero-5-sub' && index === 0;
             return (

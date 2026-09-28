@@ -14,7 +14,7 @@ import { QueryConfig } from '@/lib/react-query';
 import { DeviceDto } from '@/types/api';
 
 export const getDevice = async (deviceId: string): Promise<AdoptedDevice> => {
-  const response = await api.get<unknown, DeviceDto | { data?: DeviceDto }>(
+  const response = await api.get<never, DeviceDto>(
     `/v1/devices/${deviceId}`,
   );
 
