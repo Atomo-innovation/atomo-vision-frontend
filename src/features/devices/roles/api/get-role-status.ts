@@ -13,7 +13,7 @@ type DeviceRoleStatus = {
 
 export const getDeviceRoleStatus = async (): Promise<DeviceRoleStatus> => {
   try {
-    return await api.get('/v1/device-role/role/status');
+    return await api.get('/device-role/role/status');
   } catch (error: any) {
     const status = error?.response?.status;
     if ((status && status >= 500) || error.code === 'ERR_NETWORK') {

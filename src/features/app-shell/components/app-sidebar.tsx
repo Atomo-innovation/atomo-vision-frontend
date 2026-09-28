@@ -2,8 +2,11 @@ import {
   Camera,
   Cpu,
   Home,
+  Radio,
+  ScanFace,
   LogOut,
   Settings,
+  ShieldCheck,
   User as UserIcon,
   Users,
   ShieldAlert,
@@ -27,6 +30,11 @@ const navItems = [
     label: 'Cameras',
     to: paths.app.cameras.getHref(),
     icon: <Camera aria-hidden="true" />,
+  },
+  {
+    label: 'Face Recognition',
+    to: paths.app.faceRecognition.getHref(),
+    icon: <ScanFace aria-hidden="true" />,
   },
   {
     label: 'Devices',

@@ -1,5 +1,5 @@
 /**
- * Update camera — PATCH /v1/cameras/{id}
+ * Update camera — PATCH /cameras/{id}
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +22,7 @@ export const updateCamera = async ({
   const camera = await api.patch<
     CameraUpdatePayload,
     CameraDto
-  >(`/v1/cameras/${cameraId}`, data);
+  >(`/cameras/${cameraId}`, data);
 
   return parseCameraResponse(camera);
 };

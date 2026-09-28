@@ -1,5 +1,5 @@
 /**
- * Login API — POST /v1/auth/login and POST /v1/auth/login/verify-2fa
+ * Login API — POST /auth/login and POST /auth/login/verify-2fa
  *
  * JSON { email, password } → tokens, or an MFA challenge.
  * When mfa_required is true, complete 2FA with the challenge token + code.
@@ -60,7 +60,7 @@ export const loginWithEmailAndPassword = async (
   data: LoginCredentials,
 ): Promise<LoginTokenData> => {
   const response = await api.post<LoginCredentials, LoginApiResponse>(
-    '/v1/auth/login',
+    '/auth/login',
     {
       email: data.email,
       password: data.password,
@@ -83,7 +83,7 @@ export const verifyLogin2fa = async (
   const response = await api.post<
     { challenge_token: string; code: string },
     LoginApiResponse
-  >('/v1/auth/login/verify-2fa', {
+  >('/auth/login/verify-2fa', {
     challenge_token: data.challengeToken,
     code: data.code.trim(),
   });

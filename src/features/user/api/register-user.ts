@@ -1,5 +1,5 @@
 /**
- * User registration API — POST /v1/auth/register
+ * User registration API — POST /auth/register
  *
  * Creates the first account for the company (backend assigns Owner).
  * Does NOT log the user in — they continue to the login step after this.
@@ -51,7 +51,7 @@ export const registerUser = async (
 
   try {
     const response = await api.post<RegisterUserPayload, RegisterUserResponse>(
-      '/v1/auth/register',
+      '/auth/register',
       payload,
     );
 
@@ -67,7 +67,7 @@ export const registerUser = async (
 
     return { userId: String(userId) };
   } catch (err: any) {
-    // If /v1/auth/register is not found (404), attempt fallback to /v1/users/signup
+    // If /auth/register is not found (404), attempt fallback to /users/signup
     if (err?.response?.status === 404) {
       try {
         const signupPayload = {
@@ -78,7 +78,7 @@ export const registerUser = async (
           password: data.password,
         };
         const signupResponse = await api.post<any, any>(
-          '/v1/users/signup',
+          '/users/signup',
           signupPayload,
         );
         const fallbackUserId =

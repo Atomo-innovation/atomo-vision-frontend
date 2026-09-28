@@ -1,5 +1,5 @@
 /**
- * One camera — GET /v1/cameras/{id}
+ * One camera — GET /cameras/{id}
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import { CameraDto } from '@/types/api';
 
 export const getCamera = async (cameraId: string): Promise<AdoptedCamera> => {
   const response = await api.get<never, CameraDto>(
-    `/v1/cameras/${cameraId}`,
+    `/cameras/${cameraId}`,
   );
 
   return parseCameraResponse(response);

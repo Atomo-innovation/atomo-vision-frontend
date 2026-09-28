@@ -22,31 +22,31 @@ const _retry = '_retry';
 
 /** Public auth endpoints — Bearer token must NOT be attached. */
 const PUBLIC_AUTH_PATHS = new Set([
-  '/v1/auth/login',
-  '/v1/auth/register',
-  '/v1/auth/refresh-token',
-  '/v1/users/signup',
-  '/v1/device-role/devices/join',
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh-token',
+  '/users/signup',
+  '/device-role/devices/join',
 ]);
 
 /** Silent auth checks — 401s should NOT trigger error toasts or redirects. */
 const SILENT_AUTH_PATHS = new Set([
-  '/v1/profile',
-  '/v1/',
-  '/v1/device-role/role/status',
+  '/profile',
+  '/',
+  '/device-role/role/status',
 ]);
 
 /** Current device endpoint — loaded before login during setup wizard. */
-const CURRENT_DEVICE_PATHS = new Set(['/v1/devices/current', '/v1/']);
+const CURRENT_DEVICE_PATHS = new Set(['/devices/current', '/']);
 
 /** Auth form endpoints — 401 should be handled by the form, not a redirect. */
 const AUTH_FORM_PATHS = new Set([
-  '/v1/auth/login',
-  '/v1/',
-  '/v1/auth/register',
-  '/v1/',
-  '/v1/users/signup',
-  '/v1/device-role/devices/join',
+  '/auth/login',
+  '/',
+  '/auth/register',
+  '/',
+  '/users/signup',
+  '/device-role/devices/join',
 ]);
 
 /**
@@ -70,7 +70,7 @@ function matchesAny(url: string | undefined, pathSet: Set<string>): boolean {
 
 async function refreshAuthTokens(refreshToken: string) {
   const response = await Axios.post(
-    `${env.API_URL || ''}/v1/auth/refresh-token`,
+    `${env.API_URL || ''}/auth/refresh-token`,
     { refresh_token: refreshToken },
     { headers: { 'Content-Type': 'application/json' } },
   );

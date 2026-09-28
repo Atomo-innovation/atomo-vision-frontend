@@ -62,6 +62,10 @@ export const paths = {
       path: 'cameras',
       getHref: () => '/app/cameras',
     },
+    faceRecognition: {
+      path: 'face-recognition',
+      getHref: () => '/app/face-recognition',
+    },
     cameraLive: {
       path: 'cameras/:cameraId',
       getHref: (cameraId: string) => `/app/cameras/${cameraId}`,

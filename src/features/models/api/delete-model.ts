@@ -4,7 +4,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 
 export const deleteModel = (modelId: string): Promise<void> => {
-  return api.delete(`/v1/models/${modelId}`);
+  return api.delete(`/models/${modelId}`);
 };
 
 type UseDeleteModelOptions = {

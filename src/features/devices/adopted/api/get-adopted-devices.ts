@@ -1,5 +1,5 @@
 /**
- * Adopted devices — GET /v1/devices
+ * Adopted devices — GET /devices
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -70,7 +70,7 @@ export const mapDeviceDto = (dto: DeviceDto): AdoptedDevice => ({
 });
 
 export const getAdoptedDevices = async (): Promise<AdoptedDevice[]> => {
-  const response = await api.get<never, DeviceDto[]>('/v1/devices');
+  const response = await api.get<never, DeviceDto[]>('/devices');
 
   return unwrapDeviceList(response).map(mapDeviceDto);
 };

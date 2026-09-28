@@ -27,9 +27,9 @@ export function getGatewayUrls() {
   const envMediaMtx =
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_APP_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
-        (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
+      (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
+      (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
+      (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
       : undefined;
 
   const resolvedMediaMtx = (
@@ -45,9 +45,9 @@ export function getDefaultGatewayUrl(): string {
   const envUrl =
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_APP_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
-        (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
+      (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
+      (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
+      (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
       : undefined;
 
   if (envUrl && envUrl.trim()) {
@@ -276,121 +276,159 @@ async function connectViaWhep(
     try {
       pc.close();
     } catch {
-      // Ignore close error on abort
+      // Ignore
     }
   };
-
   if (signal) {
-    signal.addEventListener('abort', onAbort, { once: true });
+    signal.addEventListener('abort', onAbort);
   }
 
   try {
-    pc.addTransceiver('video', { direction: 'recvonly' });
-    if (enableAudio) {
-      pc.addTransceiver('audio', { direction: 'recvonly' });
-    }
+    (window as typeof window & {
+      __ATMO_PC__?: RTCPeerConnection;
+    }).__ATMO_PC__ = pc;
 
-    const stream = new MediaStream();
+  pc.oniceconnectionstatechange = () => {
+    console.log(
+      '[stream] ICE connection state:',
+      pc.iceConnectionState,
+    );
+  };
 
-    pc.ontrack = (event) => {
-      if (event.streams && event.streams[0]) {
-        event.streams[0].getTracks().forEach((track) => {
-          if (!stream.getTracks().includes(track)) {
-            stream.addTrack(track);
-          }
-        });
-      } else if (event.track) {
-        if (!stream.getTracks().includes(event.track)) {
-          stream.addTrack(event.track);
-        }
-      }
-    };
+  pc.onconnectionstatechange = () => {
+    console.log(
+      '[stream] WebRTC connection state:',
+      pc.connectionState,
+    );
+  };
 
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
+  pc.onicegatheringstatechange = () => {
+    console.log(
+      '[stream] ICE gathering state:',
+      pc.iceGatheringState,
+    );
+  };
 
-    // Fast ICE gathering — host candidates are available immediately on LAN.
-    // Wait only 50ms (down from 400ms) to collect host candidates, then
-    // dispatch the SDP offer immediately. MediaMTX WHEP handles trickle ICE
-    // and host-only candidates perfectly on local/LAN networks.
-    await new Promise<void>((resolve) => {
-      if (pc.iceGatheringState === 'complete' || signal?.aborted) {
-        resolve();
-      } else {
-        const checkState = () => {
-          if (pc.iceGatheringState === 'complete') {
-            pc.removeEventListener('icegatheringstatechange', checkState);
-            resolve();
-          }
-        };
-        pc.addEventListener('icegatheringstatechange', checkState);
-        setTimeout(() => {
-          pc.removeEventListener('icegatheringstatechange', checkState);
-          resolve();
-        }, 50);
-      }
+  pc.onsignalingstatechange = () => {
+    console.log(
+      '[stream] signaling state:',
+      pc.signalingState,
+    );
+  };
+
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  if (enableAudio) {
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+  }
+
+  const stream = new MediaStream();
+
+  pc.ontrack = (event) => {
+    console.log('[stream] 🎥 TRACK RECEIVED', {
+      kind: event.track.kind,
+      readyState: event.track.readyState,
+      muted: event.track.muted,
+      enabled: event.track.enabled,
+      streamCount: event.streams.length,
     });
 
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-
-    // Acquire a concurrency slot before making the WHEP POST request.
-    // This prevents HTTP connection storms when 100 cameras mount at once.
-    await acquireWhepSlot();
-
-    try {
-      const response = await fetchWithTimeout(
-        whepUrl,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/sdp',
-            Accept: 'application/sdp',
-          },
-          body: pc.localDescription?.sdp || offer.sdp,
-          signal,
-        },
-        1500,
-      );
-
-      if (!response.ok) {
-        const errorText = await response
-          .text()
-          .catch(() => response.statusText);
-        throw new Error(
-          `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
-        );
+    if (event.streams && event.streams[0]) {
+      event.streams[0].getTracks().forEach((track) => {
+        if (!stream.getTracks().includes(track)) {
+          stream.addTrack(track);
+        }
+      });
+    } else if (event.track) {
+      if (!stream.getTracks().includes(event.track)) {
+        stream.addTrack(event.track);
       }
-
-      const answerSdp = await response.text();
-      if (!answerSdp || !answerSdp.includes('v=0')) {
-        throw new Error('Gateway returned invalid SDP response.');
-      }
-
-      await pc.setRemoteDescription(
-        new RTCSessionDescription({
-          type: 'answer',
-          sdp: answerSdp,
-        }),
-      );
-
-      return { pc, stream };
-    } finally {
-      releaseWhepSlot();
     }
-  } catch (err) {
-    try {
-      pc.close();
-    } catch {
-      // Ignore close error on teardown
+  };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+  // Fast ICE gathering — host candidates are available immediately on LAN.
+  // Wait only 50ms (down from 400ms) to collect host candidates, then
+  // dispatch the SDP offer immediately. MediaMTX WHEP handles trickle ICE
+  // and host-only candidates perfectly on local/LAN networks.
+  await new Promise<void>((resolve) => {
+    if (pc.iceGatheringState === 'complete' || signal?.aborted) {
+      resolve();
+    } else {
+      const checkState = () => {
+        if (pc.iceGatheringState === 'complete') {
+          pc.removeEventListener('icegatheringstatechange', checkState);
+          resolve();
+        }
+      };
+      pc.addEventListener('icegatheringstatechange', checkState);
+      setTimeout(() => {
+        pc.removeEventListener('icegatheringstatechange', checkState);
+        resolve();
+      }, 50);
     }
-    throw err;
-  } finally {
-    if (signal) {
-      signal.removeEventListener('abort', onAbort);
-    }
+  });
+
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
   }
+
+  // Acquire a concurrency slot before making the WHEP POST request.
+  // This prevents HTTP connection storms when 100 cameras mount at once.
+  await acquireWhepSlot();
+
+  try {
+    const response = await fetchWithTimeout(
+      whepUrl,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/sdp',
+          Accept: 'application/sdp',
+        },
+        body: pc.localDescription?.sdp || offer.sdp,
+        signal,
+      },
+      1500,
+    );
+
+    if (!response.ok) {
+      const errorText = await response
+        .text()
+        .catch(() => response.statusText);
+      throw new Error(
+        `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
+      );
+    }
+
+    const answerSdp = await response.text();
+    if (!answerSdp || !answerSdp.includes('v=0')) {
+      throw new Error('Gateway returned invalid SDP response.');
+    }
+
+    await pc.setRemoteDescription(
+      new RTCSessionDescription({
+        type: 'answer',
+        sdp: answerSdp,
+      }),
+    );
+
+    return { pc, stream };
+  } finally {
+    releaseWhepSlot();
+  }
+} catch (err) {
+  try {
+    pc.close();
+  } catch {
+    // Ignore close error on teardown
+  }
+  throw err;
+} finally {
+  if (signal) {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
 }
 
 /* ------------------------------------------------------------------ */
@@ -412,6 +450,7 @@ export function createStreamConnection(
     engine = 'mediamtx',
     onStatusChange,
     onProtocolChange,
+    onMediaStreamChange,
   } = config;
 
   let currentStatus: StreamStatus = 'idle';
@@ -456,6 +495,7 @@ export function createStreamConnection(
       mediaStream.getTracks().forEach((t) => t.stop());
       mediaStream = null;
       connection.mediaStream = null;
+      onMediaStreamChange?.(null);
     }
     connection.mjpegUrl = null;
     connection.directUrl = null;
@@ -472,14 +512,21 @@ export function createStreamConnection(
     mediaStream = stream;
     connection.mediaStream = stream;
 
+    // Notify React immediately so the <video> element receives
+    // the newly-created MediaStream through its srcObject.
+    onMediaStreamChange?.(stream);
+
     peerConnection.onconnectionstatechange = () => {
       if (!peerConnection) return;
       const state = peerConnection.connectionState;
       if (state === 'connected') {
         setStatus('live');
-      } else if (state === 'disconnected' || state === 'failed') {
-        setProtocol('simulated');
-        setStatus('live');
+      } else if (state === 'disconnected') {
+        setStatus('stalled');
+      } else if (state === 'failed') {
+        setStatus('error', 'WebRTC connection failed');
+      } else if (state === 'closed') {
+        setStatus('disconnected');
       }
     };
   };
@@ -497,7 +544,7 @@ export function createStreamConnection(
       await connectWithProtocol(proto);
     },
     reconnect: () => {
-      connectWithProtocol(preferredProtocol).catch(() => {});
+      connectWithProtocol(preferredProtocol).catch(() => { });
     },
   };
 

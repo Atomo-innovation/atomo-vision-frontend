@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
   }
 
   const commonProxy: Record<string, string | ProxyOptions> = {
-    '/v1': {
+    '/api/v1': {
       target: backendTarget,
       changeOrigin: true,
       configure: (proxy) => {

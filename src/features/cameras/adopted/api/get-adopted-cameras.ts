@@ -1,5 +1,5 @@
 /**
- * Adopted cameras — GET /v1/cameras
+ * Adopted cameras — GET /cameras
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -55,10 +55,10 @@ export const getAdoptedCameras = async (
 ): Promise<AdoptedCamera[]> => {
   const response = companyDeviceId
     ? await api.get<never, CameraDto[]>(
-        `/v1/devices/${companyDeviceId}/cameras`,
+        `/devices/${companyDeviceId}/cameras`,
       )
     : await api.get<never, CameraDto[]>(
-        '/v1/cameras',
+        '/cameras',
       );
 
   return unwrapList(response).map(mapCameraDto);

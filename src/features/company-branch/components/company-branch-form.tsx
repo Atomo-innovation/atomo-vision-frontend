@@ -1,6 +1,6 @@
 /**
  * Company branch form — setup wizard step 3.
- * Submits to POST /v1/companies/{company_id}/branches.
+ * Submits to POST /companies/{company_id}/branches.
  * Form always starts empty and resets after success (no older values shown).
  */
 

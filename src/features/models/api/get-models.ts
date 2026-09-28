@@ -6,7 +6,7 @@ import { QueryConfig } from '@/lib/react-query';
 import { DetectionModel } from '../types';
 
 export const getModels = async (): Promise<DetectionModel[]> => {
-  return await api.get<never, DetectionModel[]>('/v1/models');
+  return await api.get<never, DetectionModel[]>('/models');
 };
 
 export const getModelsQueryOptions = () =>

@@ -1,5 +1,5 @@
 /**
- * One device — GET /v1/devices/{id}
+ * One device — GET /devices/{id}
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -15,7 +15,7 @@ import { DeviceDto } from '@/types/api';
 
 export const getDevice = async (deviceId: string): Promise<AdoptedDevice> => {
   const response = await api.get<never, DeviceDto>(
-    `/v1/devices/${deviceId}`,
+    `/devices/${deviceId}`,
   );
 
   const dto = unwrapDevice(response);

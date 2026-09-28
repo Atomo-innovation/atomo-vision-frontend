@@ -12,7 +12,7 @@ type UpdateProfileInput = {
 export const updateProfile = async (
   data: UpdateProfileInput,
 ): Promise<User> => {
-  await api.patch('/v1/profile', data);
+  await api.patch('/profile', data);
   const user = await getUser();
   if (!user) throw new Error('Failed to reload profile');
   return user;

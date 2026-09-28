@@ -1,5 +1,5 @@
 /**
- * Add camera — POST /v1/cameras
+ * Add camera — POST /cameras
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -45,7 +45,7 @@ export const addCamera = async (
   const camera = await api.post<
     CameraCreatePayload,
     CameraDto
-  >('/v1/cameras', toCreatePayload(data));
+  >('/cameras', toCreatePayload(data));
 
   return parseCameraResponse(camera);
 };

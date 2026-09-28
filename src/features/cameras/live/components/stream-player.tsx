@@ -196,7 +196,7 @@ export const StreamPlayer = React.memo(
           try {
             const promise = video.play();
             if (promise && typeof promise.catch === 'function') {
-              promise.catch(() => {});
+              promise.catch(() => { });
             }
           } catch {
             // ignore synchronous playback errors in test / muted policy
@@ -204,21 +204,54 @@ export const StreamPlayer = React.memo(
         };
 
         if (connection.mediaStream) {
-          video.srcObject = connection.mediaStream;
+          if (video.srcObject !== connection.mediaStream) {
+            console.debug('[StreamPlayer] Attaching MediaStream to video', {
+              streamId: connection.mediaStream.id,
+              tracks: connection.mediaStream.getTracks().map((track) => ({
+                kind: track.kind,
+                id: track.id,
+                readyState: track.readyState,
+                enabled: track.enabled,
+                muted: track.muted,
+              })),
+            });
+
+            video.srcObject = connection.mediaStream;
+          }
+
+          video.removeAttribute('src');
+
           if (autoPlay && isVisible) {
             safePlay();
           }
-        } else if (connection.directUrl) {
-          video.srcObject = null;
-          video.src = connection.directUrl;
-          video.load();
-          if (autoPlay && isVisible) {
-            safePlay();
-          }
-        } else {
-          video.srcObject = null;
-          video.src = '';
+
+          return;
         }
+        if (connection.directUrl) {
+          video.srcObject = null;
+
+          if (video.src !== connection.directUrl) {
+            video.src = connection.directUrl;
+            video.load();
+          }
+
+          if (autoPlay && isVisible) {
+            safePlay();
+          }
+
+          return;
+        }
+
+        // IMPORTANT:
+        // Do not clear src/srcObject here.
+        //
+        // During WebRTC reconnects the connection object can
+        // temporarily have no mediaStream. Clearing src here
+        // causes Chrome:
+        //
+        // MEDIA_ELEMENT_ERROR: Empty src attribute
+        //
+        // and removes the working WebRTC stream from the video.
       }, [connection.mediaStream, connection.directUrl, autoPlay, isVisible]);
 
       // Playback control on visibility change
@@ -232,7 +265,7 @@ export const StreamPlayer = React.memo(
           try {
             const promise = video.play();
             if (promise && typeof promise.catch === 'function') {
-              promise.catch(() => {});
+              promise.catch(() => { });
             }
           } catch {
             // ignore
@@ -468,7 +501,7 @@ export const StreamPlayer = React.memo(
             });
           });
         } else {
-          document.exitFullscreen().catch(() => {});
+          document.exitFullscreen().catch(() => { });
         }
       }, [addNotification, containerRef]);
 
@@ -1098,7 +1131,7 @@ export const StreamPlayer = React.memo(
                     className={cn(
                       'osd-control-btn flex size-8 items-center justify-center rounded-lg',
                       showPtzPad &&
-                        'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
+                      'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
                     )}
                   >
                     <Crosshair className="size-4" aria-hidden="true" />
@@ -1125,7 +1158,7 @@ export const StreamPlayer = React.memo(
                   className={cn(
                     'osd-control-btn flex size-8 items-center justify-center rounded-lg',
                     isNpuOverlayActive &&
-                      'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
+                    'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
                   )}
                 >
                   {isNpuOverlayActive ? (
@@ -1144,7 +1177,7 @@ export const StreamPlayer = React.memo(
                   className={cn(
                     'osd-control-btn flex size-8 items-center justify-center rounded-lg',
                     !isMuted &&
-                      'border-cyan-500/50 bg-cyan-950/80 text-cyan-300',
+                    'border-cyan-500/50 bg-cyan-950/80 text-cyan-300',
                   )}
                 >
                   {isMuted ? (

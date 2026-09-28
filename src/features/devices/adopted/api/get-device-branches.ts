@@ -1,5 +1,5 @@
 /**
- * Branches for device reassignment — GET /v1/companies/{company_id}/branches
+ * Branches for device reassignment — GET /companies/{company_id}/branches
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -21,7 +21,7 @@ export const getDeviceBranches = async (
   companyId: string,
 ): Promise<DeviceBranchOption[]> => {
   const response = await api.get<never, BranchDto[]>(
-    `/v1/companies/${companyId}/branches`,
+    `/companies/${companyId}/branches`,
   );
 
   const list = response;

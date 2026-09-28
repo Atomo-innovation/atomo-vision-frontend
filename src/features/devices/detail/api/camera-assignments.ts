@@ -23,7 +23,7 @@ type AssignmentCameraOption = {
 export const getCamerasForAssignment = async (): Promise<
   AssignmentCameraOption[]
 > => {
-  const response = await api.get<never, CameraDto[]>('/v1/cameras');
+  const response = await api.get<never, CameraDto[]>('/cameras');
   const list = response;
   return list.map((camera) => ({
     id: String(camera.camera_id),
@@ -35,7 +35,7 @@ export const getCameraAssignments = async (
   deviceId: string,
 ): Promise<DeviceCameraAssignmentDto[]> => {
   const response = await api.get<never, DeviceCameraAssignmentDto[]>(
-    `/v1/devices/${deviceId}/camera-assignments`
+    `/devices/${deviceId}/camera-assignments`
   );
   return unwrapList(response);
 };
@@ -47,7 +47,7 @@ export const createCameraAssignment = async ({
   deviceId: string;
   data: DeviceCameraAssignmentCreatePayload;
 }): Promise<DeviceCameraAssignmentDto> => {
-  return api.post(`/v1/devices/${deviceId}/camera-assignments`, data);
+  return api.post(`/devices/${deviceId}/camera-assignments`, data);
 };
 
 export const updateCameraAssignment = async ({
@@ -57,13 +57,13 @@ export const updateCameraAssignment = async ({
   assignmentId: string;
   data: { status?: string; confidence_threshold?: number };
 }): Promise<DeviceCameraAssignmentDto> => {
-  return api.patch(`/v1/camera-assignments/${assignmentId}`, data);
+  return api.patch(`/camera-assignments/${assignmentId}`, data);
 };
 
 export const deleteCameraAssignment = async (
   assignmentId: string,
 ): Promise<void> => {
-  await api.delete(`/v1/camera-assignments/${assignmentId}`);
+  await api.delete(`/camera-assignments/${assignmentId}`);
 };
 
 export const getCameraAssignmentsQueryOptions = (deviceId: string) =>

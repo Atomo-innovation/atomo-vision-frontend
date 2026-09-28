@@ -1,7 +1,7 @@
 /**
  * Company address form — setup wizard step 4.
  * Fields match Address table (form fields only; audit flags omitted).
- * Submits to POST /v1/addresses.
+ * Submits to POST /addresses.
  * Form always starts empty and resets after success.
  */
 
@@ -122,7 +122,7 @@ export const CompanyAddressForm = ({
       queryFn: async () => {
         try {
           const res = await api.get<never, any>(
-            `/v1/addresses/by-branch/${branchId}`,
+            `/addresses/by-branch/${branchId}`,
           );
           return res?.data || res;
         } catch {
@@ -404,7 +404,7 @@ export const CompanyAddressForm = ({
                 </p>
               ) : !isSlave && (countriesQuery.data?.length ?? 0) === 0 ? (
                 <p className="-mt-2 text-xs text-red-600">
-                  No countries returned from GET /v1/countries.
+                  No countries returned from GET /countries.
                 </p>
               ) : null}
               <Select

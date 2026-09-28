@@ -41,7 +41,6 @@ export const HomePage: React.FC = () => {
     companyDeviceId: selectedCompanyDeviceId || undefined,
     queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
   });
-  const eventsQuery = useRecentEvents();
 
   const rawCameras = useMemo(
     () => adoptedQuery.data ?? [],
@@ -193,9 +192,6 @@ export const HomePage: React.FC = () => {
             densityMode={densityMode === 'matrix' ? 'compact' : densityMode}
           />
         </section>
-        <section aria-label="Recent Intelligence Events">
-          <RecentEvents events={[]} isLoading={true} />
-        </section>
       </div>
     );
   }
@@ -314,19 +310,9 @@ export const HomePage: React.FC = () => {
       )}
 
       {/* ────────────────────────────────────────────────────────
-          4. Security Intelligence & Recent Events Feed
+          4. Historical Detection Events (REST)
           ──────────────────────────────────────────────────────── */}
-      <section aria-label="Recent Intelligence Events">
-        <RecentEvents
-          events={eventsQuery.data ?? []}
-          isLoading={eventsQuery.isLoading}
-        />
-      </section>
-
-      {/* ────────────────────────────────────────────────────────
-          4b. Historical Detection Events (REST)
-          ──────────────────────────────────────────────────────── */}
-      <section aria-label="Detection Event History">
+      <section aria-label="Detection Events">
         <DetectionEventHistory />
       </section>
 

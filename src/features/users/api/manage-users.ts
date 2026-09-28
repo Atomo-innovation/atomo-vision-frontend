@@ -37,13 +37,13 @@ const unwrapUsers = (response: UserDto[]) => response.map(toUser);
 
 export const listCompanyUsers = async (companyId: string): Promise<User[]> => {
   const response = await api.get<never, UserDto[]>(
-    `/v1/companies/${companyId}/users`,
+    `/companies/${companyId}/users`,
   );
   return unwrapUsers(response);
 };
 
 export const getCompanyUser = async (userId: string): Promise<User> => {
-  const dto = await api.get<never, UserDto>(`/v1/users/${userId}`);
+  const dto = await api.get<never, UserDto>(`/users/${userId}`);
   return toUser(dto);
 };
 
@@ -55,7 +55,7 @@ export const addCompanyUser = async ({
   data: { name: string; email: string; password: string; role_id: number };
 }): Promise<User> => {
   const dto = await api.post<typeof data, UserDto>(
-    `/v1/companies/${companyId}/users`,
+    `/companies/${companyId}/users`,
     data,
   );
   return toUser(dto);
@@ -69,14 +69,14 @@ export const updateCompanyUser = async ({
   data: { name?: string; email?: string };
 }): Promise<User> => {
   const dto = await api.patch<typeof data, UserDto>(
-    `/v1/users/${userId}`,
+    `/users/${userId}`,
     data,
   );
   return toUser(dto);
 };
 
 export const deleteCompanyUser = async (userId: string): Promise<void> => {
-  await api.delete(`/v1/users/${userId}`);
+  await api.delete(`/users/${userId}`);
 };
 
 export const assignUserRole = async ({
@@ -87,32 +87,32 @@ export const assignUserRole = async ({
   roleId: number;
 }): Promise<User> => {
   const dto = await api.patch<{ role_id: number }, UserDto>(
-    `/v1/users/${userId}/role`,
+    `/users/${userId}/role`,
     { role_id: roleId },
   );
   return toUser(dto);
 };
 
 export const enableUser = async (userId: string): Promise<User> =>
-  toUser(await api.post(`/v1/users/${userId}/enable`, {}));
+  toUser(await api.post(`/users/${userId}/enable`, {}));
 
 export const disableUser = async (userId: string): Promise<User> =>
-  toUser(await api.post(`/v1/users/${userId}/disable`, {}));
+  toUser(await api.post(`/users/${userId}/disable`, {}));
 
 export const resetUserPassword = async (userId: string) =>
-  api.post(`/v1/users/${userId}/reset-password`, {});
+  api.post(`/users/${userId}/reset-password`, {});
 
 export const forceLogoutUser = async (userId: string): Promise<User> =>
-  toUser(await api.post(`/v1/users/${userId}/force-logout`, {}));
+  toUser(await api.post(`/users/${userId}/force-logout`, {}));
 
 export const listRoles = async (): Promise<RoleDto[]> => {
-  return await api.get<never, RoleDto[]>('/v1/roles');
+  return await api.get<never, RoleDto[]>('/roles');
 };
 
 export const getRolePermissions = async (
   roleId: number,
 ): Promise<RoleWithPermissionsDto> =>
-  api.get(`/v1/roles/${roleId}/permissions`);
+  api.get(`/roles/${roleId}/permissions`);
 
 export const useCompanyUsers = (companyId: string) =>
   useQuery(

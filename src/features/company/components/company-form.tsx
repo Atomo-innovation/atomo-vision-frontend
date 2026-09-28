@@ -1,6 +1,6 @@
 /**
  * Company registration form — setup wizard step 2.
- * Submits to POST /v1/companies, then saves company_id in setup state.
+ * Submits to POST /companies, then saves company_id in setup state.
  * Form always starts empty (no older values shown when revisiting).
  */
 

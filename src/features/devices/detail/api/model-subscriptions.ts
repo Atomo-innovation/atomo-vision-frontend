@@ -18,7 +18,7 @@ export const getModelSubscriptions = async (
   deviceId: string,
 ): Promise<DeviceModelSubscriptionDto[]> => {
   const response = await api.get<never, DeviceModelSubscriptionDto[]>(
-    `/v1/devices/${deviceId}/model-subscriptions`
+    `/devices/${deviceId}/model-subscriptions`
   );
   return unwrapList(response);
 };
@@ -30,7 +30,7 @@ export const createModelSubscription = async ({
   deviceId: string;
   data: DeviceModelSubscriptionCreatePayload;
 }): Promise<DeviceModelSubscriptionDto> => {
-  return api.post(`/v1/devices/${deviceId}/model-subscriptions`, data);
+  return api.post(`/devices/${deviceId}/model-subscriptions`, data);
 };
 
 export const updateModelSubscription = async ({
@@ -40,7 +40,7 @@ export const updateModelSubscription = async ({
   subscriptionId: string;
   data: { is_enabled?: boolean; end_date?: string | null };
 }): Promise<DeviceModelSubscriptionDto> => {
-  return api.patch(`/v1/model-subscriptions/${subscriptionId}`, data);
+  return api.patch(`/model-subscriptions/${subscriptionId}`, data);
 };
 
 export const getModelSubscriptionsQueryOptions = (deviceId: string) =>

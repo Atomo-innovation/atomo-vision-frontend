@@ -139,10 +139,10 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // GET /v1/devices/current or /api/v1/devices/current
+    // GET /devices/current or /devices/current
     if (
       method === 'GET' &&
-      (url === '/v1/devices/current' || url === '/api/v1/devices/current')
+      (url === '/devices/current' || url === '/devices/current')
     ) {
       const device = currentDeviceFromHost();
       if (roleState.has_role && roleState.role) {
@@ -156,8 +156,8 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // GET /v1/device-role/role/status
-    if (method === 'GET' && url === '/v1/device-role/role/status') {
+    // GET /device-role/role/status
+    if (method === 'GET' && url === '/device-role/role/status') {
       sendJson(200, {
         has_role: roleState.has_role,
         role: roleState.role,
@@ -166,9 +166,9 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // GET /v1/device-role/role/defaults/:role (e.g. /v1/device-role/role/defaults/master)
-    if (method === 'GET' && url.startsWith('/v1/device-role/role/defaults/')) {
-      const role = url.replace('/v1/device-role/role/defaults/', '').trim();
+    // GET /device-role/role/defaults/:role (e.g. /device-role/role/defaults/master)
+    if (method === 'GET' && url.startsWith('/device-role/role/defaults/')) {
+      const role = url.replace('/device-role/role/defaults/', '').trim();
       const { ip, mac } = lanInterface();
       const hostname = os.hostname();
       const dns = `${hostname.toLowerCase()}-${role || 'device'}.local`;
@@ -181,15 +181,15 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // GET /v1/device-role/role/discover
-    if (method === 'GET' && url === '/v1/device-role/role/discover') {
+    // GET /device-role/role/discover
+    if (method === 'GET' && url === '/device-role/role/discover') {
       const masters = registryDevices.filter((d) => d.role === 'master');
       sendJson(200, masters);
       return;
     }
 
-    // POST /v1/device-role/role
-    if (method === 'POST' && url === '/v1/device-role/role') {
+    // POST /device-role/role
+    if (method === 'POST' && url === '/device-role/role') {
       const body = await getBody(req);
       const allowedRoles = ['master', 'client', 'standalone'];
       const rawRole =
@@ -240,8 +240,8 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // POST /v1/device-role/role/reset
-    if (method === 'POST' && url === '/v1/device-role/role/reset') {
+    // POST /device-role/role/reset
+    if (method === 'POST' && url === '/device-role/role/reset') {
       roleState.has_role = false;
       roleState.role = null;
       roleState.dns = '';
@@ -252,8 +252,8 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // GET /v1/device-role/devices
-    if (method === 'GET' && url === '/v1/device-role/devices') {
+    // GET /device-role/devices
+    if (method === 'GET' && url === '/device-role/devices') {
       if (roleState.has_role && registryDevices.length === 0) {
         const { ip, mac } = lanInterface();
         const hostname = os.hostname();
@@ -270,8 +270,8 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // POST /v1/device-role/devices/join
-    if (method === 'POST' && url === '/v1/device-role/devices/join') {
+    // POST /device-role/devices/join
+    if (method === 'POST' && url === '/device-role/devices/join') {
       const body = await getBody(req);
       const assignedDns =
         (typeof body?.dns === 'string' &&
@@ -309,8 +309,8 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // POST /v1/device-role/devices/remove
-    if (method === 'POST' && url === '/v1/device-role/devices/remove') {
+    // POST /device-role/devices/remove
+    if (method === 'POST' && url === '/device-role/devices/remove') {
       const body = await getBody(req);
       const dns = typeof body === 'string' ? body : body?.dns;
       const idx = registryDevices.findIndex((d) => d.dns === dns);
@@ -324,8 +324,8 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // GET /v1/devices/roles
-    if (method === 'GET' && url === '/v1/devices/roles') {
+    // GET /devices/roles
+    if (method === 'GET' && url === '/devices/roles') {
       sendJson(200, [
         { id: 'master', name: 'Master', description: 'Central control unit' },
         {
@@ -342,8 +342,8 @@ export const currentDevicePlugin = (): Plugin => {
       return;
     }
 
-    // POST /v1/devices/registry
-    if (method === 'POST' && url === '/v1/devices/registry') {
+    // POST /devices/registry
+    if (method === 'POST' && url === '/devices/registry') {
       const body = await getBody(req);
       if (registryDevices.length >= 100) {
         registryDevices.shift();

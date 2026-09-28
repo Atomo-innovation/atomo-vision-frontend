@@ -1,5 +1,5 @@
 /**
- * Countries list API — GET /v1/countries
+ * Countries list API — GET /countries
  *
  * Loads countries for the Country dropdown on the address form.
  */
@@ -12,7 +12,7 @@ import { Country } from '@/types/api';
 
 export const getCountries = async (): Promise<Country[]> => {
   const response = await api.get<never, Country[]>(
-    '/v1/countries',
+    '/countries',
   );
 
   return response;

@@ -1,5 +1,5 @@
 /**
- * Delete device — DELETE /v1/devices/{id}
+ * Delete device — DELETE /devices/{id}
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 
 export const deleteDevice = async (deviceId: string): Promise<void> => {
-  await api.delete(`/v1/devices/${deviceId}`);
+  await api.delete(`/devices/${deviceId}`);
 };
 
 type UseDeleteDeviceOptions = {

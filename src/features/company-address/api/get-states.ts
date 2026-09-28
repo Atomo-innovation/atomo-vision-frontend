@@ -1,5 +1,5 @@
 /**
- * States list API — GET /v1/countries/{countryId}/states
+ * States list API — GET /countries/{countryId}/states
  *
  * Loads states for the selected country. Waits until a country UUID is chosen.
  */
@@ -14,7 +14,7 @@ export const getStatesByCountry = async (
   countryId: string,
 ): Promise<State[]> => {
   const response = await api.get<never, State[]>(
-    `/v1/countries/${countryId}/states`,
+    `/countries/${countryId}/states`,
   );
 
   return response;

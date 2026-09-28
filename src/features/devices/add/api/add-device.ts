@@ -1,5 +1,5 @@
 /**
- * Add device — POST /v1/devices
+ * Add device — POST /devices
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -90,7 +90,7 @@ export const addDevice = async (
   const device = await api.post<
     DeviceCreatePayload,
     DeviceDto
-  >('/v1/devices', await toCreatePayload(data));
+  >('/devices', await toCreatePayload(data));
 
   const dto = unwrapDevice(device);
   if (!dto?.device_id) {

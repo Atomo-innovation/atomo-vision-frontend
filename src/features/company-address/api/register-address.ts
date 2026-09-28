@@ -1,5 +1,5 @@
 /**
- * Address registration API — POST /v1/addresses
+ * Address registration API — POST /addresses
  *
  * Needs branchId from the branch step → returns AddressDTO (address_id).
  */
@@ -51,7 +51,7 @@ export const registerAddress = async (
   data: RegisterAddressInput,
 ): Promise<CompanyAddress> => {
   const address = await api.post<CompanyAddressCreatePayload, CompanyAddress>(
-    '/v1/addresses',
+    '/addresses',
     toCreatePayload(data),
   );
 

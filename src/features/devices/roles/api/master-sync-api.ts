@@ -3,7 +3,7 @@ import axios from 'axios';
 
 import { Company, CompanyBranch } from '@/types/api';
 
-const getMasterBaseUrl = (ip: string) => `http://${ip}:8000/v1`;
+const getMasterBaseUrl = (ip: string) => `http://${ip}:8000/api/v1`;
 
 export const getMasterConfig = async (ip: string, deviceName: string) => {
   const res = await axios.get(`${getMasterBaseUrl(ip)}/devices/by-name/${deviceName}/config`);

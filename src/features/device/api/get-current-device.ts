@@ -43,7 +43,7 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
 
 export const getCurrentDevice = async (): Promise<CurrentDevice> => {
   const response = await api.get<never, ApiResponse<CurrentDeviceDto>>(
-    '/v1/devices/current',
+    '/devices/current',
   );
 
   if (!response.data?.device_id) {

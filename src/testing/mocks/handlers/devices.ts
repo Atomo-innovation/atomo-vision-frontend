@@ -18,7 +18,7 @@ type AddDeviceBody = {
 const api = (path: string) => `*${path}`;
 
 export const devicesHandlers = [
-  http.get(api('/v1/devices/current'), async () => {
+  http.get(api('/devices/current'), async () => {
     // In the browser, let the machine serving this page report its real IP.
     if (
       typeof window !== 'undefined' &&
@@ -44,7 +44,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/v1/devices'), async () => {
+  http.get(api('/devices'), async () => {
     await networkDelay();
     return HttpResponse.json(
       devicesStore.listAdopted().map((device) => ({
@@ -74,7 +74,7 @@ export const devicesHandlers = [
     );
   }),
 
-  http.get(api('/v1/devices/:deviceId'), async ({ params }) => {
+  http.get(api('/devices/:deviceId'), async ({ params }) => {
     await networkDelay();
     const device = devicesStore.getAdoptedById(String(params.deviceId));
     if (!device) {
@@ -106,7 +106,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/v1/devices'), async ({ request }) => {
+  http.post(api('/devices'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as AddDeviceBody;
     if (
@@ -176,7 +176,7 @@ export const devicesHandlers = [
     );
   }),
 
-  http.get(api('/api/v1/devices'), async () => {
+  http.get(api('/devices'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -185,7 +185,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/devices/discover/scan'), async () => {
+  http.post(api('/devices/discover/scan'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -197,7 +197,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/devices/:deviceId/health'), async ({ params }) => {
+  http.get(api('/devices/:deviceId/health'), async ({ params }) => {
     await networkDelay();
     const deviceId = String(params.deviceId);
     const device = devicesStore.getAdoptedById(deviceId);
@@ -214,7 +214,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/devices/:deviceId'), async ({ params }) => {
+  http.get(api('/devices/:deviceId'), async ({ params }) => {
     await networkDelay();
     const device = devicesStore.getAdoptedById(String(params.deviceId));
     if (!device) {
@@ -230,7 +230,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/devices'), async ({ request }) => {
+  http.post(api('/devices'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as AddDeviceBody;
 
@@ -270,7 +270,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/v1/device-role/role/status'), async () => {
+  http.get(api('/device-role/role/status'), async () => {
     await new Promise((r) => setTimeout(r, 30000));
     return HttpResponse.json({
       has_role: false,
@@ -278,7 +278,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/v1/device-role/role/defaults/:role'), async ({ params }) => {
+  http.get(api('/device-role/role/defaults/:role'), async ({ params }) => {
     await networkDelay();
     const role = String(params.role || 'master');
     return HttpResponse.json({
@@ -289,12 +289,12 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/v1/device-role/role/discover'), async () => {
+  http.get(api('/device-role/role/discover'), async () => {
     await networkDelay();
     return HttpResponse.json([]);
   }),
 
-  http.post(api('/v1/device-role/role'), async () => {
+  http.post(api('/device-role/role'), async () => {
     await networkDelay();
     return HttpResponse.json({
       success: true,
@@ -302,7 +302,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/v1/device-role/role/reset'), async () => {
+  http.post(api('/device-role/role/reset'), async () => {
     await networkDelay();
     return HttpResponse.json({
       success: true,
@@ -310,12 +310,12 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/v1/device-role/devices'), async () => {
+  http.get(api('/device-role/devices'), async () => {
     await networkDelay();
     return HttpResponse.json([]);
   }),
 
-  http.post(api('/v1/device-role/devices/join'), async () => {
+  http.post(api('/device-role/devices/join'), async () => {
     await networkDelay();
     return HttpResponse.json({
       success: true,
@@ -324,7 +324,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/v1/device-role/devices/remove'), async () => {
+  http.post(api('/device-role/devices/remove'), async () => {
     await networkDelay();
     return HttpResponse.json({
       success: true,
@@ -332,7 +332,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/v1/devices/roles'), async () => {
+  http.get(api('/devices/roles'), async () => {
     await networkDelay();
     return HttpResponse.json([
       { id: 'master', name: 'Master', description: 'Central control unit' },
@@ -349,7 +349,7 @@ export const devicesHandlers = [
     ]);
   }),
 
-  http.post(api('/v1/devices/registry'), async () => {
+  http.post(api('/devices/registry'), async () => {
     await networkDelay();
     return HttpResponse.json({
       success: true,

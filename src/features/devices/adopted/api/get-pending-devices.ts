@@ -13,7 +13,7 @@ export const getDevicesByBranch = async (
   branchId: string,
 ): Promise<AdoptedDevice[]> => {
   const response = await api.get<never, DeviceDto[]>(
-    `/v1/branches/${branchId}/devices`,
+    `/branches/${branchId}/devices`,
   );
   return unwrapDeviceList(response).map(mapDeviceDto);
 };
@@ -22,8 +22,8 @@ export const getPendingDevices = async (
   branchId?: string,
 ): Promise<AdoptedDevice[]> => {
   const url = branchId
-    ? `/v1/branches/${branchId}/devices/pending-approval`
-    : `/v1/devices/pending`;
+    ? `/branches/${branchId}/devices/pending-approval`
+    : `/devices/pending`;
   const response = await api.get<never, DeviceDto[]>(
     url,
   );

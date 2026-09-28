@@ -204,6 +204,7 @@ class DetectionWebSocketService {
   private isNatsProtocol = false;
   private isNatsHandshakeComplete = false;
   private natsSid = 1;
+  private natsBuffer = new Uint8Array(0);
 
   private sendNatsCommand(cmd: string) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
@@ -215,6 +216,211 @@ class DetectionWebSocketService {
       } catch (err) {
         console.error('[DetectionWS] Failed to send NATS command:', cmd, err);
       }
+    }
+  }
+
+  private appendNatsBytes(chunk: Uint8Array): void {
+    if (chunk.length === 0) {
+      return;
+    }
+
+    const combined = new Uint8Array(
+      this.natsBuffer.length + chunk.length,
+    );
+
+    combined.set(this.natsBuffer, 0);
+    combined.set(chunk, this.natsBuffer.length);
+
+    this.natsBuffer = combined;
+  }
+
+  private processNatsBuffer(): void {
+    const decoder = new TextDecoder();
+
+    while (this.natsBuffer.length > 0) {
+      let lineEnd = -1;
+      let newlineLength = 0;
+
+      for (let i = 0; i < this.natsBuffer.length; i += 1) {
+        if (this.natsBuffer[i] !== 10) {
+          continue;
+        }
+
+        if (i > 0 && this.natsBuffer[i - 1] === 13) {
+          lineEnd = i - 1;
+          newlineLength = 2;
+        } else {
+          lineEnd = i;
+          newlineLength = 1;
+        }
+
+        break;
+      }
+
+      if (lineEnd === -1) {
+        return;
+      }
+
+      const line = decoder
+        .decode(this.natsBuffer.slice(0, lineEnd))
+        .trim();
+
+      this.natsBuffer = this.natsBuffer.slice(
+        lineEnd + newlineLength,
+      );
+
+      if (!line) {
+        continue;
+      }
+
+      if (line.startsWith('INFO ')) {
+        this.isNatsProtocol = true;
+
+        this.sendNatsCommand(
+          'CONNECT ' +
+          JSON.stringify({
+            verbose: false,
+            pedantic: false,
+            tls_required: false,
+            name: 'atomo-vision-frontend',
+            lang: 'typescript',
+            version: '1.0.0',
+            protocol: 1,
+          }),
+        );
+
+        this.isNatsHandshakeComplete = true;
+        this.syncSubscriptions();
+
+        continue;
+      }
+
+      if (line === 'PING') {
+        this.sendNatsCommand('PONG');
+        continue;
+      }
+
+      if (line.startsWith('+OK') || line.startsWith('-ERR')) {
+        if (line.startsWith('-ERR')) {
+          console.warn(
+            '[DetectionWS] NATS Server reported:',
+            line,
+          );
+        }
+
+        continue;
+      }
+
+      if (line.startsWith('MSG ')) {
+        const parts = line.split(/\s+/);
+        const subject = parts[1] || 'person.detection';
+
+        const byteCount = Number.parseInt(
+          parts[parts.length - 1],
+          10,
+        );
+
+        if (!Number.isFinite(byteCount) || byteCount < 0) {
+          console.warn(
+            '[DetectionWS] Invalid NATS MSG header:',
+            line,
+          );
+          continue;
+        }
+
+        if (this.natsBuffer.length < byteCount + 2) {
+          const headerBytes = new TextEncoder().encode(
+            `${line}\r\n`,
+          );
+
+          const restored = new Uint8Array(
+            headerBytes.length + this.natsBuffer.length,
+          );
+
+          restored.set(headerBytes, 0);
+          restored.set(
+            this.natsBuffer,
+            headerBytes.length,
+          );
+
+          this.natsBuffer = restored;
+
+          return;
+        }
+
+        const payloadBytes = this.natsBuffer.slice(
+          0,
+          byteCount,
+        );
+
+        const payload = decoder.decode(payloadBytes);
+
+        this.natsBuffer = this.natsBuffer.slice(
+          byteCount,
+        );
+
+        if (
+          this.natsBuffer.length >= 2 &&
+          this.natsBuffer[0] === 13 &&
+          this.natsBuffer[1] === 10
+        ) {
+          this.natsBuffer = this.natsBuffer.slice(2);
+        } else if (
+          this.natsBuffer.length >= 1 &&
+          this.natsBuffer[0] === 10
+        ) {
+          this.natsBuffer = this.natsBuffer.slice(1);
+        } else {
+          console.warn(
+            '[DetectionWS] NATS payload missing CRLF terminator',
+          );
+        }
+
+        try {
+          const data =
+            JSON.parse(payload) as IncomingWebSocketMessage;
+
+          this.handleIncomingMessage(data, subject);
+        } catch (parseErr) {
+          console.warn(
+            '[DetectionWS] Failed to parse complete NATS payload:',
+            parseErr,
+          );
+
+          console.warn(
+            '[DetectionWS] Payload byte length:',
+            payloadBytes.length,
+          );
+
+          console.warn(
+            '[DetectionWS] Payload tail:',
+            payload.slice(-300),
+          );
+        }
+
+        continue;
+      }
+
+      if (line.startsWith('{') || line.startsWith('[')) {
+        try {
+          const data =
+            JSON.parse(line) as IncomingWebSocketMessage;
+
+          this.handleIncomingMessage(data);
+        } catch (parseErr) {
+          console.warn(
+            '[DetectionWS] Failed to parse JSON line:',
+            parseErr,
+          );
+        }
+
+        continue;
+      }
+
+      console.debug(
+        '[DetectionWS] Ignoring NATS line:',
+        line,
+      );
     }
   }
 
@@ -321,6 +527,7 @@ class DetectionWebSocketService {
     // (now-dead) connection must not leak forward.
     this.isNatsHandshakeComplete = false;
     this.natsSid = 1;
+    this.natsBuffer = new Uint8Array(0);
 
     try {
       const socket = new WebSocket(url);
@@ -352,154 +559,85 @@ class DetectionWebSocketService {
 
       socket.onmessage = async (event: MessageEvent) => {
         try {
-          let text: string;
+          let bytes: Uint8Array;
+
           if (typeof event.data === 'string') {
-            text = event.data;
+            bytes = new TextEncoder().encode(event.data);
           } else if (event.data instanceof Blob) {
-            text = await event.data.text();
+            bytes = new Uint8Array(
+              await event.data.arrayBuffer(),
+            );
           } else if (event.data instanceof ArrayBuffer) {
-            text = new TextDecoder().decode(event.data);
+            bytes = new Uint8Array(event.data);
           } else {
-            text = String(event.data);
-          }
-
-          if (!text || text.length === 0) return;
-
-          // If NATS protocol or contains NATS control prefixes
-          if (
-            this.isNatsProtocol ||
-            text.startsWith('INFO ') ||
-            text.startsWith('MSG ') ||
-            text.startsWith('PING') ||
-            text.startsWith('+OK') ||
-            text.startsWith('-ERR')
-          ) {
-            let offset = 0;
-            while (offset < text.length) {
-              const newlineIdx = text.indexOf('\r\n', offset);
-              const fallbackNewlineIdx = text.indexOf('\n', offset);
-              const lineEnd =
-                newlineIdx !== -1 ? newlineIdx : fallbackNewlineIdx;
-              if (lineEnd === -1) {
-                const remainder = text.slice(offset).trim();
-                if (remainder.startsWith('{') || remainder.startsWith('[')) {
-                  try {
-                    const data = JSON.parse(
-                      remainder,
-                    ) as IncomingWebSocketMessage;
-                    this.handleIncomingMessage(data);
-                  } catch {
-                    // ignore malformed trailing packet
-                  }
-                }
-                break;
-              }
-
-              const line = text.slice(offset, lineEnd).trim();
-              offset = lineEnd + (newlineIdx !== -1 ? 2 : 1);
-
-              if (!line) continue;
-              if (line.startsWith('INFO ')) {
-                this.isNatsProtocol = true;
-                this.sendNatsCommand(
-                  'CONNECT ' +
-                    JSON.stringify({
-                      verbose: false,
-                      pedantic: false,
-                      tls_required: false,
-                      name: 'atomo-vision-frontend',
-                      lang: 'typescript',
-                      version: '1.0.0',
-                      protocol: 1,
-                    }),
-                );
-                this.isNatsHandshakeComplete = true;
-                this.syncSubscriptions();
-                continue;
-              }
-
-              if (line === 'PING') {
-                this.sendNatsCommand('PONG');
-                continue;
-              }
-
-              if (line.startsWith('+OK') || line.startsWith('-ERR')) {
-                if (line.startsWith('-ERR')) {
-                  console.warn('[DetectionWS] NATS Server reported:', line);
-                }
-                continue;
-              }
-
-              if (line.startsWith('MSG ')) {
-                const parts = line.split(/\s+/);
-                const subject = parts[1] || 'person.detection';
-                const byteCountStr = parts[parts.length - 1];
-                const byteCount = parseInt(byteCountStr, 10);
-
-                if (!isNaN(byteCount) && byteCount > 0) {
-                  const payload = text.slice(offset, offset + byteCount);
-                  try {
-                    const data = JSON.parse(
-                      payload,
-                    ) as IncomingWebSocketMessage;
-                    this.handleIncomingMessage(data, subject);
-                  } catch (parseErr) {
-                    try {
-                      const fixedPayload = payload
-                        .replace(/\bNone\b/g, 'null')
-                        .replace(/\bTrue\b/g, 'true')
-                        .replace(/\bFalse\b/g, 'false')
-                        .replace(/'/g, '"');
-                      const data = JSON.parse(
-                        fixedPayload,
-                      ) as IncomingWebSocketMessage;
-                      this.handleIncomingMessage(data, subject);
-                    } catch (fallbackErr) {
-                      console.warn(
-                        '[DetectionWS] Failed to parse NATS MSG payload:',
-                        parseErr,
-                      );
-                    }
-                  }
-                  offset += byteCount;
-                  if (text.startsWith('\r\n', offset)) offset += 2;
-                  else if (text.startsWith('\n', offset)) offset += 1;
-                } else {
-                  const nextLineEnd = text.indexOf('\n', offset);
-                  if (nextLineEnd !== -1) {
-                    const payload = text.slice(offset, nextLineEnd).trim();
-                    if (payload) {
-                      try {
-                        const data = JSON.parse(
-                          payload,
-                        ) as IncomingWebSocketMessage;
-                        this.handleIncomingMessage(data, subject);
-                      } catch {
-                        // ignore malformed trailing packet
-                      }
-                    }
-                    offset = nextLineEnd + 1;
-                  }
-                }
-                continue;
-              }
-
-              // Fallback if line is raw JSON
-              if (line.startsWith('{') || line.startsWith('[')) {
-                try {
-                  const data = JSON.parse(line) as IncomingWebSocketMessage;
-                  this.handleIncomingMessage(data);
-                } catch {
-                  // ignore
-                }
-              }
-            }
+            console.warn(
+              '[DetectionWS] Unsupported WebSocket message type:',
+              typeof event.data,
+            );
             return;
           }
 
-          // Standard JSON WebSocket stream (FastAPI)
-          const data = JSON.parse(text) as IncomingWebSocketMessage;
-          this.handleIncomingMessage(data);
+          if (bytes.length === 0) {
+            return;
+          }
+
+          // NATS protocol.
+          //
+          // WebSocket message boundaries are not NATS message
+          // boundaries, so every chunk must be appended to the
+          // persistent byte buffer.
+          if (this.isNatsProtocol) {
+            this.appendNatsBytes(bytes);
+            this.processNatsBuffer();
+            return;
+          }
+
+          // Detect NATS protocol before switching modes.
+          const preview = new TextDecoder().decode(
+            bytes.slice(
+              0,
+              Math.min(bytes.length, 64),
+            ),
+          );
+
+          if (
+            preview.startsWith('INFO ') ||
+            preview.startsWith('MSG ') ||
+            preview.startsWith('PING') ||
+            preview.startsWith('+OK') ||
+            preview.startsWith('-ERR')
+          ) {
+            this.isNatsProtocol = true;
+
+            this.appendNatsBytes(bytes);
+            this.processNatsBuffer();
+
+            return;
+          }
+
+          // Standard JSON WebSocket / FastAPI.
+          const text = new TextDecoder().decode(bytes);
+
+          if (!text.trim()) {
+            return;
+          }
+
+          try {
+            const data =
+              JSON.parse(text) as IncomingWebSocketMessage;
+
+            this.handleIncomingMessage(data);
+          } catch (parseErr) {
+            console.warn(
+              '[DetectionWS] Failed to parse WebSocket JSON:',
+              parseErr,
+            );
+
+            console.warn(
+              '[DetectionWS] Message length:',
+              bytes.length,
+            );
+          }
         } catch (err) {
           console.error(
             '[DetectionWS] Error handling incoming WebSocket message:',
@@ -617,7 +755,7 @@ class DetectionWebSocketService {
       ),
     );
 
-    if (idsToSubscribe.length === 0) return () => {};
+    if (idsToSubscribe.length === 0) return () => { };
 
     const newSubscribedIds: string[] = [];
 
@@ -1001,8 +1139,8 @@ class DetectionWebSocketService {
       (action === 'detection' ||
         Boolean(msgObj.topic) ||
         Boolean(msgObj.data)) &&
-      msgObj.data &&
-      typeof msgObj.data === 'object'
+        msgObj.data &&
+        typeof msgObj.data === 'object'
         ? (msgObj.data as Record<string, unknown>)
         : msgObj;
 
@@ -1122,10 +1260,10 @@ class DetectionWebSocketService {
             class_id: typeof det?.class_id === 'number' ? det.class_id : idx,
             class_name: String(
               det?.class_name ||
-                det?.label ||
-                det?.name ||
-                det?.category ||
-                'person',
+              det?.label ||
+              det?.name ||
+              det?.category ||
+              'person',
             ),
             confidence:
               typeof det?.confidence === 'number'
@@ -1140,15 +1278,15 @@ class DetectionWebSocketService {
 
       const resolvedCameraId = String(
         raw.source?.camera?.camera_id ||
-          raw.camera_id ||
-          raw.cameraId ||
-          raw.camera ||
-          msgObj.camera_id ||
-          msgObj.cameraId ||
-          (topic && topic.includes('.') && !topic.startsWith('person')
-            ? topic.split('.')[0]
-            : '') ||
-          '*',
+        raw.camera_id ||
+        raw.cameraId ||
+        raw.camera ||
+        msgObj.camera_id ||
+        msgObj.cameraId ||
+        (topic && topic.includes('.') && !topic.startsWith('person')
+          ? topic.split('.')[0]
+          : '') ||
+        '*',
       );
 
       const event: DetectionEvent = {

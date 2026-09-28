@@ -1,6 +1,6 @@
 /**
- * Device health — GET /v1/devices/{id}/health/latest
- * Ingest — POST /v1/devices/{id}/health
+ * Device health — GET /devices/{id}/health/latest
+ * Ingest — POST /devices/{id}/health
  */
 
 import {
@@ -52,7 +52,7 @@ export const getDeviceHealth = async (
 ): Promise<DeviceHealth | null> => {
   try {
     const dto = await api.get<unknown, DeviceHealthDto>(
-      `/v1/devices/${deviceId}/health/latest`,
+      `/devices/${deviceId}/health/latest`,
     );
     if (!dto?.device_health_id) return null;
     return toDeviceHealth(dto, deviceId);
@@ -69,7 +69,7 @@ export const ingestDeviceHealth = async ({
   data: DeviceHealthCreatePayload;
 }): Promise<DeviceHealth> => {
   const dto = await api.post<DeviceHealthCreatePayload, DeviceHealthDto>(
-    `/v1/devices/${deviceId}/health`,
+    `/devices/${deviceId}/health`,
     data,
   );
   return toDeviceHealth(dto, deviceId);

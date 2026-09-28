@@ -43,7 +43,7 @@ type RegisterAddressBody = {
 };
 
 export const companyHandlers = [
-  http.post(`${env.API_URL}/v1/companies`, async ({ request }) => {
+  http.post(`${env.API_URL}/companies`, async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as RegisterCompanyBody;
     const now = new Date().toISOString();
@@ -66,7 +66,7 @@ export const companyHandlers = [
   }),
 
   http.post(
-    `${env.API_URL}/v1/companies/:companyId/branches`,
+    `${env.API_URL}/companies/:companyId/branches`,
     async ({ request, params }) => {
       await networkDelay();
       const body = (await request.json()) as RegisterBranchBody;
@@ -92,7 +92,7 @@ export const companyHandlers = [
     },
   ),
 
-  http.get(`${env.API_URL}/v1/countries`, async () => {
+  http.get(`${env.API_URL}/countries`, async () => {
     await networkDelay();
     const now = new Date().toISOString();
     return HttpResponse.json([
@@ -106,7 +106,7 @@ export const companyHandlers = [
   }),
 
   http.get(
-    `${env.API_URL}/v1/countries/:countryId/states`,
+    `${env.API_URL}/countries/:countryId/states`,
     async ({ params }) => {
       await networkDelay();
       const now = new Date().toISOString();
@@ -122,7 +122,7 @@ export const companyHandlers = [
     },
   ),
 
-  http.post(`${env.API_URL}/v1/addresses`, async ({ request }) => {
+  http.post(`${env.API_URL}/addresses`, async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as RegisterAddressBody;
     const now = new Date().toISOString();

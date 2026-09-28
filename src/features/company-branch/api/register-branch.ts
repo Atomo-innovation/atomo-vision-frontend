@@ -1,5 +1,5 @@
 /**
- * Branch registration API — POST /v1/companies/{company_id}/branches
+ * Branch registration API — POST /companies/{company_id}/branches
  *
  * Needs companyId from the company step → returns CompanyBranchDTO (branch_id).
  */
@@ -36,7 +36,7 @@ export const registerBranch = async (
   data: RegisterBranchInput,
 ): Promise<CompanyBranch> => {
   const branch = await api.post<CompanyBranchCreatePayload, CompanyBranch>(
-    `/v1/companies/${data.companyId}/branches`,
+    `/companies/${data.companyId}/branches`,
     toCreatePayload(data),
   );
 

@@ -70,6 +70,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
           lazy: () => import('./routes/app/cameras').then(convert(queryClient)),
         },
         {
+          path: paths.app.faceRecognition.path,
+          lazy: () => import('./routes/app/face-recognition').then(convert(queryClient)),
+        },
+        {
           path: paths.app.cameraLive.path,
           lazy: () =>
             import('./routes/app/camera-live').then(convert(queryClient)),

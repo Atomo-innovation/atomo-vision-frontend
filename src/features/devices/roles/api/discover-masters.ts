@@ -9,7 +9,7 @@ type DiscoveredMaster = {
 };
 
 export const discoverMasters = (): Promise<DiscoveredMaster[]> => {
-  return api.get('/v1/device-role/role/discover');
+  return api.get('/device-role/role/discover');
 };
 
 export const useDiscoverMasters = (enabled: boolean = false) => {
