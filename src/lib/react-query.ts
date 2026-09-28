@@ -14,9 +14,8 @@ export const queryConfig = {
 } satisfies DefaultOptions;
 
 // Helper type: get the resolved return type of an async API function
-export type ApiFnReturnType<
-  FnType extends (...args: any[]) => Promise<unknown>,
-> = Awaited<ReturnType<FnType>>;
+type ApiFnReturnType<FnType extends (...args: any[]) => Promise<unknown>> =
+  Awaited<ReturnType<FnType>>;
 
 // Helper type: query options without queryKey/queryFn (those are fixed by hooks)
 export type QueryConfig<T extends (...args: any[]) => unknown> = Omit<

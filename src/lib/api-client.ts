@@ -18,9 +18,59 @@ import {
 
 const _retry = '_retry';
 
+// ── Declarative endpoint sets (O(1) lookup, no false positives) ─────────
+
+/** Public auth endpoints — Bearer token must NOT be attached. */
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh-token',
+  '/users/signup',
+  '/device-role/devices/join',
+]);
+
+/** Silent auth checks — 401s should NOT trigger error toasts or redirects. */
+const SILENT_AUTH_PATHS = new Set([
+  '/profile',
+  '/',
+  '/device-role/role/status',
+]);
+
+/** Current device endpoint — loaded before login during setup wizard. */
+const CURRENT_DEVICE_PATHS = new Set(['/devices/current', '/']);
+
+/** Auth form endpoints — 401 should be handled by the form, not a redirect. */
+const AUTH_FORM_PATHS = new Set([
+  '/auth/login',
+  '/',
+  '/auth/register',
+  '/',
+  '/users/signup',
+  '/device-role/devices/join',
+]);
+
+/**
+ * Safely extract the pathname from a URL string (handles both relative and
+ * absolute URLs) and check it against a Set of known paths.
+ *
+ * This is strictly safer than `.includes()` because it ignores query
+ * parameters, fragments, and host — only the pathname is matched.
+ */
+function matchesAny(url: string | undefined, pathSet: Set<string>): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return pathSet.has(parsed.pathname);
+  } catch {
+    // Fallback: treat the raw string as a path (strip query string manually)
+    const pathname = url.split('?')[0].split('#')[0];
+    return pathSet.has(pathname);
+  }
+}
+
 async function refreshAuthTokens(refreshToken: string) {
   const response = await Axios.post(
-    `${env.API_URL || ''}/v1/auth/refresh-token`,
+    `${env.API_URL || ''}/auth/refresh-token`,
     { refresh_token: refreshToken },
     { headers: { 'Content-Type': 'application/json' } },
   );
@@ -30,10 +80,17 @@ async function refreshAuthTokens(refreshToken: string) {
 function authRequestInterceptor(config: InternalAxiosRequestConfig) {
   if (config.headers) {
     config.headers.Accept = 'application/json';
+    config.headers['X-Requested-With'] = 'XMLHttpRequest';
 
-    const token = getAccessToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    const isPublicAuthEndpoint = matchesAny(config.url, PUBLIC_AUTH_PATHS);
+
+    if (!isPublicAuthEndpoint) {
+      const token = getAccessToken();
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    } else {
+      delete config.headers.Authorization;
     }
   }
 
@@ -44,11 +101,13 @@ function authRequestInterceptor(config: InternalAxiosRequestConfig) {
 
 export const api = Axios.create({
   baseURL: env.API_URL,
-  // Prevent AuthLoader / forms from spinning forever if the API is unreachable
-  timeout: 10000,
+  // Prevent AuthLoader / forms from spinning forever if the API is unreachable (35s timeout)
+  timeout: 35000,
 });
 
 api.interceptors.request.use(authRequestInterceptor);
+
+let refreshPromise: Promise<string> | null = null;
 
 api.interceptors.response.use(
   (response) => {
@@ -60,17 +119,11 @@ api.interceptors.response.use(
     const method = String(error.config?.method ?? '').toUpperCase();
 
     // Quiet session check — used by getUser / AuthLoader
-    const isSilentAuthCheck =
-      requestUrl.includes('/v1/profile') ||
-      requestUrl.includes('/api/v1/profile');
+    const isSilentAuthCheck = matchesAny(requestUrl, SILENT_AUTH_PATHS);
     // First setup step loads this unit before login
-    const isCurrentDevice =
-      requestUrl.includes('/v1/devices/current') ||
-      requestUrl.includes('/api/v1/devices/current');
-    // Do not redirect on login endpoint 401s (let the form handle invalid credentials)
-    const isAuthEndpoint =
-      requestUrl.includes('/v1/auth/login') ||
-      requestUrl.includes('/api/v1/auth/login');
+    const isCurrentDevice = matchesAny(requestUrl, CURRENT_DEVICE_PATHS);
+    // Do not redirect on login/register endpoint 401s (let the form handle invalid credentials)
+    const isAuthEndpoint = matchesAny(requestUrl, AUTH_FORM_PATHS);
     const isSilentHealthMiss =
       method === 'GET' &&
       requestUrl.includes('/health/latest') &&
@@ -84,8 +137,8 @@ api.interceptors.response.use(
 
       const detail =
         responseData &&
-        typeof responseData === 'object' &&
-        'detail' in responseData
+          typeof responseData === 'object' &&
+          'detail' in responseData
           ? (responseData as { detail?: unknown }).detail
           : undefined;
 
@@ -100,37 +153,56 @@ api.interceptors.response.use(
       const messageFromResponse =
         messageFromDetail ||
         (responseData &&
-        typeof responseData === 'object' &&
-        'message' in responseData
+          typeof responseData === 'object' &&
+          'message' in responseData
           ? String((responseData as { message?: unknown }).message ?? '')
           : undefined) ||
         (responseData &&
-        typeof responseData === 'object' &&
-        'error' in responseData
+          typeof responseData === 'object' &&
+          'error' in responseData
           ? String((responseData as { error?: unknown }).error ?? '')
           : undefined);
 
+      const isTimeout =
+        error.code === 'ECONNABORTED' ||
+        error.code === 'ETIMEDOUT' ||
+        (typeof error.message === 'string' &&
+          error.message.toLowerCase().includes('timeout'));
+
       const isNetworkError =
         !error.response &&
-        (error.code === 'ERR_NETWORK' || error.message === 'Network Error');
+        (error.code === 'ERR_NETWORK' ||
+          error.message === 'Network Error' ||
+          isTimeout);
 
       const isHtmlErrorPage =
         typeof responseText === 'string' &&
         (responseText.includes('<!DOCTYPE') ||
           responseText.includes('Traceback (most recent call last)'));
 
-      const message = isNetworkError
-        ? 'Cannot reach the backend. Start FastAPI on port 8000, then restart `npm run dev` so the Vite proxy picks up .env changes.'
-        : isHtmlErrorPage && status === 500
-          ? `Backend error (HTTP 500) on ${method} ${requestUrl}. Check the FastAPI terminal — this is often a database connection or migration issue.`
-          : messageFromResponse ||
+      const message = isTimeout
+        ? 'The request timed out. The backend server took too long to respond. Ensure FastAPI is running on port 8000.'
+        : isNetworkError
+          ? 'Cannot reach the backend. Start FastAPI on port 8000, then restart `npm run dev` so the Vite proxy picks up .env changes.'
+          : isHtmlErrorPage && status === 500
+            ? `Backend error (HTTP 500) on ${method} ${requestUrl}. Check the FastAPI terminal — this is often a database connection or migration issue.`
+            : messageFromResponse ||
             (typeof error.message === 'string' ? error.message : null) ||
             `Request failed${typeof status === 'number' ? ` (HTTP ${status})` : ''}.`;
 
-      const safeMessage =
+      let safeMessage =
         typeof message === 'string' && message.trim().length > 0
           ? message
           : 'Request failed';
+
+      if (
+        safeMessage.includes('psycopg') ||
+        safeMessage.includes('SQL') ||
+        safeMessage.includes('sqlalchemy') ||
+        safeMessage.includes('pg_hba.conf')
+      ) {
+        safeMessage = 'A database error occurred on the server. Please check the backend configuration and logs.';
+      }
 
       useNotifications.getState().addNotification({
         type: 'error',
@@ -164,22 +236,30 @@ api.interceptors.response.use(
         // Mark request for retry to prevent infinite loops
         error.config[_retry] = true;
 
+        if (!refreshPromise) {
+          refreshPromise = refreshAuthTokens(refreshToken)
+            .then((newTokens) => {
+              setTokens({
+                accessToken: newTokens.access_token,
+                refreshToken: newTokens.refresh_token || refreshToken,
+              });
+              return newTokens.access_token;
+            })
+            .catch((refreshError) => {
+              clearTokens();
+              throw refreshError;
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
+        }
+
         try {
-          // Attempt to refresh the access token
-          const newTokens = await refreshAuthTokens(refreshToken);
-
-          // Update tokens in localStorage
-          setTokens({
-            accessToken: newTokens.access_token,
-            refreshToken: newTokens.refresh_token || refreshToken,
-          });
-
-          // Retry the original request with new access token
-          error.config.headers.Authorization = `Bearer ${newTokens.access_token}`;
+          const newAccessToken = await refreshPromise;
+          error.config.headers.Authorization = `Bearer ${newAccessToken}`;
           return api(error.config);
-        } catch (refreshError) {
-          // Refresh token failed, clear tokens and redirect to login
-          clearTokens();
+        } catch {
+          // Token refresh failed, fall through to login redirect below
         }
       }
 

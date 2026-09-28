@@ -32,7 +32,7 @@ interface CameraState {
  */
 export function isValidNatsSubject(subject: string): boolean {
   if (!subject) return false;
-  return /^[A-Za-z0-9_.\-]+$|^[A-Za-z0-9_.\-]*\*$|^[A-Za-z0-9_.\-]*>$/.test(
+  return /^[A-Za-z0-9_.-]+$|^[A-Za-z0-9_.-]*\*$|^[A-Za-z0-9_.-]*>$/.test(
     subject,
   );
 }
@@ -278,15 +278,15 @@ class DetectionWebSocketService {
 
         this.sendNatsCommand(
           'CONNECT ' +
-            JSON.stringify({
-              verbose: false,
-              pedantic: false,
-              tls_required: false,
-              name: 'atomo-vision-frontend',
-              lang: 'typescript',
-              version: '1.0.0',
-              protocol: 1,
-            }),
+          JSON.stringify({
+            verbose: false,
+            pedantic: false,
+            tls_required: false,
+            name: 'atomo-vision-frontend',
+            lang: 'typescript',
+            version: '1.0.0',
+            protocol: 1,
+          }),
         );
 
         this.isNatsHandshakeComplete = true;
@@ -1195,8 +1195,7 @@ class DetectionWebSocketService {
       'detections' in raw ||
       'detections' in msgObj ||
       'telemetry' in raw;
-    const hasFrame =
-      'frame' in raw || 'frame_id' in raw || 'frame' in msgObj;
+    const hasFrame = 'frame' in raw || 'frame_id' in raw || 'frame' in msgObj;
 
     if (
       raw &&
@@ -1491,15 +1490,19 @@ class DetectionWebSocketService {
     if (this.activeSubscriptions.size === 0) return;
     if (!this.getWebSocketUrl()) return;
 
-    // Standard exponential backoff (1s, 2s, 4s, 8s, 10s), then 30s quiet interval after repeated failures
+    // Standard exponential backoff (1s, 2s, 4s, 8s, 10s), then 30s-60s quiet interval after repeated failures
     const delay =
-      this.reconnectAttempt >= 5
-        ? 30000
-        : Math.min(1000 * 2 ** this.reconnectAttempt, 10000);
+      this.reconnectAttempt >= 15
+        ? 60000
+        : this.reconnectAttempt >= 5
+          ? 30000
+          : Math.min(1000 * 2 ** this.reconnectAttempt, 10000);
     this.reconnectAttempt += 1;
-    console.log(
-      `[DetectionWS] Scheduling reconnect in ${delay}ms (attempt ${this.reconnectAttempt})`,
-    );
+    if (import.meta.env?.DEV || this.reconnectAttempt <= 3) {
+      console.log(
+        `[DetectionWS] Scheduling reconnect in ${delay}ms (attempt ${this.reconnectAttempt})`,
+      );
+    }
 
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;

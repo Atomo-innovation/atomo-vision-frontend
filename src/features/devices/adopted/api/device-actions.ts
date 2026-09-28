@@ -10,7 +10,7 @@ import { MutationConfig } from '@/lib/react-query';
 import { DeviceDto } from '@/types/api';
 
 const parseDevice = (
-  response: DeviceDto | { data?: DeviceDto },
+  response: DeviceDto,
 ): AdoptedDevice => {
   const dto = unwrapDevice(response);
   if (!dto?.device_id) throw new Error('Device action failed');
@@ -18,10 +18,10 @@ const parseDevice = (
 };
 
 export const approveDevice = async (deviceId: string): Promise<AdoptedDevice> =>
-  parseDevice(await api.post(`/v1/devices/${deviceId}/approve`, {}));
+  parseDevice(await api.post(`/devices/${deviceId}/approve`, {}));
 
 export const rejectDevice = async (deviceId: string): Promise<AdoptedDevice> =>
-  parseDevice(await api.post(`/v1/devices/${deviceId}/reject`, {}));
+  parseDevice(await api.post(`/devices/${deviceId}/reject`, {}));
 
 export const reassignDevice = async ({
   deviceId,
@@ -31,7 +31,7 @@ export const reassignDevice = async ({
   branchId: string;
 }): Promise<AdoptedDevice> =>
   parseDevice(
-    await api.post(`/v1/devices/${deviceId}/reassign`, { branch_id: branchId }),
+    await api.post(`/devices/${deviceId}/reassign`, { branch_id: branchId }),
   );
 
 export const useApproveDevice = () => {

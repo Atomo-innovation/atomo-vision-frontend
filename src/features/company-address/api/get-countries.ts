@@ -1,5 +1,5 @@
 /**
- * Countries list API — GET /v1/countries
+ * Countries list API — GET /countries
  *
  * Loads countries for the Country dropdown on the address form.
  */
@@ -11,18 +11,18 @@ import { QueryConfig } from '@/lib/react-query';
 import { Country } from '@/types/api';
 
 export const getCountries = async (): Promise<Country[]> => {
-  const response = await api.get<unknown, Country[] | { data?: Country[] }>(
-    '/v1/countries',
+  const response = await api.get<never, Country[]>(
+    '/countries',
   );
 
-  return Array.isArray(response) ? response : response.data ?? [];
+  return response;
 };
 
 export const getCountriesQueryOptions = () =>
   queryOptions({
     queryKey: ['countries'],
     queryFn: getCountries,
-    staleTime: 0,
+    staleTime: Infinity,
   });
 
 type UseCountriesOptions = {

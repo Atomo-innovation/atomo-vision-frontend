@@ -1,5 +1,5 @@
 /**
- * Adopted cameras — GET /v1/cameras
+ * Adopted cameras — GET /cameras
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -9,16 +9,9 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { CameraDto } from '@/types/api';
 
-const unwrapList = (
-  response: CameraDto[] | { data?: CameraDto[] },
-): CameraDto[] => (Array.isArray(response) ? response : response.data ?? []);
+const unwrapList = (response: CameraDto[]): CameraDto[] => response;
 
-const unwrapOne = (
-  response: CameraDto | { data?: CameraDto },
-): CameraDto | undefined =>
-  response && typeof response === 'object' && 'camera_id' in response
-    ? (response as CameraDto)
-    : (response as { data?: CameraDto }).data;
+const unwrapOne = (response: CameraDto): CameraDto | undefined => response;
 
 const toUiStatus = (status: string): AdoptedCamera['status'] => {
   const value = status.toLowerCase();
@@ -61,18 +54,18 @@ export const getAdoptedCameras = async (
   companyDeviceId?: string,
 ): Promise<AdoptedCamera[]> => {
   const response = companyDeviceId
-    ? await api.get<unknown, CameraDto[] | { data?: CameraDto[] }>(
-        `/v1/devices/${companyDeviceId}/cameras`,
+    ? await api.get<never, CameraDto[]>(
+        `/devices/${companyDeviceId}/cameras`,
       )
-    : await api.get<unknown, CameraDto[] | { data?: CameraDto[] }>(
-        '/v1/cameras',
+    : await api.get<never, CameraDto[]>(
+        '/cameras',
       );
 
   return unwrapList(response).map(mapCameraDto);
 };
 
 export const parseCameraResponse = (
-  response: CameraDto | { data?: CameraDto },
+  response: CameraDto,
 ): AdoptedCamera => {
   const dto = unwrapOne(response);
   if (!dto?.camera_id) {

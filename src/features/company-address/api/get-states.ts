@@ -1,5 +1,5 @@
 /**
- * States list API — GET /v1/countries/{countryId}/states
+ * States list API — GET /countries/{countryId}/states
  *
  * Loads states for the selected country. Waits until a country UUID is chosen.
  */
@@ -13,11 +13,11 @@ import { State } from '@/types/api';
 export const getStatesByCountry = async (
   countryId: string,
 ): Promise<State[]> => {
-  const response = await api.get<unknown, State[] | { data?: State[] }>(
-    `/v1/countries/${countryId}/states`,
+  const response = await api.get<never, State[]>(
+    `/countries/${countryId}/states`,
   );
 
-  return Array.isArray(response) ? response : response.data ?? [];
+  return response;
 };
 
 export const getStatesQueryOptions = (countryId: string) =>
@@ -25,6 +25,7 @@ export const getStatesQueryOptions = (countryId: string) =>
     queryKey: ['states', countryId],
     queryFn: () => getStatesByCountry(countryId),
     enabled: countryId.trim().length > 0,
+    staleTime: Infinity,
   });
 
 type UseStatesOptions = {

@@ -13,6 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { DetectionEventDto } from '../api/detection-types';
 import { useDetectionEvents } from '../api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import { useDebounce } from '@/hooks/use-debounce';
+
 
 import { DetectionEventDetailModal } from './detection-event-detail-modal';
 import { DetectionEventMedia } from './detection-event-media';
@@ -28,6 +30,12 @@ const EVENT_TYPES: Array<{ label: string; value: string }> = [
   },
   { label: 'Safety', value: 'Safety' },
   { label: 'Number Plate', value: 'number_plate_detected' },
+];
+
+const ACK_OPTIONS: Array<{ label: string; value: string }> = [
+  { label: 'All', value: '' },
+  { label: 'Acknowledged', value: 'true' },
+  { label: 'Unacknowledged', value: 'false' },
 ];
 
 const SORT_FIELDS: Array<{ label: string; value: string }> = [
@@ -96,6 +104,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const [cameraId, setCameraId] = useState(defaultCameraId);
   const [eventType, setEventType] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
   const [sortBy, setSortBy] = useState('created_at');
@@ -112,7 +121,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   }, [
     cameraId,
     eventType,
-    searchQuery,
+    debouncedSearchQuery,
     createdFrom,
     createdTo,
     sortBy,
@@ -123,22 +132,19 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
     () => ({
       search: searchQuery || undefined,
       camera_id: cameraId || undefined,
-      event_type: eventType || undefined,
+      event_type: debouncedSearchQuery || eventType || undefined,
       created_from: createdFrom || undefined,
       created_to: createdTo || undefined,
       page,
       page_size: pageSize,
       sort_by: sortBy as
-        | 'created_at'
-        | 'event_type'
-        | 'camera_name'
-        | 'model_name',
+        'created_at' | 'event_type' | 'camera_name' | 'model_name',
       sort_order: sortOrder,
     }),
     [
       cameraId,
       eventType,
-      searchQuery,
+      debouncedSearchQuery,
       createdFrom,
       createdTo,
       sortBy,
@@ -166,11 +172,12 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   );
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-[#111724] dark:text-slate-100 dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_1px_2px_-1px_rgba(0,0,0,0.04)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] dark:text-slate-100 dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+      {/* Header + Filters */}
       <header className="space-y-3 border-b border-slate-200/90 bg-slate-50/80 px-6 py-4 dark:border-white/10 dark:bg-[#182030]/60">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <h2 className="flex items-center gap-2 font-heading text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">
               <Filter className="size-4 text-[#1b55f5]" aria-hidden="true" />
               Detection Events
             </h2>
@@ -358,6 +365,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                 {items.map((event) => {
                   const color = getEventTypeColor(event.event_type || '');
+
                   return (
                     <tr
                       key={event.event_id}
@@ -416,6 +424,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                           alt={getObjectValue(event)}
                           className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
                         />
+
                       </td>
                     </tr>
                   );
@@ -424,6 +433,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
             </table>
           </div>
 
+          {/* Pagination */}
           <footer className="flex items-center justify-between border-t border-slate-200/90 bg-slate-50/80 px-6 py-3 dark:border-white/10 dark:bg-[#182030]/60">
             <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
               Page {data?.page ?? page} of {totalPages} · {total} total

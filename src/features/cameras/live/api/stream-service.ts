@@ -27,9 +27,9 @@ export function getGatewayUrls() {
   const envMediaMtx =
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_APP_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
-        (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
+      (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
+      (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
+      (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
       : undefined;
 
   const resolvedMediaMtx = (
@@ -45,9 +45,9 @@ export function getDefaultGatewayUrl(): string {
   const envUrl =
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_APP_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
-        (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
-        (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
+      (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
+      (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
+      (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
       : undefined;
 
   if (envUrl && envUrl.trim()) {
@@ -188,7 +188,10 @@ async function fetchWithTimeout(
 ): Promise<Response> {
   const controller = new AbortController();
   // Pass explicit error so we can distinguish timeouts from intentional component unmount aborts
-  const timeoutId = setTimeout(() => controller.abort(new Error('WHEP request timed out')), timeoutMs);
+  const timeoutId = setTimeout(
+    () => controller.abort(new Error('WHEP request timed out')),
+    timeoutMs,
+  );
 
   // If external signal is aborted, abort our controller with the exact reason
   if (options.signal) {
@@ -196,7 +199,9 @@ async function fetchWithTimeout(
     if (externalSignal.aborted) {
       controller.abort(externalSignal.reason);
     } else {
-      externalSignal.addEventListener('abort', () => controller.abort(externalSignal.reason));
+      externalSignal.addEventListener('abort', () =>
+        controller.abort(externalSignal.reason),
+      );
     }
   }
 
@@ -258,42 +263,58 @@ async function connectViaWhep(
     );
   }
 
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
   const pc = new RTCPeerConnection({
     iceServers,
     bundlePolicy: 'max-bundle',
   });
 
-(window as typeof window & {
-  __ATMO_PC__?: RTCPeerConnection;
-}).__ATMO_PC__ = pc;
+  const onAbort = () => {
+    try {
+      pc.close();
+    } catch {
+      // Ignore
+    }
+  };
+  if (signal) {
+    signal.addEventListener('abort', onAbort);
+  }
 
-pc.oniceconnectionstatechange = () => {
-  console.log(
-    '[stream] ICE connection state:',
-    pc.iceConnectionState,
-  );
-};
+  try {
+    (window as typeof window & {
+      __ATMO_PC__?: RTCPeerConnection;
+    }).__ATMO_PC__ = pc;
 
-pc.onconnectionstatechange = () => {
-  console.log(
-    '[stream] WebRTC connection state:',
-    pc.connectionState,
-  );
-};
+  pc.oniceconnectionstatechange = () => {
+    console.log(
+      '[stream] ICE connection state:',
+      pc.iceConnectionState,
+    );
+  };
 
-pc.onicegatheringstatechange = () => {
-  console.log(
-    '[stream] ICE gathering state:',
-    pc.iceGatheringState,
-  );
-};
+  pc.onconnectionstatechange = () => {
+    console.log(
+      '[stream] WebRTC connection state:',
+      pc.connectionState,
+    );
+  };
 
-pc.onsignalingstatechange = () => {
-  console.log(
-    '[stream] signaling state:',
-    pc.signalingState,
-  );
-};
+  pc.onicegatheringstatechange = () => {
+    console.log(
+      '[stream] ICE gathering state:',
+      pc.iceGatheringState,
+    );
+  };
+
+  pc.onsignalingstatechange = () => {
+    console.log(
+      '[stream] signaling state:',
+      pc.signalingState,
+    );
+  };
 
   pc.addTransceiver('video', { direction: 'recvonly' });
   if (enableAudio) {
@@ -302,27 +323,27 @@ pc.onsignalingstatechange = () => {
 
   const stream = new MediaStream();
 
-pc.ontrack = (event) => {
-  console.log('[stream] 🎥 TRACK RECEIVED', {
-    kind: event.track.kind,
-    readyState: event.track.readyState,
-    muted: event.track.muted,
-    enabled: event.track.enabled,
-    streamCount: event.streams.length,
-  });
-
-  if (event.streams && event.streams[0]) {
-    event.streams[0].getTracks().forEach((track) => {
-      if (!stream.getTracks().includes(track)) {
-        stream.addTrack(track);
-      }
+  pc.ontrack = (event) => {
+    console.log('[stream] 🎥 TRACK RECEIVED', {
+      kind: event.track.kind,
+      readyState: event.track.readyState,
+      muted: event.track.muted,
+      enabled: event.track.enabled,
+      streamCount: event.streams.length,
     });
-  } else if (event.track) {
-    if (!stream.getTracks().includes(event.track)) {
-      stream.addTrack(event.track);
+
+    if (event.streams && event.streams[0]) {
+      event.streams[0].getTracks().forEach((track) => {
+        if (!stream.getTracks().includes(track)) {
+          stream.addTrack(track);
+        }
+      });
+    } else if (event.track) {
+      if (!stream.getTracks().includes(event.track)) {
+        stream.addTrack(event.track);
+      }
     }
-  }
-};
+  };
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
 
@@ -331,7 +352,7 @@ pc.ontrack = (event) => {
   // dispatch the SDP offer immediately. MediaMTX WHEP handles trickle ICE
   // and host-only candidates perfectly on local/LAN networks.
   await new Promise<void>((resolve) => {
-    if (pc.iceGatheringState === 'complete') {
+    if (pc.iceGatheringState === 'complete' || signal?.aborted) {
       resolve();
     } else {
       const checkState = () => {
@@ -347,6 +368,10 @@ pc.ontrack = (event) => {
       }, 50);
     }
   });
+
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
 
   // Acquire a concurrency slot before making the WHEP POST request.
   // This prevents HTTP connection storms when 100 cameras mount at once.
@@ -368,8 +393,9 @@ pc.ontrack = (event) => {
     );
 
     if (!response.ok) {
-      const errorText = await response.text().catch(() => response.statusText);
-      pc.close();
+      const errorText = await response
+        .text()
+        .catch(() => response.statusText);
       throw new Error(
         `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
       );
@@ -377,7 +403,6 @@ pc.ontrack = (event) => {
 
     const answerSdp = await response.text();
     if (!answerSdp || !answerSdp.includes('v=0')) {
-      pc.close();
       throw new Error('Gateway returned invalid SDP response.');
     }
 
@@ -392,6 +417,18 @@ pc.ontrack = (event) => {
   } finally {
     releaseWhepSlot();
   }
+} catch (err) {
+  try {
+    pc.close();
+  } catch {
+    // Ignore close error on teardown
+  }
+  throw err;
+} finally {
+  if (signal) {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
 }
 
 /* ------------------------------------------------------------------ */
@@ -422,6 +459,16 @@ export function createStreamConnection(
   let mediaStream: MediaStream | null = null;
   const abortController = new AbortController();
   const connId = `conn_${cameraId}_${Date.now()}`;
+
+  if (signal) {
+    if (signal.aborted) {
+      abortController.abort();
+    } else {
+      signal.addEventListener('abort', () => abortController.abort(), {
+        once: true,
+      });
+    }
+  }
 
   const setStatus = (status: StreamStatus, error?: string) => {
     currentStatus = status;
@@ -497,7 +544,7 @@ export function createStreamConnection(
       await connectWithProtocol(proto);
     },
     reconnect: () => {
-      connectWithProtocol(preferredProtocol).catch(() => {});
+      connectWithProtocol(preferredProtocol).catch(() => { });
     },
   };
 
@@ -549,12 +596,16 @@ export function createStreamConnection(
         } catch (e1) {
           if (
             e1 instanceof Error &&
-            (e1.name === 'AbortError' || e1.message.includes('aborted without reason'))
+            (e1.name === 'AbortError' ||
+              e1.message.includes('aborted without reason'))
           ) {
             console.debug('[stream] go2rtc connection aborted.');
             return;
           }
-          console.debug('[stream] go2rtc failed, falling back to MediaMTX...', e1);
+          console.debug(
+            '[stream] go2rtc failed, falling back to MediaMTX...',
+            e1,
+          );
         }
       }
 
@@ -581,9 +632,12 @@ export function createStreamConnection(
       } catch (e1) {
         if (
           e1 instanceof Error &&
-          (e1.name === 'AbortError' || e1.message.includes('aborted without reason'))
+          (e1.name === 'AbortError' ||
+            e1.message.includes('aborted without reason'))
         ) {
-          console.debug('[stream] MediaMTX connection aborted by user/unmount.');
+          console.debug(
+            '[stream] MediaMTX connection aborted by user/unmount.',
+          );
           return;
         }
         console.debug(
@@ -657,14 +711,24 @@ export function createStreamConnection(
             await tryGo2rtc();
             return;
           } catch (e3) {
-            if (e3 instanceof Error && (e3.name === 'AbortError' || e3.message.includes('aborted'))) return;
+            if (
+              e3 instanceof Error &&
+              (e3.name === 'AbortError' || e3.message.includes('aborted'))
+            )
+              return;
             console.error('[stream] Both MediaMTX and go2rtc failed.', e1, e3);
-            setStatus('error', `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`);
+            setStatus(
+              'error',
+              `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
+            );
             return;
           }
         } else {
           console.error('[stream] Both go2rtc and MediaMTX failed.', e1);
-          setStatus('error', `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`);
+          setStatus(
+            'error',
+            `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
+          );
           return;
         }
       }

@@ -3,11 +3,11 @@
  *
  * LOGIN flow:
  *   1. LoginForm checks fields with loginInputSchema
- *   2. login.ts → POST /v1/auth/login → save tokens
- *   3. get-user.ts → GET /v1/profile → current user
+ *   2. login.ts → POST /auth/login → save tokens
+ *   3. get-user.ts → GET /profile → current user
  *   4. useLogin caches that user so the app knows you are logged in
  *
- * Account creation lives on the User setup step (POST /v1/auth/register).
+ * Account creation lives on the User setup step (POST /auth/register).
  */
 
 import { configureAuth } from 'react-query-auth';
@@ -37,7 +37,7 @@ export const login2faInputSchema = z.object({
 });
 
 // TypeScript type from the schema above
-export type LoginInput = z.infer<typeof loginInputSchema>;
+type LoginInput = z.infer<typeof loginInputSchema>;
 export type LoginFnInput = LoginInput | Verify2faInput;
 
 // ========== 2) MAIN LOGIN SCRIPT ==========

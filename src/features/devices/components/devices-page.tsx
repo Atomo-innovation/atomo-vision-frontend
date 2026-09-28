@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { DeviceGridSkeleton } from '@/components/ui/skeleton';
 import { useAddDevice } from '@/features/devices/add/api/add-device';
@@ -168,7 +167,9 @@ export const DevicesPage = () => {
 
   const { data: roleStatus } = useDeviceRoleStatus();
   const setupState = readSetupState();
-  const currentRole = (roleStatus?.role || setupState.device?.deviceRole || '').toLowerCase().trim();
+  const currentRole = (roleStatus?.role || setupState.device?.deviceRole || '')
+    .toLowerCase()
+    .trim();
   const isCurrentNodeMaster = currentRole === 'master';
 
   const handleDelete = (device: AdoptedDevice) => {
@@ -176,7 +177,8 @@ export const DevicesPage = () => {
       addNotification({
         type: 'error',
         title: 'Action Prohibited',
-        message: 'Slave devices cannot delete devices. Deletions must be performed from the Master node.',
+        message:
+          'Slave devices cannot delete devices. Deletions must be performed from the Master node.',
       });
       return;
     }
@@ -219,11 +221,11 @@ export const DevicesPage = () => {
   if (adoptedQuery.isLoading) {
     return (
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] sm:p-5 transition-colors duration-150">
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg font-heading">
+                <h1 className="font-heading text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg">
                   Connected Devices & Edge Nodes
                 </h1>
               </div>
@@ -240,14 +242,14 @@ export const DevicesPage = () => {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] sm:p-5 transition-colors duration-150">
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg font-heading">
+              <h1 className="font-heading text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg">
                 Connected Devices & Edge Nodes
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#182030] px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:text-slate-300 shadow-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
                 {devices.length} Nodes
               </span>
             </div>

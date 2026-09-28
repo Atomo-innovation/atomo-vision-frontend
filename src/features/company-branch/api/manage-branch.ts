@@ -11,15 +11,12 @@ import { CompanyBranch } from '@/types/api';
 export const getBranches = async (
   companyId: string,
 ): Promise<CompanyBranch[]> => {
-  const response = await api.get<
-    never,
-    CompanyBranch[] | { data?: CompanyBranch[] }
-  >(`/v1/companies/${companyId}/branches`);
-  return Array.isArray(response) ? response : response.data ?? [];
+  const response = await api.get<never, CompanyBranch[]>(`/companies/${companyId}/branches`);
+  return response;
 };
 
 export const getBranch = async (branchId: string): Promise<CompanyBranch> => {
-  return api.get(`/v1/branches/${branchId}`);
+  return api.get(`/branches/${branchId}`);
 };
 
 export const getBranchQueryOptions = (branchId: string) =>
@@ -46,11 +43,11 @@ export const updateBranch = async ({
     device_id?: string;
   };
 }): Promise<CompanyBranch> => {
-  return api.patch(`/v1/branches/${branchId}`, data);
+  return api.patch(`/branches/${branchId}`, data);
 };
 
 export const deleteBranch = async (branchId: string): Promise<void> => {
-  await api.delete(`/v1/branches/${branchId}`);
+  await api.delete(`/branches/${branchId}`);
 };
 
 export const useBranches = (companyId: string) =>

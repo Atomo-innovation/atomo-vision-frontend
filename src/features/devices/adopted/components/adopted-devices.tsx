@@ -1,9 +1,9 @@
-import React, { memo, useCallback } from 'react';
 import { Eye, MoreHorizontal, Trash2 } from 'lucide-react';
+import React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { cn } from '@/utils/cn';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { cn } from '@/utils/cn';
 
 export type DeviceRole = 'standalone' | 'master' | 'slave';
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
@@ -69,7 +69,8 @@ export const AdoptedDevices = ({
     devices.find((device) => device.id === selectedId) ?? null;
 
   const { data: roleStatus } = useDeviceRoleStatus();
-  const isCurrentNodeMaster = (roleStatus?.role || '').toLowerCase().trim() === 'master';
+  const isCurrentNodeMaster =
+    (roleStatus?.role || '').toLowerCase().trim() === 'master';
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
@@ -101,9 +102,14 @@ export const AdoptedDevices = ({
               type="button"
               variant="destructive"
               disabled={!selectedDevice || isMasterDevice(selectedDevice)}
-              title={isMasterDevice(selectedDevice) ? 'Master device cannot be deleted' : undefined}
+              title={
+                isMasterDevice(selectedDevice)
+                  ? 'Master device cannot be deleted'
+                  : undefined
+              }
               onClick={() => {
-                if (selectedDevice && !isMasterDevice(selectedDevice)) onDelete(selectedDevice);
+                if (selectedDevice && !isMasterDevice(selectedDevice))
+                  onDelete(selectedDevice);
               }}
             >
               Delete
@@ -226,7 +232,7 @@ export const AdoptedDevices = ({
         </table>
       </div>
 
-      <footer className="border-t border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#182030]/60 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="border-t border-slate-200 bg-slate-50/60 px-5 py-3 text-xs text-slate-500 dark:border-white/10 dark:bg-[#182030]/60 dark:text-slate-400">
         Showing 1 to {devices.length} of {devices.length} devices
       </footer>
     </section>

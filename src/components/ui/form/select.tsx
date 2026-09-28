@@ -6,7 +6,7 @@ import { cn } from '@/utils/cn';
 
 import { FieldWrapper, FieldWrapperPassThroughProps } from './field-wrapper';
 
-export type SelectProps = React.SelectHTMLAttributes<HTMLSelectElement> &
+type SelectProps = React.SelectHTMLAttributes<HTMLSelectElement> &
   FieldWrapperPassThroughProps & {
     className?: string;
     registration: Partial<UseFormRegisterReturn>;

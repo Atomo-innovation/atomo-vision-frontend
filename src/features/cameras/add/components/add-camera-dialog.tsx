@@ -6,6 +6,7 @@ import {
   AddCameraForm,
   type AddCameraInput,
 } from '@/features/cameras/add/components/add-camera-form';
+import { useModels } from '@/features/models/api/get-models';
 
 type AddCameraDialogProps = {
   open: boolean;
@@ -24,6 +25,7 @@ export const AddCameraDialog = ({
   onClose,
   onSave,
 }: AddCameraDialogProps) => {
+  const { data: models = [], isLoading: isLoadingModels } = useModels();
   useEffect(() => {
     if (!open) return;
 
@@ -88,6 +90,8 @@ export const AddCameraDialog = ({
             initialName={initialName}
             initialCompanyDeviceId={initialCompanyDeviceId}
             devices={devices}
+            models={models}
+            isLoadingModels={isLoadingModels}
             onBack={onClose}
             onSave={onSave}
           />

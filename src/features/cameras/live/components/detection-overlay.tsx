@@ -341,11 +341,8 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         const det = validDets[d];
         const displayRect = mapBoundingBoxToDisplay(det.bbox, viewport);
         if (displayRect.width <= 0 || displayRect.height <= 0) {
-          console.log('[DetectionOverlay] Skipping invalid rect:', displayRect);
           continue;
         }
-
-        console.log('[DetectionOverlay] Processing det:', det, 'Display Rect:', displayRect);
 
         let bestIdx = -1;
         let bestScore = -Infinity;
@@ -421,12 +418,9 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             confidence: det.confidence,
             lastSeen: now,
           });
-          console.log('[DetectionOverlay] Spawning new track:', newId, displayRect);
           matchedTrackIds.add(newId);
         }
       }
-      
-      console.log(`[DetectionOverlay] Frame ${event.frame?.id} processed. Tracked targets count: ${tracked.length}`);
     };
 
     const draw = () => {
@@ -462,17 +456,17 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       if (event !== lastProcessedEventRef.current) {
         const incomingFrameId = event?.frame?.id;
         const lastFrameId = lastProcessedEventRef.current?.frame?.id;
-        
+
         lastProcessedEventRef.current = event;
 
         // Drop out-of-order frames (e.g. if frame 157 arrives after 158).
-        // Only drop if it's slightly older (difference < 1000) to allow for 
+        // Only drop if it's slightly older (difference < 1000) to allow for
         // counter resets if the camera or backend restarts.
-        const isOutOfOrder = 
-          typeof incomingFrameId === 'number' && 
-          typeof lastFrameId === 'number' && 
-          incomingFrameId < lastFrameId && 
-          (lastFrameId - incomingFrameId) < 1000;
+        const isOutOfOrder =
+          typeof incomingFrameId === 'number' &&
+          typeof lastFrameId === 'number' &&
+          incomingFrameId < lastFrameId &&
+          lastFrameId - incomingFrameId < 1000;
 
         if (!isOutOfOrder) {
           // Read exact intrinsic dimensions from the active video stream if available
@@ -481,8 +475,10 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           const actualVideoH = videoElement?.videoHeight || 0;
 
           // If the JSON payload didn't provide dimensions, trust the raw video stream first before falling back to 1920x1080
-          const sourceWidth = actualVideoW > 0 ? actualVideoW : (event?.frame?.width || 1920);
-          const sourceHeight = actualVideoH > 0 ? actualVideoH : (event?.frame?.height || 1080);
+          const sourceWidth =
+            actualVideoW > 0 ? actualVideoW : event?.frame?.width || 1920;
+          const sourceHeight =
+            actualVideoH > 0 ? actualVideoH : event?.frame?.height || 1080;
 
           processIncomingDetections(
             event,

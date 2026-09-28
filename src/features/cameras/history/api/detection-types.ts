@@ -1,12 +1,19 @@
 /**
  * Historical detection events — REST contract for
- * GET /api/v1/detection-events and /api/v1/detection-events/{event_id}.
+ * GET /detection-events and /detection-events/{event_id}.
  */
 
-export type DetectionEventType = string;
+type DetectionEventType = string;
 
-export interface EventDetection {
-  class_id?: number;
+interface EventBoundingBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface EventDetection {
+  class_id: number;
   class_name: string;
   event_type?: string;
   event?: string;

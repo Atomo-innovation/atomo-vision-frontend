@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-export type DeviceRoleStatus = {
+type DeviceRoleStatus = {
   has_role: boolean;
   role: string | null;
   device_name?: string;
@@ -11,14 +11,25 @@ export type DeviceRoleStatus = {
   master_ip?: string | null;
 };
 
-export const getDeviceRoleStatus = (): Promise<DeviceRoleStatus> => {
-  return api.get('/v1/device-role/role/status');
+export const getDeviceRoleStatus = async (): Promise<DeviceRoleStatus> => {
+  try {
+    return await api.get('/device-role/role/status');
+  } catch (error: any) {
+    const status = error?.response?.status;
+    if ((status && status >= 500) || error.code === 'ERR_NETWORK') {
+      return {
+        has_role: false,
+        role: 'standalone',
+      };
+    }
+    throw error;
+  }
 };
 
 export const useDeviceRoleStatus = () => {
   return useQuery({
     queryKey: ['device-role-status'],
     queryFn: getDeviceRoleStatus,
-    refetchInterval: 5000,
+    staleTime: Infinity,
   });
 };

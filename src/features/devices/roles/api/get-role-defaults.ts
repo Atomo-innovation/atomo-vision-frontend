@@ -12,7 +12,7 @@ export type DeviceRoleDefaults = {
 export const getDeviceRoleDefaults = (
   role: string,
 ): Promise<DeviceRoleDefaults> => {
-  return api.get(`/v1/device-role/role/defaults/${role}`);
+  return api.get(`/device-role/role/defaults/${role}`);
 };
 
 export const useDeviceRoleDefaults = (role: string) => {

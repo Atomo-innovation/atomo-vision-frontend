@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
@@ -12,11 +13,12 @@ import { useAssignDeviceRole } from '../api/assign-device-role';
 import { useDiscoverMasters } from '../api/discover-masters';
 import { getDeviceRoleDefaults } from '../api/get-role-defaults';
 import { useDeviceRoleStatus } from '../api/get-role-status';
-import { useResetDeviceRole } from '../api/reset-device-role';
 
 export const DeviceRoleSelect = () => {
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
+  const [isInitializing, setIsInitializing] = useState(false);
+  const [joiningMasterIp, setJoiningMasterIp] = useState<string | null>(null);
 
   const { data: roleStatus, isLoading: isLoadingStatus } =
     useDeviceRoleStatus();
@@ -27,56 +29,48 @@ export const DeviceRoleSelect = () => {
     useDiscoverMasters(shouldDiscover);
 
   const assignRoleMutation = useAssignDeviceRole();
-  const resetRoleMutation = useResetDeviceRole();
   const joinMasterMutation = useJoinMaster();
 
   // If a role is already assigned
+  useEffect(() => {
+    if (roleStatus?.has_role) {
+      if (roleStatus.role !== 'master') {
+        completeSetupStep('device-role', {
+          deviceRole: { roleSelected: true },
+        });
+        navigate(paths.setup.device.getHref(), { replace: true });
+      }
+    }
+  }, [roleStatus, navigate]);
+
   if (isLoadingStatus) return <SetupWizardSkeleton />;
 
-  if (roleStatus?.has_role) {
+  if (roleStatus?.has_role && roleStatus.role === 'master') {
     return (
       <div className="flex flex-col gap-6">
-        <div className="rounded-md border border-green-200 bg-green-50 p-4 text-green-800">
-          <p className="mb-1 font-semibold">Role Initialized</p>
-          <p className="text-sm">
-            This device is currently operating as:{' '}
-            <strong>{roleStatus.role}</strong>
-          </p>
-        </div>
-        <div className="flex justify-end gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Are you sure you want to reset the device role?',
-                )
-              ) {
-                resetRoleMutation.mutate(undefined, {
-                  onSuccess: () => {
-                    addNotification({
-                      type: 'success',
-                      title: 'Role Reset',
-                      message: 'The device role has been cleared.',
-                    });
-                  },
-                });
-              }
-            }}
-            disabled={resetRoleMutation.isPending}
-          >
-            {resetRoleMutation.isPending ? 'Resetting...' : 'Reset Role'}
-          </Button>
+        <div className="flex flex-col items-center gap-4 rounded-md border bg-slate-50 p-6">
+          <div className="text-center">
+            <h3 className="text-lg font-semibold text-slate-800">
+              Master Device Detected
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              This system is already configured as a Master.
+            </p>
+          </div>
           <Button
             onClick={() => {
               completeSetupStep('device-role', {
                 deviceRole: { roleSelected: true },
               });
-              navigate(paths.setup.device.getHref());
+              completeSetupStep('device', {
+                deviceRole: { roleSelected: true },
+                device: { deviceRole: 'master', deviceId: 'synced-from-api' },
+              });
+              navigate(paths.setup.login.getHref(), { replace: true });
             }}
+            className="w-full sm:w-auto"
           >
-            Continue
+            Next
           </Button>
         </div>
       </div>
@@ -104,21 +98,29 @@ export const DeviceRoleSelect = () => {
   const hasMaster = masters && masters.length > 0;
 
   const handleInitMaster = async () => {
+    if (isInitializing) return;
+    setIsInitializing(true);
     try {
       const defaults = await getDeviceRoleDefaults('master');
       assignRoleMutation.mutate(
         { dns: defaults.dns, role: 'master' },
         {
           onSuccess: () => {
+            completeSetupStep('device-role', {
+              deviceRole: { roleSelected: true },
+            });
             addNotification({
               type: 'success',
               title: 'Master Initialized',
               message: 'Device is now the Master.',
             });
+            navigate(paths.setup.login.getHref(), { replace: true });
           },
+          onSettled: () => setIsInitializing(false),
         },
       );
     } catch (e) {
+      setIsInitializing(false);
       addNotification({
         type: 'error',
         title: 'Error',
@@ -128,6 +130,8 @@ export const DeviceRoleSelect = () => {
   };
 
   const handleJoinMaster = async (masterIp: string) => {
+    if (joiningMasterIp) return;
+    setJoiningMasterIp(masterIp);
     try {
       const defaults = await getDeviceRoleDefaults('slave');
 
@@ -153,15 +157,21 @@ export const DeviceRoleSelect = () => {
         },
         {
           onSuccess: () => {
+            completeSetupStep('device-role', {
+              deviceRole: { roleSelected: true },
+            });
             addNotification({
               type: 'success',
               title: 'Joined Master',
               message: 'Successfully joined the master device.',
             });
+            navigate(paths.setup.device.getHref(), { replace: true });
           },
+          onSettled: () => setJoiningMasterIp(null),
         },
       );
     } catch (e) {
+      setJoiningMasterIp(null);
       addNotification({
         type: 'error',
         title: 'Error',
@@ -193,12 +203,10 @@ export const DeviceRoleSelect = () => {
             </Button>
             <Button
               onClick={handleInitMaster}
-              disabled={assignRoleMutation.isPending}
+              disabled={isInitializing}
               className="w-full sm:w-auto"
             >
-              {assignRoleMutation.isPending
-                ? 'Initializing...'
-                : 'Initialize as Master'}
+              {isInitializing ? 'Initializing...' : 'Initialize as Master'}
             </Button>
           </div>
         </div>
@@ -222,12 +230,10 @@ export const DeviceRoleSelect = () => {
                 </div>
                 <Button
                   onClick={() => handleJoinMaster(master.ip)}
-                  disabled={
-                    joinMasterMutation.isPending || assignRoleMutation.isPending
-                  }
+                  disabled={joiningMasterIp === master.ip}
                   size="sm"
                 >
-                  {joinMasterMutation.isPending ? 'Joining...' : 'Join Master'}
+                  {joiningMasterIp === master.ip ? 'Joining...' : 'Join Master'}
                 </Button>
               </div>
             ))}

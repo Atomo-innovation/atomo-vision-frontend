@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api-client';
 
-export type AssignDeviceRoleInput = {
+type AssignDeviceRoleInput = {
   dns: string;
   role: string;
   device_name?: string;
@@ -14,7 +14,7 @@ export type AssignDeviceRoleInput = {
 export const assignDeviceRole = (
   input: AssignDeviceRoleInput,
 ): Promise<any> => {
-  return api.post(`/v1/device-role/role`, input);
+  return api.post(`/device-role/role`, input);
 };
 
 export const useAssignDeviceRole = () => {

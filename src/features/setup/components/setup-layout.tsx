@@ -41,10 +41,10 @@ export const SetupLayout = ({
       <Head title={title} />
 
       {/* Full-page background (matching current canvas #f1f5f9 / #080c14) */}
-      <div className="min-h-screen bg-slate-100 dark:bg-[#080c14] text-slate-900 dark:text-slate-100 transition-colors duration-150">
+      <div className="min-h-screen bg-slate-100 text-slate-900 transition-colors duration-150 dark:bg-[#080c14] dark:text-slate-100">
         {/* Top header with the progress stepper */}
         {!hideStepper && (
-          <header className="border-b border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111724] shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-colors duration-150">
+          <header className="border-b border-slate-200/80 bg-white shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724]">
             <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
               <SetupStepper currentStep={currentStep} />
             </div>
@@ -65,7 +65,7 @@ export const SetupLayout = ({
           </h1>
 
           {/* Elevated white card */}
-          <div className="mt-6 rounded-2xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#111724] p-6 shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] sm:p-8 transition-colors duration-150">
+          <div className="mt-6 rounded-2xl border border-slate-200/85 bg-white p-6 shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] sm:p-8">
             {children}
           </div>
         </main>

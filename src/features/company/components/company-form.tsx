@@ -1,13 +1,11 @@
 /**
  * Company registration form — setup wizard step 2.
- * Submits to POST /v1/companies, then saves company_id in setup state.
+ * Submits to POST /companies, then saves company_id in setup state.
  * Form always starts empty (no older values shown when revisiting).
  */
 
 import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
-import { useEffect, useRef } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
@@ -16,7 +14,6 @@ import { FieldWrapper } from '@/components/ui/form/field-wrapper';
 import { useNotifications } from '@/components/ui/notifications';
 import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import {
-  useCompanies,
   useCompany,
   useUpdateCompany,
 } from '@/features/company/api/manage-company';
@@ -24,6 +21,7 @@ import { useRegisterCompany } from '@/features/company/api/register-company';
 import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
+import { useMasterCompany, useMasterConfig } from '@/features/devices/roles/api/master-sync-api';
 import { Company } from '@/types/api';
 
 const companySchema = z.object({
@@ -83,62 +81,46 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
   const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
   const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
 
-  const { data: masters, isLoading: isLoadingMasters } = useDiscoverMasters(isSlave);
+  const { data: masters, isLoading: isLoadingMasters } =
+    useDiscoverMasters(isSlave);
   const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
 
-  const masterDeviceName = roleStatus?.device_name || (masters && masters.length > 0 ? masters[0].device_name : null);
+  const masterDeviceName =
+    roleStatus?.device_name ||
+    (masters && masters.length > 0 ? masters[0].device_name : null);
 
-  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useQuery({
-    queryKey: ['master-config', masterIp, masterDeviceName],
-    queryFn: async () => {
-      const res = await axios.get(
-        `http://${masterIp}:8000/v1/devices/by-name/${masterDeviceName}/config`,
-      );
-      return res.data;
-    },
-    enabled: isSlave && !!masterIp && !!masterDeviceName,
-    refetchInterval: isSlave ? 3000 : false,
-  });
+  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useMasterConfig(
+    masterIp,
+    masterDeviceName,
+    isSlave
+  );
 
   const masterCompanyId = masterConfig?.company_id;
 
-  const { data: exactMasterCompany, isLoading: isLoadingExactMasterCompany } = useQuery({
-    queryKey: ['exact-master-company', masterIp, masterCompanyId],
-    queryFn: async () => {
-      const res = await axios.get(`http://${masterIp}:8000/v1/companies/${masterCompanyId}`);
-      return (res.data?.data || res.data) as Company;
-    },
-    enabled: isSlave && !!masterIp && !!masterCompanyId,
-    refetchInterval: isSlave ? 3000 : false,
-  });
-
-  const { data: companies, isLoading: isLoadingCompanies } = useCompanies();
-  const existingCompany = companies?.[0];
+  const { data: exactMasterCompany, isLoading: isLoadingExactMasterCompany } = useMasterCompany(
+    masterIp,
+    masterCompanyId,
+    isSlave
+  );
 
   const setupState = readSetupState();
-  let companyId = setupState.company?.companyId || (existingCompany ? String(existingCompany.company_id) : '');
-  const deviceId = setupState.device?.deviceId;
+  const companyId = setupState.company?.companyId || '';
+  const deviceId = setupState.device?.deviceId || '';
 
   const { data: localCompanyData, isLoading: isLoadingCompany } = useCompany(
     !isSlave && companyId ? companyId : '',
   );
 
-  const displayedCompany = isSlave ? exactMasterCompany : (localCompanyData || existingCompany);
+  const displayedCompany = isSlave ? exactMasterCompany : localCompanyData;
 
   const updateCompany = useUpdateCompany();
 
   const registerCompany = useRegisterCompany({
     mutationConfig: {
-      onSuccess: (company, variables) => {
+      onSuccess: (company) => {
         completeSetupStep('company', {
           company: {
             companyId: String(company.company_id),
-            companyName: variables.companyName,
-            companyDescription: variables.companyDescription,
-            contactPersonName: variables.contactPersonName,
-            contactPersonDesignation: variables.contactPersonDesignation,
-            contactPersonEmail: variables.contactPersonEmail,
-            contactPersonMobile: variables.contactPersonMobile,
           },
         });
 
@@ -155,8 +137,10 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
 
   if (
     isLoadingRole ||
-    isLoadingCompanies ||
-    (isSlave && (isLoadingMasters || isLoadingMasterConfig || isLoadingExactMasterCompany)) ||
+    (isSlave &&
+      (isLoadingMasters ||
+        isLoadingMasterConfig ||
+        isLoadingExactMasterCompany)) ||
     (!isSlave && companyId && isLoadingCompany)
   ) {
     return <SettingsFormSkeleton fields={5} />;
@@ -177,32 +161,20 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
             completeSetupStep('company', {
               company: {
                 companyId: String(displayedCompany?.company_id || ''),
-                companyName: displayedCompany?.company_name || '',
-                companyDescription: displayedCompany?.company_description || '',
-                contactPersonName: displayedCompany?.contact_person_name || '',
-                contactPersonDesignation:
-                  displayedCompany?.contact_person_designation || '',
-                contactPersonEmail:
-                  displayedCompany?.contact_person_email || '',
-                contactPersonMobile:
-                  displayedCompany?.contact_person_mobile_no || '',
               },
             });
             onSuccess();
             return;
           }
 
-          const targetCompanyId = companyId || (displayedCompany ? String(displayedCompany.company_id) : '');
           const isSameCompany =
-            Boolean(targetCompanyId) &&
-            (values.companyName === displayedCompany?.company_name ||
-              values.companyName === setupState.company?.companyName ||
-              values.companyName === existingCompany?.company_name);
+            Boolean(companyId) &&
+            (values.companyName === displayedCompany?.company_name);
 
-          if (targetCompanyId && isSameCompany) {
+          if (companyId && isSameCompany) {
             updateCompany.mutate(
               {
-                companyId: targetCompanyId,
+                companyId: companyId,
                 data: {
                   company_name: values.companyName,
                   company_description: values.companyDescription,
@@ -217,13 +189,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 onSuccess: (company) => {
                   completeSetupStep('company', {
                     company: {
-                      companyId: String(company.company_id || targetCompanyId),
-                      companyName: values.companyName,
-                      companyDescription: values.companyDescription,
-                      contactPersonName: values.contactPersonName,
-                      contactPersonDesignation: values.contactPersonDesignation,
-                      contactPersonEmail: values.contactPersonEmail,
-                      contactPersonMobile: values.contactPersonMobile,
+                      companyId: String(company.company_id || companyId),
                     },
                   });
 
@@ -235,6 +201,11 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
 
                   onSuccess();
                 },
+                onError: (err: any) => {
+                  if (err?.response?.status === 404) {
+                    registerCompany.mutate({ ...values, deviceId });
+                  }
+                },
               },
             );
           } else {
@@ -243,14 +214,18 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
         }}
         options={{
           defaultValues: emptyCompany,
-          values: displayedCompany ? {
-            companyName: displayedCompany.company_name,
-            companyDescription: displayedCompany.company_description || '',
-            contactPersonName: displayedCompany.contact_person_name || '',
-            contactPersonDesignation: displayedCompany.contact_person_designation || '',
-            contactPersonEmail: displayedCompany.contact_person_email || '',
-            contactPersonMobile: displayedCompany.contact_person_mobile_no || '',
-          } : undefined,
+          values: displayedCompany
+            ? {
+              companyName: displayedCompany.company_name,
+              companyDescription: displayedCompany.company_description || '',
+              contactPersonName: displayedCompany.contact_person_name || '',
+              contactPersonDesignation:
+                displayedCompany.contact_person_designation || '',
+              contactPersonEmail: displayedCompany.contact_person_email || '',
+              contactPersonMobile:
+                displayedCompany.contact_person_mobile_no || '',
+            }
+            : undefined,
         }}
       >
         {({ register, formState }) => {

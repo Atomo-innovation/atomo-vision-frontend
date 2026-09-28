@@ -1,5 +1,5 @@
 /**
- * Branch registration API — POST /v1/companies/{company_id}/branches
+ * Branch registration API — POST /companies/{company_id}/branches
  *
  * Needs companyId from the company step → returns CompanyBranchDTO (branch_id).
  */
@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 import { CompanyBranch, CompanyBranchCreatePayload } from '@/types/api';
 
-export type RegisterBranchInput = {
+type RegisterBranchInput = {
   companyId: string;
   branchName: string;
   branchContactPersonName: string;
@@ -36,7 +36,7 @@ export const registerBranch = async (
   data: RegisterBranchInput,
 ): Promise<CompanyBranch> => {
   const branch = await api.post<CompanyBranchCreatePayload, CompanyBranch>(
-    `/v1/companies/${data.companyId}/branches`,
+    `/companies/${data.companyId}/branches`,
     toCreatePayload(data),
   );
 

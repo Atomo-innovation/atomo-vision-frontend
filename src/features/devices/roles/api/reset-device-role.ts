@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 
 export const resetDeviceRole = (): Promise<any> => {
-  return api.post(`/v1/device-role/role/reset`);
+  return api.post(`/device-role/role/reset`);
 };
 
 export const useResetDeviceRole = () => {

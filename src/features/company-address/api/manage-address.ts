@@ -6,7 +6,7 @@ import { CompanyAddress } from '@/types/api';
 export const getAddress = async (
   addressId: string,
 ): Promise<CompanyAddress> => {
-  return api.get(`/v1/addresses/${addressId}`);
+  return api.get(`/addresses/${addressId}`);
 };
 
 export const updateAddress = async ({
@@ -16,11 +16,11 @@ export const updateAddress = async ({
   addressId: string;
   data: Partial<CompanyAddress>;
 }): Promise<CompanyAddress> => {
-  return api.patch(`/v1/addresses/${addressId}`, data);
+  return api.patch(`/addresses/${addressId}`, data);
 };
 
 export const deleteAddress = async (addressId: string): Promise<void> => {
-  await api.delete(`/v1/addresses/${addressId}`);
+  await api.delete(`/addresses/${addressId}`);
 };
 
 export const useAddress = (addressId: string) =>

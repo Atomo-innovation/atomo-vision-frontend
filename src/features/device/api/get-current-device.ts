@@ -8,7 +8,7 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { ApiResponse } from '@/types/api';
 
-export type CurrentDevice = {
+type CurrentDevice = {
   id: string;
   name: string;
   ip: string;
@@ -43,7 +43,7 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
 
 export const getCurrentDevice = async (): Promise<CurrentDevice> => {
   const response = await api.get<never, ApiResponse<CurrentDeviceDto>>(
-    '/v1/devices/current',
+    '/devices/current',
   );
 
   if (!response.data?.device_id) {

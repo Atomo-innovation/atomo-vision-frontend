@@ -18,8 +18,8 @@ import {
   type AdoptedDevice,
   isMasterDevice,
 } from '@/features/devices/adopted/components/adopted-devices';
-import { cn } from '@/utils/cn';
 import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { cn } from '@/utils/cn';
 
 type DrawerTab = 'overview' | 'settings' | 'plugins';
 
@@ -86,7 +86,8 @@ export const DeviceDetailsDrawer = ({
   const [branchId, setBranchId] = useState(device?.branchId ?? '');
 
   const { data: roleStatus } = useDeviceRoleStatus();
-  const isCurrentNodeMaster = (roleStatus?.role || '').toLowerCase().trim() === 'master';
+  const isCurrentNodeMaster =
+    (roleStatus?.role || '').toLowerCase().trim() === 'master';
 
   useEffect(() => {
     if (!open || !device) return;

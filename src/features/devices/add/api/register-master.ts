@@ -19,7 +19,7 @@ export type RegisterMasterResult = {
 export const registerMaster = async (
   data: RegisterMasterInput,
 ): Promise<RegisterMasterResult> => {
-  return api.post('/v1/devices/register-master', {
+  return api.post('/devices/register-master', {
     role: 'master',
     name: data.name.trim(),
     ip: data.ip.trim(),

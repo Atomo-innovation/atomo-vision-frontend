@@ -32,7 +32,6 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
   const localRole = setupState.device?.deviceRole;
   const isSlave = roleStatus?.role === 'slave' || localRole === 'slave';
 
-
   type StepMeta = {
     step: number;
     key: string;
@@ -40,7 +39,7 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
     path: string;
   };
 
-  let activeSteps: StepMeta[] = SETUP_STEPS.map(s => ({
+  let activeSteps: StepMeta[] = SETUP_STEPS.map((s) => ({
     step: s.step as SetupStepNumber,
     key: s.key,
     label: s.label,
@@ -119,11 +118,11 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
                 className={cn(
                   'relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200',
                   isCompleted &&
-                  'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
+                    'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
                   isActive &&
-                  'bg-[#1b55f5] text-white ring-4 ring-[#1b55f5]/20 shadow-[0_1px_3px_0_rgba(27,85,245,0.25)]',
+                    'bg-[#1b55f5] text-white ring-4 ring-[#1b55f5]/20 shadow-[0_1px_3px_0_rgba(27,85,245,0.25)]',
                   isUpcoming &&
-                  'border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
+                    'border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
                 )}
                 aria-current={isActive ? 'step' : undefined}
               >
@@ -145,9 +144,9 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
                   'mt-2 max-w-[7rem] truncate text-center text-xs leading-tight sm:max-w-none',
                   isActive && 'font-bold text-slate-900 dark:text-slate-100',
                   isCompleted &&
-                  'font-semibold text-slate-600 dark:text-slate-400',
+                    'font-semibold text-slate-600 dark:text-slate-400',
                   isUpcoming &&
-                  'font-medium text-slate-400 dark:text-slate-500',
+                    'font-medium text-slate-400 dark:text-slate-500',
                 )}
               >
                 {label}

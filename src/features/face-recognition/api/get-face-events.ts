@@ -18,8 +18,8 @@ export type FaceClusterRebuildResult = {
   similarity_threshold: number;
 };
 
-const CLUSTERS_ENDPOINT = '/v1/person-clusters/directory';
-const REBUILD_ENDPOINT = '/v1/person-clusters/rebuild';
+const CLUSTERS_ENDPOINT = '/person-clusters/directory';
+const REBUILD_ENDPOINT = '/person-clusters/rebuild';
 const REFRESH_MS = 5000;
 
 export const getFaceClusters = async (): Promise<FaceCluster[]> => {
@@ -44,7 +44,7 @@ export const renameFaceCluster = async (
   name: string,
 ): Promise<FaceCluster> => {
   return api.patch<FaceCluster>(
-    `/v1/person-clusters/${encodeURIComponent(clusterId)}`,
+    `/person-clusters/${encodeURIComponent(clusterId)}`,
     { name },
   ) as unknown as FaceCluster;
 };
@@ -79,7 +79,7 @@ export type FaceEvent = {
   attributes?: Record<string, unknown> | null;
 };
 
-const EVENTS_ENDPOINT = '/v1/face-recognition/events';
+const EVENTS_ENDPOINT = '/face-recognition/events';
 
 export const getFaceEvents = async (): Promise<FaceEvent[]> => {
   const response = await api.get<FaceEvent[]>(EVENTS_ENDPOINT, {
@@ -102,13 +102,13 @@ export const getFaceEventMedia = async (
   eventId: string,
 ): Promise<string | null> => {
   const response = await api.get<Array<{ presigned_url?: string | null }>>(
-    `/v1/detection-events/${encodeURIComponent(eventId)}/media`,
+    `/detection-events/${encodeURIComponent(eventId)}/media`,
   );
   return Array.isArray(response) ? response[0]?.presigned_url ?? null : null;
 };
 
 export const clearFaceEvents = async (unknownOnly = false): Promise<number> => {
-  const response = await api.delete<{ deleted: number }>('/v1/face-recognition/events', {
+  const response = await api.delete<{ deleted: number }>('/face-recognition/events', {
     params: { unknown_only: unknownOnly },
   });
   return (response as unknown as { deleted: number })?.deleted ?? 0;
@@ -116,7 +116,7 @@ export const clearFaceEvents = async (unknownOnly = false): Promise<number> => {
 
 export const clearUnknownClusters = async (): Promise<number> => {
   const response = await api.delete<{ deleted: number }>(
-    '/v1/person-clusters/unknown',
+    '/person-clusters/unknown',
   );
   return (response as unknown as { deleted: number })?.deleted ?? 0;
 };
@@ -134,7 +134,7 @@ export const useClearUnknownClusters = () =>
 
 export const deleteFaceCluster = async (clusterId: string): Promise<void> => {
   await api.delete(
-    `/v1/person-clusters/${encodeURIComponent(clusterId)}`,
+    `/person-clusters/${encodeURIComponent(clusterId)}`,
   );
 };
 
@@ -144,7 +144,7 @@ export const useDeleteFaceCluster = () =>
   });
 
 export const deleteFacePhoto = async (photoId: string): Promise<void> => {
-  await api.delete(`/v1/person-photos/${encodeURIComponent(photoId)}`);
+  await api.delete(`/person-photos/${encodeURIComponent(photoId)}`);
 };
 
 export const useDeleteFacePhoto = () =>

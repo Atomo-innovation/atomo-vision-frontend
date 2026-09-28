@@ -28,7 +28,7 @@ import { FieldWrapper, FieldWrapperPassThroughProps } from './field-wrapper';
 // - normal input things (type, placeholder, ...)
 // - label + error
 // - registration (links to form)
-export type InputProps = React.InputHTMLAttributes<HTMLInputElement> &
+type InputProps = React.InputHTMLAttributes<HTMLInputElement> &
   FieldWrapperPassThroughProps & {
     className?: string;
     // Links this box to React Hook Form

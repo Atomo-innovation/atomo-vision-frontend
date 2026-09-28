@@ -11,7 +11,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,10 @@ import {
   type CameraLiveEventKind,
 } from '@/features/cameras/live/api/get-camera-events';
 import { saveCameraSnapshot } from '@/features/cameras/live/api/snapshot-service';
-import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
+import {
+  StreamPlayer,
+  type StreamPlayerRef,
+} from '@/features/cameras/live/components/stream-player';
 import { cn } from '@/utils/cn';
 
 type CameraLivePageProps = {
@@ -46,6 +49,7 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
   const eventsQuery = useCameraEvents({ cameraId: camera.id });
 
   // Stream controls
+  const playerRef = useRef<StreamPlayerRef>(null);
   const qualityProfile: 'High' | 'Low' = 'High';
   const [isMuted, setIsMuted] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -96,6 +100,25 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
   const handleSnapshot = () => {
     setIsFlashing(true);
     setTimeout(() => setIsFlashing(false), 400);
+
+    const capturedDataUrl = playerRef.current?.captureFrame();
+    if (capturedDataUrl) {
+      saveCameraSnapshot({
+        cameraId: camera.id,
+        cameraName: camera.name,
+        room: camera.room,
+        dataUrl: capturedDataUrl,
+        label: 'Live Stream Inspection',
+        confidence: 97.5,
+      });
+
+      addNotification({
+        type: 'success',
+        title: 'Snapshot Saved',
+        message: 'High-res frame archived to Evidence Gallery.',
+      });
+      return;
+    }
 
     const canvas = document.createElement('canvas');
     canvas.width = 1280;
@@ -201,6 +224,7 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
         <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-[#111827] p-4 shadow-xl">
           <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black ring-1 ring-white/10">
             <StreamPlayer
+              ref={playerRef}
               camera={camera}
               quality={qualityProfile}
               protocol="WebRTC"

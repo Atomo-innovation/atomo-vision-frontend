@@ -1,4 +1,4 @@
-import { Edit2, Trash2, Video } from 'lucide-react';
+import { Edit2, Info, Trash2, Video } from 'lucide-react';
 import React, { useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ type CameraTableViewProps = {
   selectedCameraIds: Set<string>;
   onToggleSelectCamera: (id: string) => void;
   onToggleSelectAll: () => void;
+  onInfoCamera: (camera: AdoptedCamera) => void;
   onEditCamera: (camera: AdoptedCamera) => void;
   onDeleteCamera: (camera: AdoptedCamera) => void;
   emptyMessage?: string;
@@ -33,6 +34,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
   selectedCameraIds,
   onToggleSelectCamera,
   onToggleSelectAll,
+  onInfoCamera,
   onEditCamera,
   onDeleteCamera,
   emptyMessage = 'No cameras configured.',
@@ -52,11 +54,11 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
   }, [someSelected]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111724] shadow-sm transition-colors duration-150">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-[#111724]">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[840px] text-left text-xs">
           {/* Table Header */}
-          <thead className="border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#182030]/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-[#182030]/80 dark:text-slate-400">
             <tr>
               <th className="w-12 px-4 py-3.5 text-center">
                 <input
@@ -65,7 +67,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
                   checked={allSelected}
                   onChange={onToggleSelectAll}
                   aria-label="Select all cameras in table"
-                  className="size-4 cursor-pointer rounded-md border-slate-300 dark:border-white/20 bg-white dark:bg-[#0c121e] text-[#1b55f5] transition-colors focus:ring-[#1b55f5] focus:ring-offset-0"
+                  className="size-4 cursor-pointer rounded-md border-slate-300 bg-white text-[#1b55f5] transition-colors focus:ring-[#1b55f5] focus:ring-offset-0 dark:border-white/20 dark:bg-[#0c121e]"
                 />
               </th>
               <th className="px-4 py-3.5">Status</th>
@@ -127,7 +129,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
                         checked={isSelected}
                         onChange={() => onToggleSelectCamera(camera.id)}
                         aria-label={`Select camera ${camera.name}`}
-                        className="size-4 cursor-pointer rounded-md border-slate-300 dark:border-white/20 bg-white dark:bg-[#0c121e] text-[#1b55f5] transition-colors focus:ring-[#1b55f5] focus:ring-offset-0"
+                        className="size-4 cursor-pointer rounded-md border-slate-300 bg-white text-[#1b55f5] transition-colors focus:ring-[#1b55f5] focus:ring-offset-0 dark:border-white/20 dark:bg-[#0c121e]"
                       />
                     </td>
 
@@ -164,7 +166,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
 
                     {/* RTSP / Stream URL */}
                     <td className="px-4 py-3.5">
-                      <span className="rounded-md border border-slate-200/80 dark:border-white/10 bg-slate-100/90 dark:bg-[#0c121e] px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                      <span className="rounded-md border border-slate-200/80 bg-slate-100/90 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-300">
                         {camera.rtspUrl ? (
                           camera.rtspUrl.replace(/:\/\/.*@/, '://***@')
                         ) : (
@@ -193,13 +195,25 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
                     {/* Action Buttons: High-Visibility Tactile Action Pills */}
                     <td className="whitespace-nowrap px-4 py-3.5 pr-6 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        {/* Info Button Pill */}
+                        <button
+                          type="button"
+                          onClick={() => onInfoCamera(camera)}
+                          title={`View ${camera.name} info`}
+                          aria-label={`View ${camera.name} info`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-[#1b55f5] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.98] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300 dark:hover:bg-[#202b40]"
+                        >
+                          <Info className="size-3.5" aria-hidden="true" />
+                          <span>Info</span>
+                        </button>
+
                         {/* Edit Button Pill */}
                         <button
                           type="button"
                           onClick={() => onEditCamera(camera)}
                           title={`Edit ${camera.name}`}
                           aria-label={`Edit ${camera.name}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#182030] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-[#1b55f5] hover:bg-[#1b55f5] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.98]"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-[#1b55f5] hover:bg-[#1b55f5] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] active:scale-[0.98] dark:border-white/10 dark:bg-[#182030] dark:text-slate-300"
                         >
                           <Edit2 className="size-3.5" aria-hidden="true" />
                           <span>Edit</span>
@@ -211,7 +225,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
                           onClick={() => onDeleteCamera(camera)}
                           title={`Delete ${camera.name}`}
                           aria-label={`Delete ${camera.name}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-xs font-semibold text-red-700 dark:text-red-300 transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 active:scale-[0.98]"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-semibold text-red-700 transition-[transform,background-color,border-color,color] duration-150 ease-spring hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 active:scale-[0.98] dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
                         >
                           <Trash2 className="size-3.5" aria-hidden="true" />
                           <span>Delete</span>
@@ -226,7 +240,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
         </table>
       </div>
 
-      <footer className="flex items-center justify-between border-t border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#182030]/60 px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="flex items-center justify-between border-t border-slate-200 bg-slate-50/60 px-5 py-3 text-xs text-slate-500 dark:border-white/10 dark:bg-[#182030]/60 dark:text-slate-400">
         <div>
           Showing{' '}
           <span className="font-semibold text-slate-900 dark:text-slate-100">

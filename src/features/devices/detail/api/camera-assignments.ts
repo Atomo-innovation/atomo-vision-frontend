@@ -13,13 +13,9 @@ import {
   DeviceCameraAssignmentDto,
 } from '@/types/api';
 
-const unwrapList = (
-  response:
-    | DeviceCameraAssignmentDto[]
-    | { data?: DeviceCameraAssignmentDto[] },
-) => (Array.isArray(response) ? response : response.data ?? []);
+const unwrapList = (response: DeviceCameraAssignmentDto[]) => response;
 
-export type AssignmentCameraOption = {
+type AssignmentCameraOption = {
   id: string;
   name: string;
 };
@@ -27,10 +23,8 @@ export type AssignmentCameraOption = {
 export const getCamerasForAssignment = async (): Promise<
   AssignmentCameraOption[]
 > => {
-  const response = await api.get<unknown, CameraDto[] | { data?: CameraDto[] }>(
-    '/v1/cameras',
-  );
-  const list = Array.isArray(response) ? response : response.data ?? [];
+  const response = await api.get<never, CameraDto[]>('/cameras');
+  const list = response;
   return list.map((camera) => ({
     id: String(camera.camera_id),
     name: camera.camera_name,
@@ -40,10 +34,9 @@ export const getCamerasForAssignment = async (): Promise<
 export const getCameraAssignments = async (
   deviceId: string,
 ): Promise<DeviceCameraAssignmentDto[]> => {
-  const response = await api.get<
-    unknown,
-    DeviceCameraAssignmentDto[] | { data?: DeviceCameraAssignmentDto[] }
-  >(`/v1/devices/${deviceId}/camera-assignments`);
+  const response = await api.get<never, DeviceCameraAssignmentDto[]>(
+    `/devices/${deviceId}/camera-assignments`
+  );
   return unwrapList(response);
 };
 
@@ -54,7 +47,7 @@ export const createCameraAssignment = async ({
   deviceId: string;
   data: DeviceCameraAssignmentCreatePayload;
 }): Promise<DeviceCameraAssignmentDto> => {
-  return api.post(`/v1/devices/${deviceId}/camera-assignments`, data);
+  return api.post(`/devices/${deviceId}/camera-assignments`, data);
 };
 
 export const updateCameraAssignment = async ({
@@ -64,13 +57,13 @@ export const updateCameraAssignment = async ({
   assignmentId: string;
   data: { status?: string; confidence_threshold?: number };
 }): Promise<DeviceCameraAssignmentDto> => {
-  return api.patch(`/v1/camera-assignments/${assignmentId}`, data);
+  return api.patch(`/camera-assignments/${assignmentId}`, data);
 };
 
 export const deleteCameraAssignment = async (
   assignmentId: string,
 ): Promise<void> => {
-  await api.delete(`/v1/camera-assignments/${assignmentId}`);
+  await api.delete(`/camera-assignments/${assignmentId}`);
 };
 
 export const getCameraAssignmentsQueryOptions = (deviceId: string) =>

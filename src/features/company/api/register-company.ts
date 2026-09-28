@@ -1,5 +1,5 @@
 /**
- * Company registration API — POST /v1/companies
+ * Company registration API — POST /companies
  *
  * Takes form values → creates company → returns CompanyDTO (company_id).
  */
@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 import { Company, CompanyCreatePayload } from '@/types/api';
 
-export type RegisterCompanyInput = {
+type RegisterCompanyInput = {
   companyName: string;
   companyDescription: string;
   contactPersonName: string;
@@ -34,7 +34,7 @@ export const registerCompany = async (
   data: RegisterCompanyInput,
 ): Promise<Company> => {
   const company = await api.post<CompanyCreatePayload, Company>(
-    '/v1/companies',
+    '/companies',
     toCreatePayload(data),
   );
 
