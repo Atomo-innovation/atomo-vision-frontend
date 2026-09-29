@@ -68,23 +68,22 @@ export const useRebuildFaceClusters = () =>
 export type FaceEvent = {
   event_id: string;
   occurred_at: string;
-  camera_name?: string | null;
-  device_name?: string | null;
-  branch_name?: string | null;
-  zone_name?: string | null;
+  object_id: string;
   confidence?: number | string | null;
-  event_type?: string | null;
-  class_name?: string | null;
-  object_id?: string;
-  attributes?: Record<string, unknown> | null;
+  person_cluster_id: string;
+  person_name: string;
+  known: boolean;
+  camera_name?: string | null;
+  camera_location?: string | null;
+  branch_name?: string | null;
+  company_name?: string | null;
+  zone_name?: string | null;
 };
 
-const EVENTS_ENDPOINT = '/face-recognition/events';
+const EVENTS_ENDPOINT = '/face-recognition/presence';
 
 export const getFaceEvents = async (): Promise<FaceEvent[]> => {
-  const response = await api.get<FaceEvent[]>(EVENTS_ENDPOINT, {
-    params: { page_size: 50, page_number: 1 },
-  });
+  const response = await api.get<FaceEvent[]>(EVENTS_ENDPOINT);
   return Array.isArray(response) ? response : [];
 };
 
