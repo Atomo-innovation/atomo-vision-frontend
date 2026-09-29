@@ -6,6 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 
+import { useState } from 'react';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
@@ -18,48 +19,12 @@ import {
   useUpdateCompany,
 } from '@/features/company/api/manage-company';
 import { useRegisterCompany } from '@/features/company/api/register-company';
-import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
 import { useMasterCompany, useMasterConfig } from '@/features/devices/roles/api/master-sync-api';
+import { getErrorMessage } from '@/utils/error-handlers';
 import { Company } from '@/types/api';
 
-const companySchema = z.object({
-  companyName: z
-    .string()
-    .trim()
-    .min(3, 'Must be at least 3 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  companyDescription: z
-    .string()
-    .trim()
-    .min(1, 'Required')
-    .max(256, 'Must be at most 256 characters'),
-  contactPersonName: z
-    .string()
-    .trim()
-    .min(3, 'Must be at least 3 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  contactPersonDesignation: z
-    .string()
-    .trim()
-    .min(2, 'Must be at least 2 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  contactPersonEmail: z
-    .string()
-    .trim()
-    .min(1, 'Required')
-    .email('Invalid email'),
-  contactPersonMobile: z
-    .string()
-    .trim()
-    .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
-});
-
-type CompanyFormInput = z.infer<typeof companySchema>;
+import { companySchema, type CompanyFormInput } from '@/utils/validations';
 
 const emptyCompany: CompanyFormInput = {
   companyName: '',
@@ -70,6 +35,31 @@ const emptyCompany: CompanyFormInput = {
   contactPersonMobile: '',
 };
 
+type FieldConfig<T> = {
+  name: T;
+  label: string;
+  type?: string;
+  autoComplete?: string;
+  inputMode?: 'text' | 'none' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search';
+  maxLength?: number;
+  placeholder?: string;
+};
+
+const CONTACT_FIELDS: FieldConfig<keyof CompanyFormInput>[] = [
+  { name: 'contactPersonName', label: 'Contact Person Name *' },
+  { name: 'contactPersonDesignation', label: 'Contact Person Designation *' },
+  { name: 'contactPersonEmail', label: 'Contact Person Email *', type: 'email', autoComplete: 'email' },
+  { 
+    name: 'contactPersonMobile', 
+    label: 'Contact Person Mobile No. *', 
+    type: 'tel', 
+    autoComplete: 'tel', 
+    inputMode: 'numeric', 
+    maxLength: 10, 
+    placeholder: '10 digits' 
+  },
+];
+
 type CompanyFormProps = {
   onBack: () => void;
   onSuccess: () => void;
@@ -78,40 +68,16 @@ type CompanyFormProps = {
 export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
   const { addNotification } = useNotifications();
 
-  const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
-
-  const { data: masters, isLoading: isLoadingMasters } =
-    useDiscoverMasters(isSlave);
-  const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
-
-  const masterDeviceName =
-    roleStatus?.device_name ||
-    (masters && masters.length > 0 ? masters[0].device_name : null);
-
-  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useMasterConfig(
-    masterIp,
-    masterDeviceName,
-    isSlave
-  );
-
-  const masterCompanyId = masterConfig?.company_id;
-
-  const { data: exactMasterCompany, isLoading: isLoadingExactMasterCompany } = useMasterCompany(
-    masterIp,
-    masterCompanyId,
-    isSlave
-  );
-
   const setupState = readSetupState();
   const companyId = setupState.company?.companyId || '';
-  const deviceId = setupState.device?.deviceId || '';
+  const hasExistingData = Boolean(companyId && companyId !== 'synced-from-api');
+  const [isEditing, setIsEditing] = useState(!hasExistingData);
 
   const { data: localCompanyData, isLoading: isLoadingCompany } = useCompany(
-    !isSlave && companyId ? companyId : '',
+    companyId && companyId !== 'synced-from-api' ? companyId : '',
   );
 
-  const displayedCompany = isSlave ? exactMasterCompany : localCompanyData;
+  const displayedCompany = localCompanyData;
 
   const updateCompany = useUpdateCompany();
 
@@ -135,14 +101,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     },
   });
 
-  if (
-    isLoadingRole ||
-    (isSlave &&
-      (isLoadingMasters ||
-        isLoadingMasterConfig ||
-        isLoadingExactMasterCompany)) ||
-    (!isSlave && companyId && isLoadingCompany)
-  ) {
+  if (companyId && companyId !== 'synced-from-api' && isLoadingCompany) {
     return <SettingsFormSkeleton fields={5} />;
   }
 
@@ -150,28 +109,10 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
 
   return (
     <>
-      <p className="mb-6 text-sm text-slate-600">
-        Enter your company and primary contact details.
-      </p>
-
       <Form
         schema={companySchema}
         onSubmit={(values: CompanyFormInput) => {
-          if (isSlave) {
-            completeSetupStep('company', {
-              company: {
-                companyId: String(displayedCompany?.company_id || ''),
-              },
-            });
-            onSuccess();
-            return;
-          }
-
-          const isSameCompany =
-            Boolean(companyId) &&
-            (values.companyName === displayedCompany?.company_name);
-
-          if (companyId && isSameCompany) {
+          if (hasExistingData) {
             updateCompany.mutate(
               {
                 companyId: companyId,
@@ -182,7 +123,6 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                   contact_person_designation: values.contactPersonDesignation,
                   contact_person_email: values.contactPersonEmail,
                   contact_person_mobile_no: values.contactPersonMobile,
-                  device_id: deviceId,
                 },
               },
               {
@@ -198,18 +138,31 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                     title: 'Company updated',
                     message: 'Company saved successfully.',
                   });
-
-                  onSuccess();
+                  setIsEditing(false);
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {
-                    registerCompany.mutate({ ...values, deviceId });
+                    registerCompany.mutate({ ...values, companyDescription: values.companyDescription || '' });
+                  } else {
+                    addNotification({
+                      type: 'error',
+                      title: 'Update failed',
+                      message: getErrorMessage(err, 'Failed to update company.'),
+                    });
                   }
                 },
               },
             );
           } else {
-            registerCompany.mutate({ ...values, deviceId });
+            registerCompany.mutate({ ...values, companyDescription: values.companyDescription || '' }, {
+              onError: (err: any) => {
+                addNotification({
+                  type: 'error',
+                  title: 'Registration failed',
+                  message: getErrorMessage(err, 'Failed to register company.'),
+                });
+              }
+            });
           }
         }}
         options={{
@@ -230,74 +183,93 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
       >
         {({ register, formState }) => {
           return (
-            <div className="space-y-4">
-              <Input
-                label="Company Name"
-                error={formState.errors['companyName']}
-                registration={register('companyName')}
-                disabled={isSlave}
-              />
-
-              <FieldWrapper
-                label="Company Description"
-                error={formState.errors['companyDescription']}
-              >
-                <textarea
-                  className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={isSlave}
-                  {...register('companyDescription')}
-                />
-              </FieldWrapper>
-
-              <div className="border-t border-slate-100 pt-4">
-                <p className="mb-3 text-sm font-medium text-slate-900">
-                  Contact Person
+            <>
+              <div className="mb-6 flex items-center justify-between">
+                <p className="text-sm text-slate-600">
+                  Enter your company and primary contact details.
                 </p>
-                <div className="space-y-4">
-                  <Input
-                    label="Contact Person Name"
-                    error={formState.errors['contactPersonName']}
-                    registration={register('contactPersonName')}
-                    disabled={isSlave}
-                  />
-                  <Input
-                    label="Contact Person Designation"
-                    error={formState.errors['contactPersonDesignation']}
-                    registration={register('contactPersonDesignation')}
-                    disabled={isSlave}
-                  />
-                  <Input
-                    type="email"
-                    label="Contact Person Email"
-                    error={formState.errors['contactPersonEmail']}
-                    registration={register('contactPersonEmail')}
-                    autoComplete="email"
-                    disabled={isSlave}
-                  />
-                  <Input
-                    type="tel"
-                    label="Contact Person Mobile No."
-                    error={formState.errors['contactPersonMobile']}
-                    registration={register('contactPersonMobile')}
-                    autoComplete="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="10 digits"
-                    disabled={isSlave}
-                  />
-                </div>
+                <p className="text-xs font-medium text-red-500">
+                  * indicates required field
+                </p>
+              </div>
+              <div className="mb-6 flex items-center justify-end">
+                {hasExistingData && !isEditing ? (
+                  <Button type="button" variant="secondary" size="sm" onClick={(e) => { e.preventDefault(); setIsEditing(true); }}>
+                    Edit
+                  </Button>
+                ) : hasExistingData && isEditing ? (
+                  <Button 
+                    type="submit" 
+                    size="sm"
+                    isLoading={isPending}
+                    disabled={!formState.isValid || !formState.isDirty || isPending}
+                  >
+                    {isPending ? 'Updating...' : 'Update'}
+                  </Button>
+                ) : null}
               </div>
 
-              <div className="flex flex-wrap gap-3 pt-2">
+              <div className="space-y-4">
+              <fieldset disabled={!isEditing} className="space-y-4">
+                <Input
+                  label="Company Name *"
+                  error={formState.errors['companyName']}
+                  registration={register('companyName')}
+                />
+
+                <FieldWrapper
+                  label="Company Description"
+                  error={formState.errors['companyDescription']}
+                >
+                  <textarea
+                    className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    {...register('companyDescription')}
+                  />
+                </FieldWrapper>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <p className="mb-3 text-sm font-medium text-slate-900">
+                    Contact Person
+                  </p>
+                  <div className="space-y-4">
+                    {CONTACT_FIELDS.map((field) => (
+                      <Input
+                        key={field.name}
+                        label={field.label}
+                        type={field.type}
+                        error={formState.errors[field.name as keyof CompanyFormInput]}
+                        registration={register(field.name as keyof CompanyFormInput)}
+                        autoComplete={field.autoComplete}
+                        inputMode={field.inputMode}
+                        maxLength={field.maxLength}
+                        placeholder={field.placeholder}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </fieldset>
+
+              <div className="flex items-center justify-between pt-4">
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button type="submit" isLoading={isSlave ? false : isPending}>
-                  Continue
-                </Button>
+                {hasExistingData ? (
+                  <Button type="button" onClick={onSuccess}>
+                    Continue
+                  </Button>
+                ) : (
+                  <Button 
+                    type="submit" 
+                    isLoading={isPending}
+                    disabled={!formState.isValid || isPending}
+                  >
+                    Continue
+                  </Button>
+                )}
               </div>
             </div>
-          );
+          </>
+        );
         }}
       </Form>
     </>

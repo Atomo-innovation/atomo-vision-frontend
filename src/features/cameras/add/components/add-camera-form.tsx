@@ -30,16 +30,7 @@ export type AddCameraInput = {
   selectedModelIds: string[];
 };
 
-const cameraFieldsSchema = z.object({
-  name: z.string().trim().min(1, 'Required'),
-  companyDeviceId: z.string().trim().min(1, 'Select a device'),
-  location: z.string().trim().min(1, 'Required'),
-  zone: z.string().optional(),
-  department: z.string().optional(),
-  cameraGroup: z.string().optional(),
-});
-
-type CameraFields = z.infer<typeof cameraFieldsSchema>;
+import { cameraFieldsSchema, type CameraFields } from '@/utils/validations';
 
 type AddCameraFormProps = {
   initialName?: string;

@@ -2,7 +2,7 @@ import { Eye, MoreHorizontal, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useCurrentDevice } from '@/features/device/api/get-current-device';
 import { cn } from '@/utils/cn';
 
 export type DeviceRole = 'standalone' | 'master' | 'slave';
@@ -68,9 +68,9 @@ export const AdoptedDevices = ({
   const selectedDevice =
     devices.find((device) => device.id === selectedId) ?? null;
 
-  const { data: roleStatus } = useDeviceRoleStatus();
+  const { data: currentDevice } = useCurrentDevice({});
   const isCurrentNodeMaster =
-    (roleStatus?.role || '').toLowerCase().trim() === 'master';
+    (currentDevice?.deviceRole || '').toLowerCase().trim() === 'master';
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white">

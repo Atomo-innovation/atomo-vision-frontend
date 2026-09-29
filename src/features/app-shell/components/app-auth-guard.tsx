@@ -49,10 +49,11 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
         if (setupStatus.current_role === 'master') {
           return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
         }
-        return <Navigate to={paths.setup.login.getHref()} replace />;
+        return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
       }
     }
-    return <Navigate to={paths.setup.login.getHref()} replace />;
+    // Force start of setup wizard for testing API integrations
+    return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
   }
 
   if (!user.data) {

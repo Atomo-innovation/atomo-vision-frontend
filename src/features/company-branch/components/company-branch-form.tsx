@@ -6,6 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 
+import { useState } from 'react';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
@@ -17,43 +18,12 @@ import {
   useUpdateBranch,
 } from '@/features/company-branch/api/manage-branch';
 import { useRegisterBranch } from '@/features/company-branch/api/register-branch';
-import { useDiscoverMasters } from '@/features/devices/roles/api/discover-masters';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { completeSetupStep, readSetupState } from '@/features/setup/config';
 import { useMasterBranch, useMasterConfig } from '@/features/devices/roles/api/master-sync-api';
+import { getErrorMessage } from '@/utils/error-handlers';
 import { CompanyBranch } from '@/types/api';
 
-const branchSchema = z.object({
-  branchName: z
-    .string()
-    .trim()
-    .min(3, 'Must be at least 3 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  branchContactPersonName: z
-    .string()
-    .trim()
-    .min(3, 'Must be at least 3 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  branchContactPersonDesignation: z
-    .string()
-    .trim()
-    .min(2, 'Must be at least 2 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  branchContactPersonEmail: z
-    .string()
-    .trim()
-    .min(1, 'Required')
-    .email('Invalid email'),
-  branchContactPersonPhone: z
-    .string()
-    .trim()
-    .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
-});
-
-type BranchFormInput = z.infer<typeof branchSchema>;
+import { branchSchema, type BranchFormInput } from '@/utils/validations';
 
 const emptyBranch: BranchFormInput = {
   branchName: '',
@@ -62,6 +32,31 @@ const emptyBranch: BranchFormInput = {
   branchContactPersonEmail: '',
   branchContactPersonPhone: '',
 };
+
+type FieldConfig<T> = {
+  name: T;
+  label: string;
+  type?: string;
+  autoComplete?: string;
+  inputMode?: 'text' | 'none' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search';
+  maxLength?: number;
+  placeholder?: string;
+};
+
+const BRANCH_CONTACT_FIELDS: FieldConfig<keyof BranchFormInput>[] = [
+  { name: 'branchContactPersonName', label: 'Contact Person Name *' },
+  { name: 'branchContactPersonDesignation', label: 'Contact Person Designation *' },
+  { name: 'branchContactPersonEmail', label: 'Contact Person Email *', type: 'email', autoComplete: 'email' },
+  { 
+    name: 'branchContactPersonPhone', 
+    label: 'Contact Person Mobile No. *', 
+    type: 'tel', 
+    autoComplete: 'tel', 
+    inputMode: 'numeric', 
+    maxLength: 10, 
+    placeholder: '10 digits' 
+  },
+];
 
 type CompanyBranchFormProps = {
   onBack: () => void;
@@ -73,42 +68,18 @@ export const CompanyBranchForm = ({
   onSuccess,
 }: CompanyBranchFormProps) => {
   const { addNotification } = useNotifications();
-  const { data: roleStatus, isLoading: isLoadingRole } = useDeviceRoleStatus();
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
 
   const setup = readSetupState();
   const companyId = setup.company?.companyId || '';
-  const deviceId = setup.device?.deviceId || '';
   const branchId = setup.companyBranch?.branchId || '';
-
-  const { data: masters, isLoading: isLoadingMasters } =
-    useDiscoverMasters(isSlave);
-  const masterIp = roleStatus?.master_ip || masters?.[0]?.ip;
-  const masterDeviceName =
-    roleStatus?.device_name ||
-    (masters && masters.length > 0 ? masters[0].device_name : null);
-
-  const { data: masterConfig, isLoading: isLoadingMasterConfig } = useMasterConfig(
-    masterIp,
-    masterDeviceName,
-    isSlave
-  );
-
-  const masterBranchId = masterConfig?.branch_id;
-
-  const { data: exactMasterBranch, isLoading: isLoadingExactMasterBranch } = useMasterBranch(
-    masterIp,
-    masterBranchId,
-    isSlave
-  );
+  const hasExistingData = Boolean(branchId && branchId !== 'synced-from-api');
+  const [isEditing, setIsEditing] = useState(!hasExistingData);
 
   const { data: localBranchData, isLoading: isLoadingBranch } = useBranch(
-    !isSlave && branchId ? branchId : '',
+    branchId && branchId !== 'synced-from-api' ? branchId : '',
   );
 
-  const displayedBranch = isSlave
-    ? exactMasterBranch
-    : localBranchData;
+  const displayedBranch = localBranchData;
 
   const updateBranch = useUpdateBranch();
 
@@ -135,14 +106,7 @@ export const CompanyBranchForm = ({
     },
   });
 
-  if (
-    isLoadingRole ||
-    (isSlave &&
-      (isLoadingMasters ||
-        isLoadingMasterConfig ||
-        isLoadingExactMasterBranch)) ||
-    (!isSlave && branchId && isLoadingBranch)
-  ) {
+  if (branchId && branchId !== 'synced-from-api' && isLoadingBranch) {
     return <SettingsFormSkeleton fields={5} />;
   }
 
@@ -155,10 +119,6 @@ export const CompanyBranchForm = ({
 
   return (
     <>
-      <p className="mb-6 text-sm text-slate-600">
-        Add a branch for the company.
-      </p>
-
       <Form
         schema={branchSchema}
         onSubmit={(values: BranchFormInput) => {
@@ -172,22 +132,7 @@ export const CompanyBranchForm = ({
             return;
           }
 
-          if (isSlave) {
-            completeSetupStep('branch', {
-              companyBranch: {
-                branchId: String(displayedBranch?.branch_id || ''),
-                companyId: companyId,
-              },
-            });
-            onSuccess();
-            return;
-          }
-
-          const isSameBranch =
-            Boolean(branchId) &&
-            (values.branchName === displayedBranch?.branch_name);
-
-          if (branchId && isSameBranch) {
+          if (hasExistingData) {
             updateBranch.mutate(
               {
                 branchId: branchId,
@@ -199,7 +144,6 @@ export const CompanyBranchForm = ({
                     values.branchContactPersonPhone,
                   branch_contact_person_designation:
                     values.branchContactPersonDesignation,
-                  device_id: deviceId,
                 },
               },
               {
@@ -216,15 +160,19 @@ export const CompanyBranchForm = ({
                     title: 'Branch updated',
                     message: 'Branch updated successfully.',
                   });
-
-                  onSuccess();
+                  setIsEditing(false);
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {
                     registerBranch.mutate({
                       companyId: companyId,
-                      deviceId,
                       ...values,
+                    });
+                  } else {
+                    addNotification({
+                      type: 'error',
+                      title: 'Update failed',
+                      message: getErrorMessage(err, 'Failed to update branch.'),
                     });
                   }
                 },
@@ -233,8 +181,15 @@ export const CompanyBranchForm = ({
           } else {
             registerBranch.mutate({
               companyId: companyId,
-              deviceId,
               ...values,
+            }, {
+              onError: (err: any) => {
+                addNotification({
+                  type: 'error',
+                  title: 'Registration failed',
+                  message: getErrorMessage(err, 'Failed to register branch.'),
+                });
+              }
             });
           }
         }}
@@ -257,63 +212,83 @@ export const CompanyBranchForm = ({
       >
         {({ register, formState }) => {
           return (
-            <div className="space-y-4">
-              <Input
-                label="Branch Name"
-                error={formState.errors['branchName']}
-                registration={register('branchName')}
-                disabled={isSlave}
-              />
-
-              <div className="border-t border-slate-100 pt-4">
-                <p className="mb-3 text-sm font-medium text-slate-900">
-                  Branch Contact Person
+            <>
+              <div className="mb-6 flex items-center justify-between">
+                <p className="text-sm text-slate-600">
+                  Add a branch for the company.
                 </p>
-                <div className="space-y-4">
-                  <Input
-                    label="Contact Person Name"
-                    error={formState.errors['branchContactPersonName']}
-                    registration={register('branchContactPersonName')}
-                    disabled={isSlave}
-                  />
-                  <Input
-                    label="Contact Person Designation"
-                    error={formState.errors['branchContactPersonDesignation']}
-                    registration={register('branchContactPersonDesignation')}
-                    disabled={isSlave}
-                  />
-                  <Input
-                    type="email"
-                    label="Contact Person Email"
-                    error={formState.errors['branchContactPersonEmail']}
-                    registration={register('branchContactPersonEmail')}
-                    autoComplete="email"
-                    disabled={isSlave}
-                  />
-                  <Input
-                    type="tel"
-                    label="Contact Person Mobile No."
-                    error={formState.errors['branchContactPersonPhone']}
-                    registration={register('branchContactPersonPhone')}
-                    autoComplete="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="10 digits"
-                    disabled={isSlave}
-                  />
-                </div>
+                <p className="text-xs font-medium text-red-500">
+                  * indicates required field
+                </p>
+              </div>
+              <div className="mb-6 flex items-center justify-end">
+                {hasExistingData && !isEditing ? (
+                  <Button type="button" variant="secondary" size="sm" onClick={(e) => { e.preventDefault(); setIsEditing(true); }}>
+                    Edit
+                  </Button>
+                ) : hasExistingData && isEditing ? (
+                  <Button 
+                    type="submit" 
+                    size="sm"
+                    isLoading={isPending}
+                    disabled={!formState.isValid || !formState.isDirty || isPending}
+                  >
+                    {isPending ? 'Updating...' : 'Update'}
+                  </Button>
+                ) : null}
               </div>
 
-              <div className="flex flex-wrap gap-3 pt-2">
+              <div className="space-y-4">
+              <fieldset disabled={!isEditing} className="space-y-4">
+                <Input
+                  label="Branch Name *"
+                  error={formState.errors['branchName']}
+                  registration={register('branchName')}
+                />
+
+                <div className="border-t border-slate-100 pt-4">
+                  <p className="mb-3 text-sm font-medium text-slate-900">
+                    Branch Contact Person
+                  </p>
+                  <div className="space-y-4">
+                    {BRANCH_CONTACT_FIELDS.map((field) => (
+                      <Input
+                        key={field.name}
+                        label={field.label}
+                        type={field.type}
+                        error={formState.errors[field.name as keyof BranchFormInput]}
+                        registration={register(field.name as keyof BranchFormInput)}
+                        autoComplete={field.autoComplete}
+                        inputMode={field.inputMode}
+                        maxLength={field.maxLength}
+                        placeholder={field.placeholder}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </fieldset>
+
+              <div className="flex items-center justify-between pt-4">
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button type="submit" isLoading={isSlave ? false : isPending}>
-                  Continue
-                </Button>
+                {hasExistingData ? (
+                  <Button type="button" onClick={onSuccess}>
+                    Continue
+                  </Button>
+                ) : (
+                  <Button 
+                    type="submit" 
+                    isLoading={isPending}
+                    disabled={!formState.isValid || isPending}
+                  >
+                    Continue
+                  </Button>
+                )}
               </div>
             </div>
-          );
+          </>
+        );
         }}
       </Form>
     </>

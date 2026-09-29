@@ -1,31 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
-import { api } from '@/lib/api-client';
-import { CompanyAddress } from '@/types/api';
-
-export const getAddress = async (
-  addressId: string,
-): Promise<CompanyAddress> => {
-  return api.get(`/addresses/${addressId}`);
-};
-
-export const updateAddress = async ({
-  addressId,
-  data,
-}: {
-  addressId: string;
-  data: Partial<CompanyAddress>;
-}): Promise<CompanyAddress> => {
-  return api.patch(`/addresses/${addressId}`, data);
-};
-
-export const deleteAddress = async (addressId: string): Promise<void> => {
-  await api.delete(`/addresses/${addressId}`);
-};
+import { getAddress, updateAddress, deleteAddress } from '@/services/addresses.service';
+import { queryKeys } from '@/services/query-keys';
 
 export const useAddress = (addressId: string) =>
   useQuery({
-    queryKey: ['address', addressId],
+    queryKey: queryKeys.addresses.detail(addressId),
     queryFn: () => getAddress(addressId),
     enabled: Boolean(addressId),
   });
@@ -34,9 +13,12 @@ export const useUpdateAddress = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateAddress,
-    onSuccess: (_d, vars) => {
+    onSuccess: (data, vars) => {
+      if (data) {
+        queryClient.setQueryData(queryKeys.addresses.detail(vars.addressId), data);
+      }
       void queryClient.invalidateQueries({
-        queryKey: ['address', vars.addressId],
+        queryKey: queryKeys.addresses.detail(vars.addressId),
       });
     },
   });
@@ -47,7 +29,8 @@ export const useDeleteAddress = () => {
   return useMutation({
     mutationFn: deleteAddress,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['address'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.addresses.all });
     },
   });
 };
+

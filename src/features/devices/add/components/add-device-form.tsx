@@ -15,17 +15,7 @@ export type AddDeviceInput = {
   dnsName?: string;
 };
 
-const deviceFieldsSchema = z.object({
-  deviceName: z.string().trim().min(1, 'Required'),
-  ip: z.string().trim().min(1, 'Required'),
-  deviceRole: z.enum(['standalone', 'master', 'slave']),
-  serialNo: z.string().trim().min(1, 'Required'),
-  macId: z.string().trim().min(1, 'Required'),
-  manufacturingDate: z.string().optional(),
-  dnsName: z.string().optional(),
-});
-
-type DeviceFields = z.infer<typeof deviceFieldsSchema>;
+import { deviceFieldsSchema, type DeviceFields } from '@/utils/validations';
 
 type AddDeviceFormProps = {
   initialName?: string;

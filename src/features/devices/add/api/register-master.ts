@@ -25,7 +25,7 @@ export const registerMaster = async (
     ip: data.ip.trim(),
     mac_id: data.macId.trim(),
     serial_no: data.serialNo.trim(),
-    dns_name: data.dnsName?.trim() || null,
+    dns: data.dnsName?.trim() || '',
   });
 };
 

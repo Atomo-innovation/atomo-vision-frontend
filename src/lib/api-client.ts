@@ -33,7 +33,6 @@ const PUBLIC_AUTH_PATHS = new Set([
 const SILENT_AUTH_PATHS = new Set([
   '/profile',
   '/',
-  '/device-role/role/status',
 ]);
 
 /** Current device endpoint — loaded before login during setup wizard. */
