@@ -16,6 +16,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import {
   getFaceEventMedia,
+  clearAllFaceProfiles,
   useClearFaceEvents,
   useClearUnknownClusters,
   useDeleteFaceCluster,
@@ -135,6 +136,7 @@ export const FaceRecognitionPage = () => {
   const [activeTab, setActiveTab] = useState<FaceTab>('overview');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
+  const [resettingFaceData, setResettingFaceData] = useState(false);
 
   const clusters = clustersQuery.data ?? [];
   const rawEvents = eventsQuery.data ?? [];
@@ -265,6 +267,22 @@ All photos from this cluster will be moved into the existing person.`,
 
     await deleteClusterMutation.mutateAsync(cluster.id);
     await refreshFaceData();
+  };
+
+  const resetFaceData = async () => {
+    const confirmed = window.confirm(
+      'Delete EVERY face profile, photo, embedding, and face detection history? This cannot be undone.',
+    );
+    if (!confirmed) return;
+
+    setResettingFaceData(true);
+    try {
+      await clearAllFaceProfiles();
+      await clearEventsMutation.mutateAsync({ unknownOnly: false });
+      await refreshFaceData();
+    } finally {
+      setResettingFaceData(false);
+    }
   };
 
   const clearUnknownClusters = async () => {
@@ -408,15 +426,26 @@ All photos from this cluster will be moved into the existing person.`,
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void rebuild()}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void resetFaceData()}
+                disabled={resettingFaceData}
+                className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Trash2 className="size-4" />
+                {resettingFaceData ? 'Resetting…' : 'Reset face data'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void rebuild()}
               disabled={rebuildMutation.isPending}
               className="inline-flex items-center gap-2 rounded-xl bg-[#1b55f5] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1648d4] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <GitMerge className="size-4" />
               {rebuildMutation.isPending ? 'Grouping faces…' : 'Refresh clusters'}
-            </button>
+              </button>
+            </div>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
