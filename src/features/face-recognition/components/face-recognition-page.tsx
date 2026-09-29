@@ -137,7 +137,34 @@ export const FaceRecognitionPage = () => {
   const [draftName, setDraftName] = useState('');
 
   const clusters = clustersQuery.data ?? [];
-  const events = eventsQuery.data ?? [];
+  const rawEvents = eventsQuery.data ?? [];
+
+  // The API is intended to return one presence row per profile. Keep the
+  // frontend defensive as well: older backend responses can still contain
+  // multiple face events for the same cluster. Always display the newest row.
+  const events = useMemo(() => {
+    const latestByProfile = new Map<string, (typeof rawEvents)[number]>();
+
+    for (const event of rawEvents) {
+      const profileId = String(event.person_cluster_id || '').trim();
+      if (!profileId) continue;
+
+      const current = latestByProfile.get(profileId);
+      if (
+        !current ||
+        new Date(event.occurred_at).getTime() >
+          new Date(current.occurred_at).getTime()
+      ) {
+        latestByProfile.set(profileId, event);
+      }
+    }
+
+    return Array.from(latestByProfile.values()).sort(
+      (a, b) =>
+        new Date(b.occurred_at).getTime() -
+        new Date(a.occurred_at).getTime(),
+    );
+  }, [rawEvents]);
 
   const addedPeople = useMemo(
     () =>
