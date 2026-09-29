@@ -113,6 +113,13 @@ export const clearFaceEvents = async (unknownOnly = false): Promise<number> => {
   return (response as unknown as { deleted: number })?.deleted ?? 0;
 };
 
+export const clearAllFaceProfiles = async (): Promise<number> => {
+  const response = await api.delete<{ deleted: number }>(
+    '/person-clusters/reset',
+  );
+  return (response as unknown as { deleted: number })?.deleted ?? 0;
+};
+
 export const clearUnknownClusters = async (): Promise<number> => {
   const response = await api.delete<{ deleted: number }>(
     '/person-clusters/unknown',
