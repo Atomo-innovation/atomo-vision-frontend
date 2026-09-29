@@ -402,7 +402,7 @@ All photos from this cluster will be moved into the existing person.`,
               <p className="mt-1 text-2xl font-bold">{unknownClusters.length}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0c121e]">
-              <p className="text-xs text-slate-500">Recent detections</p>
+              <p className="text-xs text-slate-500">Profiles seen</p>
               <p className="mt-1 text-2xl font-bold">{events.length}</p>
             </div>
           </div>
@@ -488,52 +488,53 @@ All photos from this cluster will be moved into the existing person.`,
 
             {events.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#111724]">
-                No face detections in history.
+                No recognized face profiles have been seen yet.
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {events.map((event) => {
-                  const attributes = event.attributes ?? {};
-                  const known = attributes.known === true;
-                  const rawName = attributes.name;
-                  const name =
-                    typeof rawName === 'string' && rawName.trim()
-                      ? rawName
-                      : known
-                        ? 'Recognized'
-                        : 'Unknown';
-
-                  return (
-                    <article
-                      key={`${event.event_id}-${event.object_id ?? 'face'}`}
-                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#111724]"
-                    >
-                      <div className="flex gap-4">
-                        <FaceImage eventId={event.event_id} />
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-2 flex items-center gap-2">
-                            <ScanFace className="size-4 text-violet-500" />
-                            <span className="truncate font-semibold">{name}</span>
+                {events.map((event) => (
+                  <article
+                    key={event.person_cluster_id}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#111724]"
+                  >
+                    <div className="flex gap-4">
+                      <FaceImage eventId={event.event_id} />
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-2 flex items-center gap-2">
+                          <ScanFace className="size-4 text-violet-500" />
+                          <span className="truncate font-semibold">{event.person_name}</span>
+                          <span
+                            className={
+                              event.known
+                                ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700"
+                                : "rounded-full bg-violet-50 px-2 py-0.5 text-[9px] font-bold text-violet-700"
+                            }
+                          >
+                            {event.known ? "KNOWN" : "UNKNOWN"}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5 text-xs text-slate-500">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 className="size-3.5" />
+                            Confidence: {formatConfidence(event.confidence)}
                           </div>
-                          <div className="space-y-1.5 text-xs text-slate-500">
-                            <div className="flex items-center gap-2">
-                              <CheckCircle2 className="size-3.5" />
-                              Confidence: {formatConfidence(event.confidence)}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Camera className="size-3.5" />
-                              {event.camera_name ?? '—'} · {event.zone_name ?? '—'}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Clock3 className="size-3.5" />
-                              {new Date(event.occurred_at).toLocaleString()}
-                            </div>
+                          <div className="flex items-center gap-2">
+                            <Camera className="size-3.5" />
+                            {event.camera_name ?? "—"}
+                            {event.zone_name ? ` · ${event.zone_name}` : ""}
                           </div>
+                          <div className="flex items-center gap-2">
+                            <Clock3 className="size-3.5" />
+                            Last seen: {new Date(event.occurred_at).toLocaleString()}
+                          </div>
+                          <div className="pl-5">Location: {event.camera_location ?? "—"}</div>
+                          <div className="pl-5">Company: {event.company_name ?? "—"}</div>
+                          <div className="pl-5">Branch: {event.branch_name ?? "—"}</div>
                         </div>
                       </div>
-                    </article>
-                  );
-                })}
+                    </div>
+                  </article>
+                ))}
               </div>
             )}
           </section>
