@@ -1,4 +1,5 @@
 import { HttpResponse, http } from 'msw';
+import { v4 as uuidv4 } from 'uuid';
 
 import { camerasStore, type MockAdoptedCamera } from '../cameras-store';
 import { networkDelay } from '../utils';
@@ -54,12 +55,12 @@ const toCameraDto = (camera: MockAdoptedCamera) => ({
 const api = (path: string) => `*${path}`;
 
 export const camerasHandlers = [
-  http.get(api('/v1/cameras'), async () => {
+  http.get(api('/cameras'), async () => {
     await networkDelay();
     return HttpResponse.json(camerasStore.listAdopted().map(toCameraDto));
   }),
 
-  http.get(api('/v1/cameras/:cameraId'), async ({ params }) => {
+  http.get(api('/cameras/:cameraId'), async ({ params }) => {
     await networkDelay();
     const camera = camerasStore.getAdoptedById(String(params.cameraId));
     if (!camera) {
@@ -68,7 +69,7 @@ export const camerasHandlers = [
     return HttpResponse.json(toCameraDto(camera));
   }),
 
-  http.post(api('/v1/cameras'), async ({ request }) => {
+  http.post(api('/cameras'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as CreateCameraBody;
 
@@ -80,7 +81,7 @@ export const camerasHandlers = [
     }
 
     const camera: MockAdoptedCamera = {
-      id: crypto.randomUUID(),
+      id: uuidv4(),
       name: body.camera_name.trim(),
       status: 'Connecting',
       manufacturer: 'RTSP',
@@ -98,7 +99,7 @@ export const camerasHandlers = [
     return HttpResponse.json(toCameraDto(camera), { status: 201 });
   }),
 
-  http.get(api('/api/v1/cameras'), async () => {
+  http.get(api('/cameras'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -107,7 +108,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/cameras/rooms'), async () => {
+  http.get(api('/cameras/rooms'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -116,7 +117,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/cameras/discover/scan'), async () => {
+  http.post(api('/cameras/discover/scan'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -128,7 +129,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/cameras/connect'), async ({ request }) => {
+  http.post(api('/cameras/connect'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as ConnectBody;
     if (!body.username?.trim() || !body.password?.trim()) {
@@ -156,7 +157,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/events/recent'), async () => {
+  http.get(api('/events/recent'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -165,7 +166,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/cameras/:cameraId/events'), async ({ params }) => {
+  http.get(api('/cameras/:cameraId/events'), async ({ params }) => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -174,7 +175,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/cameras/:cameraId'), async ({ params }) => {
+  http.get(api('/cameras/:cameraId'), async ({ params }) => {
     await networkDelay();
     const camera = camerasStore.getAdoptedById(String(params.cameraId));
     if (!camera) {
@@ -190,7 +191,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/cameras'), async ({ request }) => {
+  http.post(api('/cameras'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as AddCameraBody;
 
@@ -202,7 +203,7 @@ export const camerasHandlers = [
     }
 
     const camera: MockAdoptedCamera = {
-      id: crypto.randomUUID(),
+      id: uuidv4(),
       name: body.name.trim(),
       status: 'Online',
       manufacturer: body.manufacturer?.trim() || 'Unknown',
@@ -211,7 +212,15 @@ export const camerasHandlers = [
       provider: body.provider?.trim() || 'RTSP',
       last_seen: 'just now',
       snapshot_label: body.room.trim(),
-      latency_ms: 50 + Math.floor(Math.random() * 40),
+      latency_ms:
+        50 +
+        Math.floor(
+          (() => {
+            const a = new Uint32Array(1);
+            window.crypto.getRandomValues(a);
+            return a[0] / (0xffffffff + 1);
+          })() * 40,
+        ),
     };
 
     camerasStore.addAdopted(camera);

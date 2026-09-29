@@ -7,6 +7,7 @@ import { HttpResponse, http } from 'msw';
 import { env } from '@/config/env';
 
 // In-memory mock database + save helper
+import { db, persistDb } from '../db';
 import {
   authenticate,
   hash,
@@ -14,9 +15,8 @@ import {
   networkDelay,
   decode,
 } from '../utils';
-import { db, persistDb } from '../db';
 
-// Body shape for signup — matches real backend POST /v1/users/signup
+// Body shape for signup — matches real backend POST /users/signup
 type SignupBody = {
   userType: 'Administrator' | 'Customer';
   firstName: string;
@@ -26,7 +26,7 @@ type SignupBody = {
   mobile?: string;
 };
 
-// Body shape for setup user registration — POST /v1/auth/register
+// Body shape for setup user registration — POST /auth/register
 type RegisterBody = {
   company_id: string;
   name: string;
@@ -42,8 +42,8 @@ type LoginBody = {
 
 // All fake auth endpoints used by the frontend
 export const authHandlers = [
-  // ---------- REGISTER (setup user step: POST /v1/auth/register) ----------
-  http.post(`${env.API_URL}/v1/auth/register`, async ({ request }) => {
+  // ---------- REGISTER (setup user step: POST /auth/register) ----------
+  http.post(`${env.API_URL}/auth/register`, async ({ request }) => {
     await networkDelay();
     try {
       const body = (await request.json()) as RegisterBody;
@@ -96,7 +96,7 @@ export const authHandlers = [
   }),
 
   // ---------- REGISTER (real backend path; used by unit tests via MSW) ----------
-  http.post(`${env.API_URL}/v1/users/signup`, async ({ request }) => {
+  http.post(`${env.API_URL}/users/signup`, async ({ request }) => {
     // Fake network lag so UI loading states are visible
     await networkDelay();
     try {
@@ -132,7 +132,8 @@ export const authHandlers = [
       await persistDb('user');
 
       // Real backend returns the created user only (no JWT)
-      const { password: _password, ...user } = created;
+      const user = { ...created };
+      delete (user as { password?: string }).password;
       return HttpResponse.json(user);
     } catch (error: any) {
       // Unexpected failure
@@ -144,7 +145,7 @@ export const authHandlers = [
   }),
 
   // ---------- LOGIN (JSON { email, password }) ----------
-  http.post(`${env.API_URL}/v1/auth/login`, async ({ request }) => {
+  http.post(`${env.API_URL}/auth/login`, async ({ request }) => {
     await networkDelay();
 
     try {
@@ -187,8 +188,8 @@ export const authHandlers = [
     );
   }),
 
-  // ---------- CURRENT USER (GET /v1/profile → UserDTO) ----------
-  http.get(`${env.API_URL}/v1/profile`, async ({ request }) => {
+  // ---------- CURRENT USER (GET /profile → UserDTO) ----------
+  http.get(`${env.API_URL}/profile`, async ({ request }) => {
     await networkDelay();
 
     try {
@@ -198,10 +199,7 @@ export const authHandlers = [
         : Cookies.get(AUTH_COOKIE);
 
       if (!bearer) {
-        return HttpResponse.json(
-          { detail: 'Unauthorized' },
-          { status: 401 },
-        );
+        return HttpResponse.json({ detail: 'Unauthorized' }, { status: 401 });
       }
 
       const decoded = decode(bearer) as { id: string };
@@ -210,10 +208,7 @@ export const authHandlers = [
       });
 
       if (!user) {
-        return HttpResponse.json(
-          { detail: 'Unauthorized' },
-          { status: 401 },
-        );
+        return HttpResponse.json({ detail: 'Unauthorized' }, { status: 401 });
       }
 
       const now = new Date().toISOString();

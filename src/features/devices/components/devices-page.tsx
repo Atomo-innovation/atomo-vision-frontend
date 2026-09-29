@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
-import { Spinner } from '@/components/ui/spinner';
+import { DeviceGridSkeleton } from '@/components/ui/skeleton';
 import { useAddDevice } from '@/features/devices/add/api/add-device';
 import { AddDeviceDialog } from '@/features/devices/add/components/add-device-dialog';
 import type { AddDeviceInput } from '@/features/devices/add/components/add-device-form';
@@ -25,6 +24,8 @@ import {
   DiscoverDevices,
   type DiscoveredDevice,
 } from '@/features/devices/discover/components/discover-devices';
+import { useCurrentDevice } from '@/features/device/api/get-current-device';
+import { readSetupState } from '@/features/setup/config';
 
 const formatElapsed = (seconds: number) => {
   const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
@@ -60,7 +61,9 @@ export const DevicesPage = () => {
   const branchId = adoptedQuery.data?.[0]?.branchId ?? '';
   const pendingQuery = usePendingDevices({ branchId });
 
-  const devices = adoptedQuery.data ?? [];
+  const devices = (adoptedQuery.data ?? []).filter(
+    (d) => d.approvalStatus !== 'pending_approval',
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailsDevice, setDetailsDevice] = useState<AdoptedDevice | null>(
     null,
@@ -81,11 +84,11 @@ export const DevicesPage = () => {
   const elapsedTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const firstDeviceId = adoptedQuery.data?.[0]?.id;
+    const firstDeviceId = devices[0]?.id;
     if (!selectedId && firstDeviceId) {
       setSelectedId(firstDeviceId);
     }
-  }, [adoptedQuery.data, selectedId]);
+  }, [devices, selectedId]);
 
   const clearScanTimers = () => {
     if (scanTimer.current) window.clearInterval(scanTimer.current);
@@ -162,7 +165,31 @@ export const DevicesPage = () => {
     });
   };
 
+  const { data: currentDevice } = useCurrentDevice({});
+  const setupState = readSetupState();
+  const currentRole = (currentDevice?.deviceRole || setupState.device?.deviceRole || '')
+    .toLowerCase()
+    .trim();
+  const isCurrentNodeMaster = currentRole === 'master';
+
   const handleDelete = (device: AdoptedDevice) => {
+    if (!isCurrentNodeMaster) {
+      addNotification({
+        type: 'error',
+        title: 'Action Prohibited',
+        message:
+          'Slave devices cannot delete devices. Deletions must be performed from the Master node.',
+      });
+      return;
+    }
+    if ((device.deviceRole || '').toLowerCase().trim() === 'master') {
+      addNotification({
+        type: 'error',
+        title: 'Action Prohibited',
+        message: 'Master device cannot be deleted.',
+      });
+      return;
+    }
     if (!window.confirm(`Delete ${device.name}?`)) return;
     deleteDevice.mutate(device.id, {
       onSuccess: () => {
@@ -177,27 +204,59 @@ export const DevicesPage = () => {
     });
   };
 
+  const pendingSlaves = (pendingQuery.data ?? [])
+    .filter((d) => d.deviceRole === 'slave')
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      ip: d.ip,
+      deviceRole: d.deviceRole,
+      serialNo: d.serialNo,
+      macId: d.macId,
+      hidden: false,
+      isPending: true,
+    }));
+  const allDiscovered = [...discovered, ...pendingSlaves];
+
   if (adoptedQuery.isLoading) {
     return (
-      <div className="flex justify-center px-6 py-16">
-        <Spinner size="lg" />
+      <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="font-heading text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg">
+                  Connected Devices & Edge Nodes
+                </h1>
+              </div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Manage NVR clusters, IP gateways, and hardware cameras
+              </p>
+            </div>
+          </div>
+        </div>
+        <DeviceGridSkeleton count={4} />
       </div>
     );
   }
 
   return (
-    <div className="p-6 sm:px-8">
-      <div className="mb-4">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Devices
-          </p>
-          <span className="text-slate-300" aria-hidden>
-            /
-          </span>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Device list
-          </h1>
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_3px_0_rgba(0,0,0,0.03),0_4px_16px_-4px_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="font-heading text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg">
+                Connected Devices & Edge Nodes
+              </h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
+                {devices.length} Nodes
+              </span>
+            </div>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Manage NVR clusters, IP gateways, and hardware cameras
+            </p>
+          </div>
         </div>
       </div>
 
@@ -211,44 +270,8 @@ export const DevicesPage = () => {
           onAdd={() => openAdd()}
           onDelete={handleDelete}
         />
-        {(pendingQuery.data ?? []).length > 0 ? (
-          <section className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-            <h2 className="text-base font-semibold text-slate-900">
-              Pending approval
-            </h2>
-            <ul className="mt-3 space-y-2">
-              {(pendingQuery.data ?? []).map((device) => (
-                <li
-                  key={device.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-100 bg-white px-3 py-2 text-sm"
-                >
-                  <span className="font-medium text-slate-900">
-                    {device.name} · {device.ip}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => approveDevice.mutate(device.id)}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => rejectDevice.mutate(device.id)}
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
         <DiscoverDevices
-          devices={discovered}
+          devices={allDiscovered}
           showHidden={showHidden}
           onShowHiddenChange={setShowHidden}
           scanLabel={scanLabel}
@@ -258,6 +281,8 @@ export const DevicesPage = () => {
           ipRange={ipRange}
           isScanning={isScanning || scanDevices.isPending}
           onScan={startScan}
+          onApproveDevice={(id) => approveDevice.mutate(id)}
+          onRejectDevice={(id) => rejectDevice.mutate(id)}
           onAddDevice={(device) =>
             openAdd({
               name: device.name,

@@ -14,7 +14,11 @@ import {
 } from '@/features/devices/adopted/api/device-actions';
 import { useDeviceBranches } from '@/features/devices/adopted/api/get-device-branches';
 import { useUpdateDevice } from '@/features/devices/adopted/api/update-device';
-import type { AdoptedDevice } from '@/features/devices/adopted/components/adopted-devices';
+import {
+  type AdoptedDevice,
+  isMasterDevice,
+} from '@/features/devices/adopted/components/adopted-devices';
+import { useCurrentDevice } from '@/features/device/api/get-current-device';
 import { cn } from '@/utils/cn';
 
 type DrawerTab = 'overview' | 'settings' | 'plugins';
@@ -53,15 +57,7 @@ const formatDateTime = (value: string) => {
   return date.toLocaleString();
 };
 
-const deviceSettingsSchema = z.object({
-  name: z.string().trim().min(1, 'Required'),
-  ip: z.string().trim().min(1, 'Required'),
-  dnsName: z.string().optional(),
-  deviceRole: z.enum(['standalone', 'master', 'slave']),
-  status: z.enum(['Active', 'Inactive', 'Maintenance', 'offline']),
-});
-
-type DeviceSettingsFields = z.infer<typeof deviceSettingsSchema>;
+import { deviceSettingsSchema, type DeviceSettingsFields } from '@/utils/validations';
 
 export const DeviceDetailsDrawer = ({
   device,
@@ -80,6 +76,10 @@ export const DeviceDetailsDrawer = ({
     companyId: device?.companyId ?? '',
   });
   const [branchId, setBranchId] = useState(device?.branchId ?? '');
+
+  const { data: currentDevice } = useCurrentDevice({});
+  const isCurrentNodeMaster =
+    (currentDevice?.deviceRole || '').toLowerCase().trim() === 'master';
 
   useEffect(() => {
     if (!open || !device) return;
@@ -379,28 +379,30 @@ export const DeviceDetailsDrawer = ({
                 </Button>
               </div>
 
-              <Button
-                type="button"
-                variant="destructive"
-                className="w-full"
-                isLoading={deleteDevice.isPending}
-                onClick={() => {
-                  if (!window.confirm(`Delete ${device.name}?`)) return;
-                  deleteDevice.mutate(device.id, {
-                    onSuccess: () => {
-                      addNotification({
-                        type: 'success',
-                        title: 'Device deleted',
-                        message: `${device.name} was removed.`,
-                      });
-                      onDeleted?.();
-                      onClose();
-                    },
-                  });
-                }}
-              >
-                Delete device
-              </Button>
+              {isCurrentNodeMaster && !isMasterDevice(device) && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="w-full"
+                  isLoading={deleteDevice.isPending}
+                  onClick={() => {
+                    if (!window.confirm(`Delete ${device.name}?`)) return;
+                    deleteDevice.mutate(device.id, {
+                      onSuccess: () => {
+                        addNotification({
+                          type: 'success',
+                          title: 'Device deleted',
+                          message: `${device.name} was removed.`,
+                        });
+                        onDeleted?.();
+                        onClose();
+                      },
+                    });
+                  }}
+                >
+                  Delete device
+                </Button>
+              )}
             </div>
           ) : null}
           {tab === 'plugins' ? (

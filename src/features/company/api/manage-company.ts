@@ -9,16 +9,16 @@ import { api } from '@/lib/api-client';
 import { Company, CompanyCreatePayload } from '@/types/api';
 
 export const getCompany = async (companyId: string): Promise<Company> => {
-  const company = await api.get<never, Company>(`/v1/companies/${companyId}`);
+  const company = await api.get<never, Company>(`/companies/${companyId}`);
   if (!company.company_id) throw new Error('Company not found');
   return company;
 };
 
 export const listCompanies = async (): Promise<Company[]> => {
-  const response = await api.get<never, Company[] | { data?: Company[] }>(
-    '/v1/companies',
+  const response = await api.get<never, Company[]>(
+    '/companies',
   );
-  return Array.isArray(response) ? response : response.data ?? [];
+  return response;
 };
 
 export const updateCompany = async ({
@@ -28,11 +28,11 @@ export const updateCompany = async ({
   companyId: string;
   data: Partial<CompanyCreatePayload>;
 }): Promise<Company> => {
-  return api.patch(`/v1/companies/${companyId}`, data);
+  return api.patch(`/companies/${companyId}`, data);
 };
 
 export const deleteCompany = async (companyId: string): Promise<void> => {
-  await api.delete(`/v1/companies/${companyId}`);
+  await api.delete(`/companies/${companyId}`);
 };
 
 export const getCompanyQueryOptions = (companyId: string) =>
@@ -55,7 +55,10 @@ export const useUpdateCompany = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateCompany,
-    onSuccess: (_data, vars) => {
+    onSuccess: (data, vars) => {
+      if (data) {
+        queryClient.setQueryData(['company', vars.companyId], data);
+      }
       void queryClient.invalidateQueries({
         queryKey: ['company', vars.companyId],
       });

@@ -1,5 +1,5 @@
 /**
- * Delete camera — DELETE /v1/cameras/{id}
+ * Delete camera — DELETE /cameras/{id}
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 
 export const deleteCamera = async (cameraId: string): Promise<void> => {
-  await api.delete(`/v1/cameras/${cameraId}`);
+  await api.delete(`/cameras/${cameraId}`);
 };
 
 type UseDeleteCameraOptions = {

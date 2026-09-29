@@ -13,10 +13,6 @@ const createEnv = () => {
       .refine((s) => s === 'true' || s === 'false')
       .transform((s) => s === 'true')
       .optional(),
-    // Frontend URL (used by older mock-server setups)
-    APP_URL: z.string().optional().default('http://localhost:3000'),
-    // Port for a separate mock API process (not required when using MSW in browser)
-    APP_MOCK_API_PORT: z.string().optional().default('8080'),
   });
 
   // Vite exposes env vars as import.meta.env.VITE_APP_*
@@ -31,9 +27,9 @@ const createEnv = () => {
     return acc;
   }, {});
 
-  // Validate the collected env vars (empty API_URL = use Vite dev proxy)
+  // Validate the collected env vars (default API_URL = /api/v1 to use Vite dev proxy)
   const parsedEnv = EnvSchema.safeParse({
-    API_URL: '',
+    API_URL: '/api/v1',
     ...envVars,
   });
 

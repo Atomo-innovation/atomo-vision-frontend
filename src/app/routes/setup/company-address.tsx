@@ -6,18 +6,28 @@ import { useNavigate } from 'react-router';
 
 import { paths } from '@/config/paths';
 import { CompanyAddressForm } from '@/features/company-address/components/company-address-form';
+import { readSetupState } from '@/features/setup/config';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
 
 const SetupCompanyAddressRoute = () => {
   const navigate = useNavigate();
+  const setupState = readSetupState();
+  const localRole = setupState.device?.deviceRole;
+  const isSlave = localRole === 'slave' || localRole === 'client';
 
   return (
-    <SetupStepGuard step={4}>
-      <SetupLayout currentStep={4} title="Company Address">
+    <SetupStepGuard step={5}>
+      <SetupLayout currentStep={5} title="Company Address">
         <CompanyAddressForm
           onBack={() => navigate(paths.setup.companyBranch.getHref())}
-          onSuccess={() => navigate(paths.setup.user.getHref())}
+          onSuccess={() =>
+            navigate(
+              isSlave
+                ? paths.setup.login.getHref()
+                : paths.setup.user.getHref(),
+            )
+          }
         />
       </SetupLayout>
     </SetupStepGuard>

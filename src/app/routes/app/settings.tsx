@@ -1,5 +1,5 @@
 import { Head } from '@/components/seo';
-import { Spinner } from '@/components/ui/spinner';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
 import { ProfileSettings } from '@/features/auth/components/profile-settings';
 import { SecuritySettings } from '@/features/auth/components/security-settings';
 import { CompanySettings } from '@/features/company/components/company-settings';
@@ -7,7 +7,6 @@ import { AddressSettings } from '@/features/company-address/components/address-s
 import { BranchSettings } from '@/features/company-branch/components/branch-settings';
 import { SettingsPage } from '@/features/settings/components/settings-page';
 import { readSetupState } from '@/features/setup/config';
-import { UsersSettings } from '@/features/users/components/users-settings';
 import { useUser } from '@/lib/auth';
 
 const SettingsRoute = () => {
@@ -17,8 +16,8 @@ const SettingsRoute = () => {
 
   if (userQuery.isLoading) {
     return (
-      <div className="flex justify-center px-6 py-16">
-        <Spinner size="lg" />
+      <div className="p-4 sm:p-6 lg:p-8">
+        <SettingsFormSkeleton fields={5} />
       </div>
     );
   }
@@ -41,11 +40,6 @@ const SettingsRoute = () => {
                 <AddressSettings addressId={addressId} />
               </div>
             ),
-          },
-          {
-            id: 'users',
-            label: 'Users',
-            content: <UsersSettings companyId={user.company_id} />,
           },
           { id: 'security', label: 'Security', content: <SecuritySettings /> },
         ]}

@@ -1,11 +1,9 @@
+import { v4 as uuidv4 } from 'uuid';
+
 import devicesSeed from './data/devices.json';
 
-export type MockDeviceRole = 'standalone' | 'master' | 'slave';
-export type MockDeviceStatus =
-  | 'Active'
-  | 'Inactive'
-  | 'Maintenance'
-  | 'offline';
+type MockDeviceRole = 'standalone' | 'master' | 'slave';
+type MockDeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
 
 export type MockAdoptedDevice = {
   device_id: string;
@@ -26,7 +24,7 @@ export type MockAdoptedDevice = {
   is_deleted: boolean;
 };
 
-export type MockDiscoveredDevice = {
+type MockDiscoveredDevice = {
   id: string;
   device_name: string;
   ip: string;
@@ -51,20 +49,19 @@ export type MockDeviceHealth = {
   is_deleted: boolean;
 };
 
-const currentDevice = structuredClone(
-  devicesSeed.current,
-) as MockAdoptedDevice;
+const currentDevice = structuredClone(devicesSeed.current) as MockAdoptedDevice;
 
 let adopted = structuredClone(devicesSeed.adopted) as MockAdoptedDevice[];
 const discovered = structuredClone(
   devicesSeed.discovered,
 ) as MockDiscoveredDevice[];
-const healthByDeviceId = structuredClone(
-  devicesSeed.device_health,
-) as Record<string, MockDeviceHealth>;
+const healthByDeviceId = structuredClone(devicesSeed.device_health) as Record<
+  string,
+  MockDeviceHealth
+>;
 
 const defaultHealth = (deviceId: string): MockDeviceHealth => ({
-  device_health_id: crypto.randomUUID(),
+  device_health_id: uuidv4(),
   device_id: deviceId,
   cpu_usage: 12,
   npu_usage: 5,

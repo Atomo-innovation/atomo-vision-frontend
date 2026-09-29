@@ -32,7 +32,13 @@ export const hash = (str: string) => {
 export const networkDelay = () => {
   const delayTime = import.meta.env.TEST
     ? 200
-    : Math.floor(Math.random() * 700) + 300;
+    : Math.floor(
+        (() => {
+          const a = new Uint32Array(1);
+          window.crypto.getRandomValues(a);
+          return a[0] / (0xffffffff + 1);
+        })() * 700,
+      ) + 300;
   return delay(delayTime);
 };
 

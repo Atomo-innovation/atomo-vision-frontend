@@ -1,5 +1,5 @@
 /**
- * Update camera status — PATCH /v1/cameras/{id}/status
+ * Update camera status — PATCH /cameras/{id}/status
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +10,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 import { CameraDto } from '@/types/api';
 
-export type UpdateCameraStatusInput = {
+type UpdateCameraStatusInput = {
   cameraId: string;
   cameraStatus: 'online' | 'offline' | 'disconnected';
 };
@@ -21,8 +21,8 @@ export const updateCameraStatus = async ({
 }: UpdateCameraStatusInput): Promise<AdoptedCamera> => {
   const camera = await api.patch<
     { camera_status: string },
-    CameraDto | { data?: CameraDto }
-  >(`/v1/cameras/${cameraId}/status`, { camera_status: cameraStatus });
+    CameraDto
+  >(`/cameras/${cameraId}/status`, { camera_status: cameraStatus });
 
   return parseCameraResponse(camera);
 };

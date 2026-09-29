@@ -19,7 +19,7 @@ export type RegisterSlaveResult = {
 export const registerSlave = async (
   data: RegisterSlaveInput,
 ): Promise<RegisterSlaveResult> => {
-  return api.post('/v1/devices/register-slave', {
+  return api.post('/devices/register-slave', {
     role: 'slave',
     name: data.name.trim(),
     ip: data.ip.trim(),

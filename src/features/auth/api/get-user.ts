@@ -1,5 +1,5 @@
 /**
- * Profile API — GET /v1/profile
+ * Profile API — GET /profile
  *
  * Returns the logged-in UserDTO. Needs a Bearer access token.
  */
@@ -31,6 +31,7 @@ const toUser = (dto: ProfileDto): User => {
     company_id: String(dto.company_id),
     status: dto.status,
     mfa_enabled: dto.mfa_enabled,
+    role: dto.role_name,
     role_name: dto.role_name,
     is_deleted: dto.is_deleted,
     firstName: dto.name,
@@ -43,7 +44,7 @@ export const getUser = async (): Promise<User | null> => {
   }
 
   try {
-    const dto = await api.get<never, ProfileDto>('/v1/profile');
+    const dto = await api.get<never, ProfileDto>('/profile');
     if (!dto?.user_id) {
       return null;
     }

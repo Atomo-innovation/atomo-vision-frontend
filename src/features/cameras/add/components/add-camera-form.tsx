@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
+import type { DetectionModel } from '@/features/models/types';
+import { getModelIcon } from '@/features/models/utils/icons';
 import { cn } from '@/utils/cn';
 
 type SourceRole = 'high' | 'mid' | 'low' | 'snapshot';
@@ -24,29 +27,23 @@ export type AddCameraInput = {
   department?: string;
   cameraGroup?: string;
   sources: CameraSource[];
+  selectedModelIds: string[];
 };
 
-const cameraFieldsSchema = z.object({
-  name: z.string().trim().min(1, 'Required'),
-  companyDeviceId: z.string().trim().min(1, 'Select a device'),
-  location: z.string().trim().min(1, 'Required'),
-  zone: z.string().optional(),
-  department: z.string().optional(),
-  cameraGroup: z.string().optional(),
-});
-
-type CameraFields = z.infer<typeof cameraFieldsSchema>;
+import { cameraFieldsSchema, type CameraFields } from '@/utils/validations';
 
 type AddCameraFormProps = {
   initialName?: string;
   initialCompanyDeviceId?: string;
   devices: { companyDeviceId: string; name: string }[];
+  models: DetectionModel[];
+  isLoadingModels?: boolean;
   onBack: () => void;
   onSave: (values: AddCameraInput) => void;
 };
 
 const newSource = (): CameraSource => ({
-  id: crypto.randomUUID(),
+  id: uuidv4(),
   name: 'Main stream',
   role: 'high',
   url: '',
@@ -56,12 +53,29 @@ export const AddCameraForm = ({
   initialName = '',
   initialCompanyDeviceId = '',
   devices,
+  models,
+  isLoadingModels,
   onBack,
   onSave,
 }: AddCameraFormProps) => {
   const { addNotification } = useNotifications();
   const [sources, setSources] = useState<CameraSource[]>([newSource()]);
   const [sourcesError, setSourcesError] = useState<string | null>(null);
+  const [selectedModelIds, setSelectedModelIds] = useState<Set<string>>(
+    new Set(),
+  );
+
+  const toggleModel = (modelId: string) => {
+    setSelectedModelIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(modelId)) {
+        next.delete(modelId);
+      } else {
+        next.add(modelId);
+      }
+      return next;
+    });
+  };
 
   return (
     <Form
@@ -80,7 +94,12 @@ export const AddCameraForm = ({
           return;
         }
         setSourcesError(null);
-        onSave({ ...values, type: 'Camera', sources });
+        onSave({
+          ...values,
+          type: 'Camera',
+          sources,
+          selectedModelIds: [...selectedModelIds],
+        });
       }}
       options={{
         defaultValues: {
@@ -129,7 +148,9 @@ export const AddCameraForm = ({
                   }))}
                 />
                 <div>
-                  <p className="mb-1 text-sm font-medium text-slate-700">Type</p>
+                  <p className="mb-1 text-sm font-medium text-slate-700">
+                    Type
+                  </p>
                   <p className="flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900">
                     Camera
                   </p>
@@ -142,7 +163,8 @@ export const AddCameraForm = ({
                     Placement
                   </p>
                   <p className="mt-1 text-sm text-slate-600">
-                    Location is required. Zone, department, and group are optional.
+                    Location is required. Zone, department, and group are
+                    optional.
                   </p>
                 </div>
                 <Input
@@ -168,6 +190,103 @@ export const AddCameraForm = ({
                     registration={register('cameraGroup')}
                   />
                 </div>
+              </section>
+
+              <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                    Detection Models
+                  </p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Select models to run on this camera. This is optional.
+                  </p>
+                </div>
+
+                {isLoadingModels ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div
+                        key={i}
+                        className="h-16 animate-pulse rounded-lg border border-slate-100 bg-slate-50"
+                      />
+                    ))}
+                  </div>
+                ) : models.length === 0 ? (
+                  <p className="text-sm text-slate-400">No models available.</p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {models
+                      .filter((m) => !m.is_deleted)
+                      .map((model) => {
+                        const isSelected = selectedModelIds.has(model.model_id);
+                        const Icon = getModelIcon(model.model_name);
+                        return (
+                          <button
+                            key={model.model_id}
+                            type="button"
+                            onClick={() => toggleModel(model.model_id)}
+                            className={cn(
+                              'flex items-center gap-3 rounded-lg border p-3 text-left transition-all',
+                              isSelected
+                                ? 'border-indigo-300 bg-indigo-50 ring-1 ring-indigo-200'
+                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                'flex size-9 shrink-0 items-center justify-center rounded-lg border',
+                                isSelected
+                                  ? 'border-indigo-200 bg-indigo-100 text-indigo-700'
+                                  : 'border-slate-200 bg-slate-50 text-slate-500',
+                              )}
+                            >
+                              <Icon className="size-4" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={cn(
+                                  'text-sm font-medium',
+                                  isSelected
+                                    ? 'text-indigo-900'
+                                    : 'text-slate-900',
+                                )}
+                              >
+                                {model.model_name}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                Threshold:{' '}
+                                {(model.confidence_threshold * 100).toFixed(0)}%
+                              </p>
+                            </div>
+                            <div
+                              className={cn(
+                                'flex size-5 shrink-0 items-center justify-center rounded border transition-colors',
+                                isSelected
+                                  ? 'border-indigo-500 bg-indigo-500 text-white'
+                                  : 'border-slate-300 bg-white',
+                              )}
+                            >
+                              {isSelected && (
+                                <svg
+                                  className="size-3"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  strokeWidth={3}
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
               </section>
 
               <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
@@ -351,6 +470,14 @@ export const AddCameraForm = ({
                       {sources.length} stream{sources.length === 1 ? '' : 's'}
                     </strong>
                   </li>
+                  <li className="flex justify-between gap-2">
+                    <span className="text-slate-500">Models</span>
+                    <strong className="text-slate-900">
+                      {selectedModelIds.size > 0
+                        ? `${selectedModelIds.size} selected`
+                        : '—'}
+                    </strong>
+                  </li>
                 </ul>
               </div>
 
@@ -379,6 +506,16 @@ export const AddCameraForm = ({
                     )}
                   >
                     {streamOk ? '✓' : '○'} Live stream added
+                  </li>
+                  <li
+                    className={cn(
+                      selectedModelIds.size > 0
+                        ? 'text-emerald-700'
+                        : 'text-slate-400',
+                    )}
+                  >
+                    {selectedModelIds.size > 0 ? '✓' : '○'} Models selected{' '}
+                    <span className="text-slate-400">(optional)</span>
                   </li>
                 </ul>
               </div>

@@ -8,103 +8,80 @@ import { paths } from '@/config/paths';
 
 // --- Wizard step list (used by SetupStepper) ---
 export const SETUP_STEPS = [
-  { step: 1, key: 'device', label: 'Device', path: '/setup/device' },
   {
-    step: 2,
+    step: 1,
+    key: 'device-role',
+    label: 'Device Role',
+    path: '/setup/device-role',
+  },
+  { step: 2, key: 'device', label: 'Device', path: '/setup/device' },
+  {
+    step: 3,
     key: 'company',
     label: 'Company',
     path: '/setup/company',
   },
   {
-    step: 3,
+    step: 4,
     key: 'company-branch',
     label: 'Branch',
     path: '/setup/company-branch',
   },
   {
-    step: 4,
+    step: 5,
     key: 'company-address',
     label: 'Address',
     path: '/setup/company-address',
   },
   {
-    step: 5,
+    step: 6,
     key: 'user',
     label: 'User',
     path: '/setup/user',
   },
-  { step: 6, key: 'login', label: 'Login', path: '/setup/login' },
+  { step: 7, key: 'login', label: 'Login', path: '/setup/login' },
 ] as const;
 
-// Allowed step numbers: 1 | 2 | 3 | 4 | 5 | 6
+// Allowed step numbers: 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type SetupStepNumber = (typeof SETUP_STEPS)[number]['step'];
 
 // Device role chosen on Master / Slave page
-export type DeviceRole = 'master' | 'slave';
+export type DeviceRole = 'master' | 'slave' | 'client';
 
 /** Device role on Device Registration (matches Device table enum). */
-export type DeviceRegistrationRole = 'standalone' | 'master' | 'slave';
+export type DeviceRegistrationRole =
+  'standalone' | 'master' | 'slave' | 'client';
 
 /** Device status on Device Registration (matches Device table enum). */
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
 
 /** Company fields saved in step 2. */
-export type CompanyRegistration = {
+type CompanyRegistration = {
   companyId: string;
-  companyName: string;
-  companyDescription: string;
-  contactPersonName: string;
-  contactPersonDesignation: string;
-  contactPersonEmail: string;
-  contactPersonMobile: string;
 };
 
 /** Branch fields saved in step 3. */
-export type CompanyBranchRegistration = {
+type CompanyBranchRegistration = {
   branchId: string;
   companyId: string;
-  branchName: string;
 };
 
 /** Address fields saved in step 4 (Address table — form fields only). */
-export type CompanyAddressRegistration = {
+type CompanyAddressRegistration = {
   addressId: string;
   companyId: string;
   branchId: string;
-  countryId: string;
-  stateId: string;
-  city: string;
-  area: string;
-  locality: string;
-  landmark: string;
-  street: string;
-  postalCode: string;
-  latitude: string;
-  longitude: string;
 };
 
 /** Device fields saved in step 1 (Device table — form fields only). */
-export type DeviceRegistration = {
+type DeviceRegistration = {
   deviceId: string;
-  companyId: string;
-  branchId: string;
-  deviceName: string;
-  ip: string;
-  deviceRole: DeviceRegistrationRole;
-  status: DeviceStatus;
-  serialNo: string;
-  macId: string;
-  manufacturingDate: string;
+  deviceRole?: DeviceRegistrationRole;
 };
 
 /** User fields saved in step 5. */
-export type UserRegistration = {
+type UserRegistration = {
   userId: string;
-  roleId: string;
-  companyId: string;
-  name: string;
-  email: string;
-  password: string;
 };
 
 export const SETUP_ROLES = [
@@ -128,34 +105,31 @@ export const DEVICE_STATUSES = [
 ] as const;
 
 export const createCompanyId = () =>
-  `cmp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `cmp_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createBranchId = () =>
-  `br_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `br_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createAddressId = () =>
-  `addr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `addr_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createDeviceId = () =>
-  `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `dev_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 export const createUserId = () =>
-  `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  `usr_${Date.now().toString(36)}_${crypto.randomUUID().split('-')[0]}`;
 
 const SETUP_STORAGE_KEY = 'bp-setup';
 const SETUP_PROGRESS_KEY = 'bp-setup-progress';
 
 /** Tracks which wizard steps were completed in order (not just stale IDs). */
 export type SetupProgressKey =
-  | 'device'
-  | 'company'
-  | 'branch'
-  | 'address'
-  | 'user';
+  'device-role' | 'device' | 'company' | 'branch' | 'address' | 'user';
 
 export type SetupProgress = Partial<Record<SetupProgressKey, boolean>>;
 
 const SETUP_STEP_ORDER: SetupProgressKey[] = [
+  'device-role',
   'device',
   'company',
   'branch',
@@ -164,6 +138,7 @@ const SETUP_STEP_ORDER: SetupProgressKey[] = [
 ];
 
 const SETUP_STEP_PATHS: Record<SetupProgressKey, string> = {
+  'device-role': paths.setup.deviceRole.getHref(),
   device: paths.setup.device.getHref(),
   company: paths.setup.company.getHref(),
   branch: paths.setup.companyBranch.getHref(),
@@ -173,20 +148,27 @@ const SETUP_STEP_PATHS: Record<SetupProgressKey, string> = {
 
 const SETUP_STEP_REQUIREMENTS: Record<SetupStepNumber, SetupProgressKey[]> = {
   1: [],
-  2: ['device'],
-  3: ['device', 'company'],
-  4: ['device', 'company', 'branch'],
-  5: ['device', 'company', 'branch', 'address'],
-  6: ['device', 'company', 'branch', 'address', 'user'],
+  2: ['device-role'],
+  3: ['device-role', 'device'],
+  4: ['device-role', 'device', 'company'],
+  5: ['device-role', 'device', 'company', 'branch'],
+  6: ['device-role', 'device', 'company', 'branch', 'address'],
+  7: ['device-role', 'device', 'company', 'branch', 'address', 'user'],
 };
 
-const SETUP_STEP_DATA_KEYS: Record<
+export const SETUP_STEP_DATA_KEYS: Record<
   SetupProgressKey,
   keyof Pick<
     SetupState,
-    'device' | 'company' | 'companyBranch' | 'companyAddress' | 'user'
+    | 'deviceRole'
+    | 'device'
+    | 'company'
+    | 'companyBranch'
+    | 'companyAddress'
+    | 'user'
   >
 > = {
+  'device-role': 'deviceRole',
   device: 'device',
   company: 'company',
   branch: 'companyBranch',
@@ -196,6 +178,8 @@ const SETUP_STEP_DATA_KEYS: Record<
 
 const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
   switch (step) {
+    case 'device-role':
+      return Boolean(state.deviceRole?.roleSelected);
     case 'device':
       return Boolean(state.device?.deviceId?.trim());
     case 'company':
@@ -205,6 +189,12 @@ const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
     case 'address':
       return Boolean(state.companyAddress?.addressId?.trim());
     case 'user':
+      if (
+        state.deviceRole?.roleSelected &&
+        state.device?.deviceRole === 'slave'
+      ) {
+        return true;
+      }
       return Boolean(state.user?.userId?.trim());
     default:
       return false;
@@ -215,6 +205,7 @@ type SetupState = {
   loggedIn?: boolean;
   email?: string;
   role?: DeviceRole;
+  deviceRole?: { roleSelected: boolean };
   company?: CompanyRegistration;
   companyBranch?: CompanyBranchRegistration;
   companyAddress?: CompanyAddressRegistration;
@@ -242,10 +233,9 @@ export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
 ): string | null => {
   const state = readSetupState();
-  const progress = readSetupProgress();
 
   for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
-    if (!progress[key] || !hasStepData(state, key)) {
+    if (!hasStepData(state, key)) {
       return SETUP_STEP_PATHS[key];
     }
   }
@@ -271,9 +261,9 @@ export const completeSetupStep = (
     ...patch,
   };
 
-  for (let i = stepIndex + 1; i < SETUP_STEP_ORDER.length; i++) {
-    delete next[SETUP_STEP_DATA_KEYS[SETUP_STEP_ORDER[i]]];
-  }
+  // We intentionally do not delete subsequent step data here anymore.
+  // This preserves the user's input if they go back to a previous step
+  // and then navigate forward again.
 
   localStorage.setItem(SETUP_STORAGE_KEY, JSON.stringify(next));
   writeSetupProgress(progress);
@@ -302,4 +292,53 @@ export const writeSetupState = (patch: Partial<SetupState>) => {
 export const clearSetupState = () => {
   localStorage.removeItem(SETUP_STORAGE_KEY);
   sessionStorage.removeItem(SETUP_PROGRESS_KEY);
+};
+
+export const syncSetupStateFromApi = (apiStatus: any) => {
+  const current = readSetupState();
+  const progress = readSetupProgress();
+
+  if (apiStatus.is_role_configured) {
+    current.deviceRole = { roleSelected: true };
+    progress['device-role'] = true;
+    if (apiStatus.current_role) {
+      current.device = {
+        ...current.device,
+        deviceRole: apiStatus.current_role as any,
+      } as any;
+    }
+  }
+  if (apiStatus.is_device_configured) {
+    current.device = { ...current.device, deviceId: 'synced-from-api' } as any;
+    progress['device'] = true;
+  }
+  if (apiStatus.is_company_configured) {
+    current.company = {
+      ...current.company,
+      companyId: 'synced-from-api',
+    } as any;
+    progress['company'] = true;
+  }
+  if (apiStatus.is_branch_configured) {
+    current.companyBranch = {
+      ...current.companyBranch,
+      branchId: 'synced-from-api',
+    } as any;
+    progress['branch'] = true;
+  }
+  if (apiStatus.is_address_configured) {
+    current.companyAddress = {
+      ...current.companyAddress,
+      addressId: 'synced-from-api',
+    } as any;
+    progress['address'] = true;
+  }
+  if (apiStatus.is_user_configured) {
+    current.user = { ...current.user, userId: 'synced-from-api' } as any;
+    progress['user'] = true;
+  }
+
+  localStorage.setItem(SETUP_STORAGE_KEY, JSON.stringify(current));
+  writeSetupProgress(progress);
+  return current;
 };

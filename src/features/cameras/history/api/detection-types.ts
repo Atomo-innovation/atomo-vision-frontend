@@ -1,0 +1,94 @@
+/**
+ * Historical detection events — REST contract for
+ * GET /detection-events and /detection-events/{event_id}.
+ */
+
+type DetectionEventType = string;
+
+interface EventBoundingBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface EventDetection {
+  class_id: number;
+  class_name: string;
+  event_type?: string;
+  event?: string;
+  confidence: number;
+  bbox: number[];
+  name?: string | null;
+  known?: boolean | null;
+  authorized?: boolean | null;
+  face_cluster_id?: string | null;
+  similarity?: number | null;
+  model_name?: string;
+  image_url?: string | null;
+}
+
+export interface DetectionEventResult {
+  detections: EventDetection[];
+}
+
+export interface DetectionEventDto {
+  event_id: string;
+  frame_id?: number;
+  camera_id?: string;
+  camera_name?: string;
+  model_id?: string;
+  model_name?: string;
+  company_device_id?: string;
+  branch_name?: string | null;
+  device_name?: string | null;
+  media_url?: string | null;
+  event_type?: string;
+  occurred_at?: string;
+  received_at?: string;
+  created_at?: string;
+  result?: DetectionEventResult;
+  // Fields returned by the normalized /detection-events/search endpoint.
+  message_id?: string;
+  job_id?: string;
+  site_id?: string;
+  slave_id?: string;
+  camera_status?: string;
+  telemetry_id?: string;
+  camera_model_assign_id?: string;
+  class_id?: number | null;
+  class_name?: string;
+  zone_id?: string | null;
+  zone_name?: string | null;
+  tracking_id?: string | null;
+  count?: number | null;
+  object_id?: string;
+  object_type?: string;
+  object_identifier?: string | null;
+  confidence?: number | string | null;
+  bbox?: number[] | null;
+  searchable_text?: string | null;
+  attributes?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
+export interface DetectionEventListDto {
+  items: DetectionEventDto[];
+  page: number;
+  page_size: number;
+  total: number;
+}
+
+export interface DetectionEventFilters {
+  search?: string;
+  camera_id?: string;
+  model_id?: string;
+  company_device_id?: string;
+  event_type?: DetectionEventType | '';
+  created_from?: string;
+  created_to?: string;
+  page?: number;
+  page_size?: number;
+  sort_by?: 'created_at' | 'event_type' | 'camera_name' | 'model_name';
+  sort_order?: 'asc' | 'desc';
+}

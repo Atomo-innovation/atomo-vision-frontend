@@ -1,5 +1,5 @@
 /**
- * Devices that can host cameras — GET /v1/devices
+ * Devices that can host cameras — GET /devices
  */
 
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -8,19 +8,16 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { DeviceDto } from '@/types/api';
 
-export type CameraDeviceOption = {
+type CameraDeviceOption = {
   deviceId: string;
   name: string;
   companyDeviceId: string;
 };
 
-const unwrapList = (response: DeviceDto[] | { data?: DeviceDto[] }): DeviceDto[] =>
-  Array.isArray(response) ? response : (response.data ?? []);
+const unwrapList = (response: DeviceDto[]): DeviceDto[] => response;
 
 export const getCameraDevices = async (): Promise<CameraDeviceOption[]> => {
-  const response = await api.get<unknown, DeviceDto[] | { data?: DeviceDto[] }>(
-    '/v1/devices',
-  );
+  const response = await api.get<never, DeviceDto[]>('/devices');
 
   return unwrapList(response)
     .filter((device) => device.current_assignment?.company_device_id)

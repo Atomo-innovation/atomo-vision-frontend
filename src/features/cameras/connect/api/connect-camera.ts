@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { MutationConfig } from '@/lib/react-query';
 
-export type ConnectCameraInput = {
+type ConnectCameraInput = {
   deviceId: string;
   username: string;
   password: string;

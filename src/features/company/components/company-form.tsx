@@ -1,56 +1,30 @@
 /**
  * Company registration form — setup wizard step 2.
- * Submits to POST /v1/companies, then saves company_id in setup state.
+ * Submits to POST /companies, then saves company_id in setup state.
  * Form always starts empty (no older values shown when revisiting).
  */
 
-import { useRef } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
+
+import { useState } from 'react';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { FieldWrapper } from '@/components/ui/form/field-wrapper';
 import { useNotifications } from '@/components/ui/notifications';
+import { SettingsFormSkeleton } from '@/components/ui/skeleton';
+import {
+  useCompany,
+  useUpdateCompany,
+} from '@/features/company/api/manage-company';
 import { useRegisterCompany } from '@/features/company/api/register-company';
-import { completeSetupStep } from '@/features/setup/config';
+import { completeSetupStep, readSetupState } from '@/features/setup/config';
+import { useMasterCompany, useMasterConfig } from '@/features/devices/roles/api/master-sync-api';
+import { getErrorMessage } from '@/utils/error-handlers';
+import { Company } from '@/types/api';
 
-const companySchema = z.object({
-  companyName: z
-    .string()
-    .trim()
-    .min(3, 'Must be at least 3 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  companyDescription: z
-    .string()
-    .trim()
-    .min(1, 'Required')
-    .max(256, 'Must be at most 256 characters'),
-  contactPersonName: z
-    .string()
-    .trim()
-    .min(3, 'Must be at least 3 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  contactPersonDesignation: z
-    .string()
-    .trim()
-    .min(2, 'Must be at least 2 characters')
-    .max(64, 'Must be at most 64 characters')
-    .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  contactPersonEmail: z
-    .string()
-    .trim()
-    .min(1, 'Required')
-    .email('Invalid email'),
-  contactPersonMobile: z
-    .string()
-    .trim()
-    .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
-});
-
-type CompanyFormInput = z.infer<typeof companySchema>;
+import { companySchema, type CompanyFormInput } from '@/utils/validations';
 
 const emptyCompany: CompanyFormInput = {
   companyName: '',
@@ -61,6 +35,31 @@ const emptyCompany: CompanyFormInput = {
   contactPersonMobile: '',
 };
 
+type FieldConfig<T> = {
+  name: T;
+  label: string;
+  type?: string;
+  autoComplete?: string;
+  inputMode?: 'text' | 'none' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search';
+  maxLength?: number;
+  placeholder?: string;
+};
+
+const CONTACT_FIELDS: FieldConfig<keyof CompanyFormInput>[] = [
+  { name: 'contactPersonName', label: 'Contact Person Name *' },
+  { name: 'contactPersonDesignation', label: 'Contact Person Designation *' },
+  { name: 'contactPersonEmail', label: 'Contact Person Email *', type: 'email', autoComplete: 'email' },
+  { 
+    name: 'contactPersonMobile', 
+    label: 'Contact Person Mobile No. *', 
+    type: 'tel', 
+    autoComplete: 'tel', 
+    inputMode: 'numeric', 
+    maxLength: 10, 
+    placeholder: '10 digits' 
+  },
+];
+
 type CompanyFormProps = {
   onBack: () => void;
   onSuccess: () => void;
@@ -68,26 +67,28 @@ type CompanyFormProps = {
 
 export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
   const { addNotification } = useNotifications();
-  const resetRef = useRef<UseFormReturn<CompanyFormInput>['reset'] | null>(
-    null,
+
+  const setupState = readSetupState();
+  const companyId = setupState.company?.companyId || '';
+  const hasExistingData = Boolean(companyId && companyId !== 'synced-from-api');
+  const [isEditing, setIsEditing] = useState(!hasExistingData);
+
+  const { data: localCompanyData, isLoading: isLoadingCompany } = useCompany(
+    companyId && companyId !== 'synced-from-api' ? companyId : '',
   );
+
+  const displayedCompany = localCompanyData;
+
+  const updateCompany = useUpdateCompany();
 
   const registerCompany = useRegisterCompany({
     mutationConfig: {
-      onSuccess: (company, variables) => {
+      onSuccess: (company) => {
         completeSetupStep('company', {
           company: {
             companyId: String(company.company_id),
-            companyName: variables.companyName,
-            companyDescription: variables.companyDescription,
-            contactPersonName: variables.contactPersonName,
-            contactPersonDesignation: variables.contactPersonDesignation,
-            contactPersonEmail: variables.contactPersonEmail,
-            contactPersonMobile: variables.contactPersonMobile,
           },
         });
-
-        resetRef.current?.(emptyCompany);
 
         addNotification({
           type: 'success',
@@ -100,87 +101,175 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     },
   });
 
+  if (companyId && companyId !== 'synced-from-api' && isLoadingCompany) {
+    return <SettingsFormSkeleton fields={5} />;
+  }
+
+  const isPending = registerCompany.isPending || updateCompany.isPending;
+
   return (
     <>
-      <p className="mb-6 text-sm text-slate-600">
-        Enter your company and primary contact details.
-      </p>
-
       <Form
         schema={companySchema}
         onSubmit={(values: CompanyFormInput) => {
-          registerCompany.mutate(values);
+          if (hasExistingData) {
+            updateCompany.mutate(
+              {
+                companyId: companyId,
+                data: {
+                  company_name: values.companyName,
+                  company_description: values.companyDescription,
+                  contact_person_name: values.contactPersonName,
+                  contact_person_designation: values.contactPersonDesignation,
+                  contact_person_email: values.contactPersonEmail,
+                  contact_person_mobile_no: values.contactPersonMobile,
+                },
+              },
+              {
+                onSuccess: (company) => {
+                  completeSetupStep('company', {
+                    company: {
+                      companyId: String(company.company_id || companyId),
+                    },
+                  });
+
+                  addNotification({
+                    type: 'success',
+                    title: 'Company updated',
+                    message: 'Company saved successfully.',
+                  });
+                  setIsEditing(false);
+                },
+                onError: (err: any) => {
+                  if (err?.response?.status === 404) {
+                    registerCompany.mutate({ ...values, companyDescription: values.companyDescription || '' });
+                  } else {
+                    addNotification({
+                      type: 'error',
+                      title: 'Update failed',
+                      message: getErrorMessage(err, 'Failed to update company.'),
+                    });
+                  }
+                },
+              },
+            );
+          } else {
+            registerCompany.mutate({ ...values, companyDescription: values.companyDescription || '' }, {
+              onError: (err: any) => {
+                addNotification({
+                  type: 'error',
+                  title: 'Registration failed',
+                  message: getErrorMessage(err, 'Failed to register company.'),
+                });
+              }
+            });
+          }
         }}
         options={{
           defaultValues: emptyCompany,
+          values: displayedCompany
+            ? {
+              companyName: displayedCompany.company_name,
+              companyDescription: displayedCompany.company_description || '',
+              contactPersonName: displayedCompany.contact_person_name || '',
+              contactPersonDesignation:
+                displayedCompany.contact_person_designation || '',
+              contactPersonEmail: displayedCompany.contact_person_email || '',
+              contactPersonMobile:
+                displayedCompany.contact_person_mobile_no || '',
+            }
+            : undefined,
         }}
       >
-        {({ register, formState, reset }) => {
-          resetRef.current = reset;
-
+        {({ register, formState }) => {
           return (
-            <div className="space-y-4">
-              <Input
-                label="Company Name"
-                error={formState.errors['companyName']}
-                registration={register('companyName')}
-              />
-
-              <FieldWrapper
-                label="Company Description"
-                error={formState.errors['companyDescription']}
-              >
-                <textarea
-                  className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  {...register('companyDescription')}
-                />
-              </FieldWrapper>
-
-              <div className="border-t border-slate-100 pt-4">
-                <p className="mb-3 text-sm font-medium text-slate-900">
-                  Contact Person
+            <>
+              <div className="mb-6 flex items-center justify-between">
+                <p className="text-sm text-slate-600">
+                  Enter your company and primary contact details.
                 </p>
-                <div className="space-y-4">
-                  <Input
-                    label="Contact Person Name"
-                    error={formState.errors['contactPersonName']}
-                    registration={register('contactPersonName')}
-                  />
-                  <Input
-                    label="Contact Person Designation"
-                    error={formState.errors['contactPersonDesignation']}
-                    registration={register('contactPersonDesignation')}
-                  />
-                  <Input
-                    type="email"
-                    label="Contact Person Email"
-                    error={formState.errors['contactPersonEmail']}
-                    registration={register('contactPersonEmail')}
-                    autoComplete="email"
-                  />
-                  <Input
-                    type="tel"
-                    label="Contact Person Mobile No."
-                    error={formState.errors['contactPersonMobile']}
-                    registration={register('contactPersonMobile')}
-                    autoComplete="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="10 digits"
-                  />
-                </div>
+                <p className="text-xs font-medium text-red-500">
+                  * indicates required field
+                </p>
+              </div>
+              <div className="mb-6 flex items-center justify-end">
+                {hasExistingData && !isEditing ? (
+                  <Button type="button" variant="secondary" size="sm" onClick={(e) => { e.preventDefault(); setIsEditing(true); }}>
+                    Edit
+                  </Button>
+                ) : hasExistingData && isEditing ? (
+                  <Button 
+                    type="submit" 
+                    size="sm"
+                    isLoading={isPending}
+                    disabled={!formState.isValid || !formState.isDirty || isPending}
+                  >
+                    {isPending ? 'Updating...' : 'Update'}
+                  </Button>
+                ) : null}
               </div>
 
-              <div className="flex flex-wrap gap-3 pt-2">
+              <div className="space-y-4">
+              <fieldset disabled={!isEditing} className="space-y-4">
+                <Input
+                  label="Company Name *"
+                  error={formState.errors['companyName']}
+                  registration={register('companyName')}
+                />
+
+                <FieldWrapper
+                  label="Company Description"
+                  error={formState.errors['companyDescription']}
+                >
+                  <textarea
+                    className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    {...register('companyDescription')}
+                  />
+                </FieldWrapper>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <p className="mb-3 text-sm font-medium text-slate-900">
+                    Contact Person
+                  </p>
+                  <div className="space-y-4">
+                    {CONTACT_FIELDS.map((field) => (
+                      <Input
+                        key={field.name}
+                        label={field.label}
+                        type={field.type}
+                        error={formState.errors[field.name as keyof CompanyFormInput]}
+                        registration={register(field.name as keyof CompanyFormInput)}
+                        autoComplete={field.autoComplete}
+                        inputMode={field.inputMode}
+                        maxLength={field.maxLength}
+                        placeholder={field.placeholder}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </fieldset>
+
+              <div className="flex items-center justify-between pt-4">
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button type="submit" isLoading={registerCompany.isPending}>
-                  Continue
-                </Button>
+                {hasExistingData ? (
+                  <Button type="button" onClick={onSuccess}>
+                    Continue
+                  </Button>
+                ) : (
+                  <Button 
+                    type="submit" 
+                    isLoading={isPending}
+                    disabled={!formState.isValid || isPending}
+                  >
+                    Continue
+                  </Button>
+                )}
               </div>
             </div>
-          );
+          </>
+        );
         }}
       </Form>
     </>

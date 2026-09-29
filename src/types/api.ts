@@ -2,18 +2,18 @@
  * Shared API types used by auth and the rest of the app.
  *
  * Setup wizard talks to fast-api_backend-main:
- *   POST /v1/companies, /v1/companies/{id}/branches, /v1/addresses
- *   GET  /v1/countries, /v1/countries/{id}/states
- *   POST /v1/auth/register, /v1/auth/login
- *   GET  /v1/profile
+ *   POST /companies, /companies/{id}/branches, /addresses
+ *   GET  /countries, /countries/{id}/states
+ *   POST /auth/register, /auth/login
+ *   GET  /profile
  *
  * Cameras tab:
- *   GET/POST /v1/cameras, GET/PATCH/DELETE /v1/cameras/{id}
- *   PATCH /v1/cameras/{id}/status
+ *   GET/POST /cameras, GET/PATCH/DELETE /cameras/{id}
+ *   PATCH /cameras/{id}/status
  *
  * Devices tab:
- *   GET/POST /v1/devices, GET/PATCH/DELETE /v1/devices/{id}
- *   GET /v1/devices/{id}/health/latest
+ *   GET/POST /devices, GET/PATCH/DELETE /devices/{id}
+ *   GET /devices/{id}/health/latest
  */
 
 /** Standard envelope used by some device/camera mocks. */
@@ -23,19 +23,8 @@ export type ApiResponse<T> = {
   data?: T;
 };
 
-/** Fields every saved record usually has. */
-export type BaseEntity = {
-  id: string;
-  createdAt: number | string;
-};
-
-/** Helper: take shape T and add id + createdAt. */
-export type Entity<T> = {
-  [K in keyof T]: T[K];
-} & BaseEntity;
-
 /**
- * User from GET /v1/profile (UserDTO).
+ * User from GET /profile (UserDTO).
  * `id` is a copy of `user_id` for older UI that still reads `id`.
  */
 export type User = {
@@ -47,6 +36,7 @@ export type User = {
   company_id: string;
   status: string;
   mfa_enabled: boolean;
+  role?: string | null;
   role_name?: string | null;
   is_deleted?: boolean;
   firstName?: string;
@@ -56,7 +46,7 @@ export type User = {
   updatedAt?: number | string | null;
 };
 
-/** POST /v1/auth/login — LoginResponse after a successful (non-MFA) login. */
+/** POST /auth/login — LoginResponse after a successful (non-MFA) login. */
 export type LoginTokenData = {
   access_token: string;
   refresh_token: string | null;
@@ -71,7 +61,7 @@ export type AuthResponse = {
   user: User;
 };
 
-/** POST /v1/companies — CompanyDTO (no envelope). */
+/** POST /companies — CompanyDTO (no envelope). */
 export type Company = {
   company_id: string;
   company_name: string;
@@ -85,7 +75,7 @@ export type Company = {
   updated_at?: string;
 };
 
-/** Body for POST /v1/companies */
+/** Body for POST /companies */
 export type CompanyCreatePayload = {
   company_name: string;
   contact_person_name?: string;
@@ -95,7 +85,7 @@ export type CompanyCreatePayload = {
   company_description?: string;
 };
 
-/** POST /v1/companies/{company_id}/branches — CompanyBranchDTO */
+/** POST /companies/{company_id}/branches — CompanyBranchDTO */
 export type CompanyBranch = {
   branch_id: string;
   company_id: string;
@@ -109,7 +99,7 @@ export type CompanyBranch = {
   updated_at?: string;
 };
 
-/** Body for POST /v1/companies/{company_id}/branches */
+/** Body for POST /companies/{company_id}/branches */
 export type CompanyBranchCreatePayload = {
   company_id: string;
   branch_name: string;
@@ -119,7 +109,7 @@ export type CompanyBranchCreatePayload = {
   branch_contact_person_designation?: string;
 };
 
-/** GET /v1/countries — CountryDTO */
+/** GET /countries — CountryDTO */
 export type Country = {
   country_id: string;
   country_name: string;
@@ -127,7 +117,7 @@ export type Country = {
   updated_at?: string;
 };
 
-/** GET /v1/countries/{id}/states — StateDTO */
+/** GET /countries/{id}/states — StateDTO */
 export type State = {
   state_id: string;
   state_name: string;
@@ -136,9 +126,10 @@ export type State = {
   updated_at?: string;
 };
 
-/** POST /v1/addresses — AddressDTO */
+/** POST /addresses — AddressDTO */
 export type CompanyAddress = {
   address_id: string;
+  branch_id?: string | null;
   country_id: string;
   state_id: string;
   city: string;
@@ -149,13 +140,12 @@ export type CompanyAddress = {
   postal_code?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-  branch_id?: string | null;
   is_deleted?: boolean;
   created_at?: string;
   updated_at?: string;
 };
 
-/** Body for POST /v1/addresses */
+/** Body for POST /addresses */
 export type CompanyAddressCreatePayload = {
   country_id: string;
   state_id: string;
@@ -170,22 +160,7 @@ export type CompanyAddressCreatePayload = {
   branch_id?: string | null;
 };
 
-/** Paginated list envelope from older mocks. */
-export type PaginatedApiResponse<T> = {
-  code?: number;
-  message?: string | null;
-  data?: T;
-  meta?: {
-    pagination?: {
-      page?: number;
-      pages?: number;
-      size?: number;
-      total?: number;
-    };
-  };
-};
-
-/** GET/POST /v1/cameras — CameraDTO */
+/** GET/POST /cameras — CameraDTO */
 export type CameraDto = {
   camera_id: string;
   camera_name: string;
@@ -204,7 +179,7 @@ export type CameraDto = {
   updated_at?: string;
 };
 
-/** Body for POST /v1/cameras */
+/** Body for POST /cameras */
 export type CameraCreatePayload = {
   camera_name: string;
   company_device_id: string;
@@ -219,7 +194,7 @@ export type CameraCreatePayload = {
   fps_limit?: number | null;
 };
 
-/** Body for PATCH /v1/cameras/{id} */
+/** Body for PATCH /cameras/{id} */
 export type CameraUpdatePayload = {
   camera_name?: string;
   camera_type?: string;
@@ -233,7 +208,7 @@ export type CameraUpdatePayload = {
 };
 
 /** Nested assignment on DeviceDTO */
-export type CompanyDeviceAssignmentDto = {
+type CompanyDeviceAssignmentDto = {
   company_device_id: string;
   device_id: string;
   company_id?: string | null;
@@ -243,7 +218,7 @@ export type CompanyDeviceAssignmentDto = {
   approved_at?: string | null;
 };
 
-/** GET /v1/devices — DeviceDTO */
+/** GET /devices — DeviceDTO */
 export type DeviceDto = {
   device_id: string;
   device_name: string;
@@ -260,18 +235,20 @@ export type DeviceDto = {
   current_assignment?: CompanyDeviceAssignmentDto | null;
 };
 
-/** Body for POST /v1/devices */
+/** Body for POST /devices */
 export type DeviceCreatePayload = {
   device_name: string;
   ip: string;
-  dns_name?: string | null;
+  dns_name: string | null;
+  device_role?: string;
   serial_no: string;
   mac_id: string;
-  manufacturing_date?: string | null;
+  manufacturing_date: string | null;
   branch_id: string;
+  company_id?: string;
 };
 
-/** Body for PATCH /v1/devices/{id} */
+/** Body for PATCH /devices/{id} */
 export type DeviceUpdatePayload = {
   device_name?: string;
   ip?: string;
@@ -281,7 +258,7 @@ export type DeviceUpdatePayload = {
   manufacturing_date?: string | null;
 };
 
-/** GET /v1/devices/{id}/health/latest */
+/** GET /devices/{id}/health/latest */
 export type DeviceHealthDto = {
   device_health_id: string;
   company_device_id: string;
@@ -348,7 +325,7 @@ export type RoleDto = {
   role_name: string;
 };
 
-export type PermissionDto = {
+type PermissionDto = {
   permission_id: number;
   name: string;
   module: string;

@@ -1,5 +1,5 @@
 /**
- * Update device — PATCH /v1/devices/{id}
+ * Update device — PATCH /devices/{id}
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -24,8 +24,8 @@ export const updateDevice = async ({
 }: UpdateDeviceInput): Promise<AdoptedDevice> => {
   const device = await api.patch<
     DeviceUpdatePayload,
-    DeviceDto | { data?: DeviceDto }
-  >(`/v1/devices/${deviceId}`, data);
+    DeviceDto
+  >(`/devices/${deviceId}`, data);
 
   const dto = unwrapDevice(device);
   if (!dto?.device_id) throw new Error('Failed to update device');

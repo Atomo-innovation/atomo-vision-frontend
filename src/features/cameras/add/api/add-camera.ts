@@ -1,5 +1,5 @@
 /**
- * Add camera — POST /v1/cameras
+ * Add camera — POST /cameras
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -18,8 +18,9 @@ const optionalText = (value?: string): string | null => {
 
 const toCreatePayload = (data: AddCameraInput): CameraCreatePayload => {
   const liveSource =
-    data.sources.find((source) => source.role !== 'snapshot' && source.url.trim()) ??
-    data.sources.find((source) => source.url.trim());
+    data.sources.find(
+      (source) => source.role !== 'snapshot' && source.url.trim(),
+    ) ?? data.sources.find((source) => source.url.trim());
 
   if (!data.companyDeviceId.trim()) {
     throw new Error('Select a device before adding a camera.');
@@ -43,8 +44,8 @@ export const addCamera = async (
 ): Promise<AdoptedCamera> => {
   const camera = await api.post<
     CameraCreatePayload,
-    CameraDto | { data?: CameraDto }
-  >('/v1/cameras', toCreatePayload(data));
+    CameraDto
+  >('/cameras', toCreatePayload(data));
 
   return parseCameraResponse(camera);
 };

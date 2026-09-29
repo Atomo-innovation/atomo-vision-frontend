@@ -1,55 +1,97 @@
+import { useNavigate } from 'react-router';
+
 import { Button } from '@/components/ui/button';
+import { useNotifications } from '@/components/ui/notifications';
+import { SetupWizardSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { paths } from '@/config/paths';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
-import { completeSetupStep } from '@/features/setup/config';
-
-const InfoRow = ({ label, value }: { label: string; value: string }) => {
-  if (!value) return null;
-
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <span className="text-sm text-slate-500">{label}</span>
-      <strong className="break-all text-right text-sm font-medium text-slate-900">
-        {value}
-      </strong>
-    </div>
-  );
-};
+import { useRegisterMaster } from '@/features/devices/add/api/register-master';
+import { useRegisterSlave } from '@/features/devices/add/api/register-slave';
+import { useResetDeviceRole } from '@/features/devices/roles/api/reset-device-role';
+import { completeSetupStep, readSetupState } from '@/features/setup/config';
 
 type CurrentDeviceProps = {
   onContinue: () => void;
+  onBack?: () => void;
 };
 
-export const CurrentDevice = ({ onContinue }: CurrentDeviceProps) => {
+export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
   const query = useCurrentDevice();
   const device = query.data;
+  const setup = readSetupState();
+  const activeRole = setup.device?.deviceRole || 'master';
+
+  const navigate = useNavigate();
+  const { addNotification } = useNotifications();
+  const resetRoleMutation = useResetDeviceRole();
+  const registerMasterMutation = useRegisterMaster();
+  const registerSlaveMutation = useRegisterSlave();
+
+  const handleReset = () => {
+    if (
+      !window.confirm(
+        'Are you sure you want to reset the device role and start over?',
+      )
+    )
+      return;
+
+    resetRoleMutation.mutate(undefined, {
+      onSuccess: () => {
+        addNotification({
+          type: 'success',
+          title: 'Role Reset',
+          message: 'The device role has been cleared.',
+        });
+        navigate(paths.setup.deviceRole.getHref());
+      },
+    });
+  };
 
   const handleContinue = () => {
     if (!device) return;
 
-    completeSetupStep('device', {
-      device: {
-        deviceId: device.id,
-        companyId: '',
-        branchId: '',
-        deviceName: device.name,
-        ip: device.ip,
-        deviceRole: device.deviceRole,
-        status: device.status,
-        serialNo: device.serialNo,
-        macId: device.macId,
-        manufacturingDate: '',
-      },
-    });
-    onContinue();
+    const deviceName = device.name;
+    const ip = device.ip;
+    const dnsName = device.dns;
+    const serialNo =
+      device.serialNo ||
+      `SN-${device.macId.replace(/:/g, '').slice(-8) || '00000001'}`;
+
+    const saveAndContinue = (resolvedDeviceId: string) => {
+      completeSetupStep('device', {
+        device: {
+          deviceId: resolvedDeviceId,
+          deviceRole: activeRole as any,
+        },
+      });
+      onContinue();
+    };
+
+    const registerData = {
+      name: deviceName,
+      ip,
+      macId: device.macId,
+      serialNo,
+      dnsName,
+    };
+
+    if (activeRole === 'master') {
+      registerMasterMutation.mutate(registerData, {
+        onSuccess: (res) => saveAndContinue(res.device_id),
+        onError: () => saveAndContinue(device.id),
+      });
+    } else {
+      // registerSlaveMutation.mutate(registerData, {
+      //   onSuccess: (res) => saveAndContinue(res.device_id),
+      //   onError: () => saveAndContinue(device.id),
+      // });
+      saveAndContinue(device.id);
+    }
   };
 
   if (query.isLoading) {
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <SetupWizardSkeleton />;
   }
 
   if (!device) {
@@ -67,25 +109,42 @@ export const CurrentDevice = ({ onContinue }: CurrentDeviceProps) => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm text-slate-600">
-          Welcome. This is the device you are setting up.
-        </p>
-        <h2 className="mt-3 text-xl font-semibold tracking-tight text-slate-900">
-          {device.name}
-        </h2>
+      <div className="space-y-4 rounded-md border border-slate-200 bg-white p-6 font-medium text-slate-900 shadow-sm">
+        <div>Device name: {device.name}</div>
+        <div>DNS: {device.dns}</div>
+        <div>IP: {device.ip}</div>
       </div>
 
-      <div className="divide-y divide-slate-100 border-y border-slate-100">
-        <InfoRow label="Device name" value={device.name} />
-        <InfoRow label="IP address" value={device.ip} />
-        <InfoRow label="Serial no." value={device.serialNo} />
-        <InfoRow label="MAC ID" value={device.macId} />
+      <div className="flex items-center gap-4">
+        <Button
+          type="button"
+          variant="destructive"
+          className="bg-[#f44336] uppercase shadow-sm hover:bg-[#d32f2f]"
+          onClick={handleReset}
+          disabled={resetRoleMutation.isPending}
+        >
+          {resetRoleMutation.isPending ? 'Resetting...' : 'Reset role.yaml'}
+        </Button>
       </div>
 
-      <Button type="button" onClick={handleContinue}>
-        Continue
-      </Button>
+      <div className="mt-6 flex justify-between border-t pt-4">
+        <div className="flex gap-2">
+          {onBack && (
+            <Button type="button" variant="outline" onClick={onBack}>
+              Back
+            </Button>
+          )}
+        </div>
+        <Button
+          type="button"
+          onClick={handleContinue}
+          isLoading={
+            registerMasterMutation.isPending || registerSlaveMutation.isPending
+          }
+        >
+          Continue
+        </Button>
+      </div>
     </div>
   );
 };

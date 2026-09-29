@@ -25,6 +25,7 @@ type SetupLayoutProps = {
   title: string; // page heading + browser tab title
   children: React.ReactNode; // the actual form/content for that step
   wide?: boolean; // wider card for device details
+  hideStepper?: boolean;
 };
 
 export const SetupLayout = ({
@@ -32,20 +33,23 @@ export const SetupLayout = ({
   title,
   children,
   wide = false,
+  hideStepper = false,
 }: SetupLayoutProps) => {
   return (
     <>
       {/* Update browser tab title to match this step */}
       <Head title={title} />
 
-      {/* Full-page background */}
-      <div className="min-h-screen bg-slate-50">
+      {/* Full-page background (matching current canvas #f1f5f9 / #080c14) */}
+      <div className="min-h-screen bg-slate-100 text-slate-900 transition-colors duration-150 dark:bg-[#080c14] dark:text-slate-100">
         {/* Top header with the progress stepper */}
-        <header className="border-b border-slate-200/80 bg-white">
-          <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
-            <SetupStepper currentStep={currentStep} />
-          </div>
-        </header>
+        {!hideStepper && (
+          <header className="border-b border-slate-200/80 bg-white shadow-[0_1px_2px_0_rgba(0,0,0,0.02)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724]">
+            <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+              <SetupStepper currentStep={currentStep} />
+            </div>
+          </header>
+        )}
 
         {/* Main area: title + white card for page content */}
         <main
@@ -55,13 +59,13 @@ export const SetupLayout = ({
               : 'mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8'
           }
         >
-          {/* Big page title (e.g. "Company Registration") */}
-          <h1 className="mb-2 text-2xl font-semibold tracking-tight text-slate-900">
+          {/* Big page title */}
+          <h1 className="mb-2 font-heading text-2xl text-center font-bold tracking-tight text-slate-900 dark:text-slate-100">
             {title}
           </h1>
 
-          {/* White card — each step renders its form inside here via children */}
-          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
+          {/* Elevated white card */}
+          <div className="mt-6 rounded-2xl border border-slate-200/85 bg-white p-6 shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] sm:p-8">
             {children}
           </div>
         </main>

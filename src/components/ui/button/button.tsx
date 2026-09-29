@@ -7,26 +7,34 @@ import { cn } from '@/utils/cn';
 import { Spinner } from '../spinner';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-xl text-xs font-semibold tracking-tight transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-spring focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
   {
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow hover:bg-primary/90',
+          'border border-slate-900 bg-slate-900 text-white shadow-[0_1px_2px_0_rgba(0,0,0,0.08),inset_0_1px_0_0_rgba(255,255,255,0.16)] hover:bg-slate-800 hover:shadow-[0_2px_6px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.2)] active:bg-slate-950 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-900',
+        brand:
+          'border border-[#1b55f5] bg-[#1b55f5] text-white shadow-[0_1px_2px_0_rgba(27,85,245,0.2),inset_0_1px_0_0_rgba(255,255,255,0.2)] hover:bg-[#1545c9] hover:shadow-[0_2px_8px_0_rgba(27,85,245,0.35)] active:bg-[#0f36a5]',
+        cta: 'border border-[#ff671d] bg-[#ff671d] text-white shadow-[0_1px_2px_0_rgba(255,103,29,0.2),inset_0_1px_0_0_rgba(255,255,255,0.2)] hover:bg-[#e85610] hover:shadow-[0_2px_8px_0_rgba(255,103,29,0.35)] active:bg-[#cc4706]',
         destructive:
-          'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
+          'border border-red-200/90 bg-red-50 text-red-700 shadow-sm hover:border-red-600 hover:bg-red-600 hover:text-white hover:shadow-[0_2px_8px_rgba(220,38,38,0.25)] dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-600',
         outline:
-          'border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground',
+          'border border-slate-200/90 bg-white text-slate-800 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)] hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 hover:shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-200 dark:hover:border-white/20 dark:hover:bg-[#202b40] dark:hover:text-white',
         secondary:
-          'bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
-        link: 'text-primary underline-offset-4 hover:underline',
+          'border border-slate-200/80 bg-slate-100/90 text-slate-800 hover:border-slate-300 hover:bg-slate-200/90 dark:border-white/10 dark:bg-[#182030] dark:text-slate-200 dark:hover:bg-[#202b40]',
+        ghost:
+          'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900 active:bg-slate-200/80 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white dark:active:bg-white/15',
+        link: 'text-[#1b55f5] underline-offset-4 hover:underline active:scale-100',
+        emerald:
+          'border border-emerald-600 bg-emerald-600 text-white shadow-[0_1px_2px_0_rgba(0,0,0,0.08),inset_0_1px_0_0_rgba(255,255,255,0.2)] hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] active:bg-emerald-700',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-10 rounded-md px-8',
-        icon: 'size-9',
+        default: 'h-9 px-4 py-2 text-xs',
+        sm: 'hit-target h-8 rounded-lg px-3 text-xs',
+        xs: 'hit-target h-7 rounded-lg px-2.5 text-xs',
+        lg: 'h-11 rounded-2xl px-6 text-sm',
+        icon: 'hit-target size-9 rounded-xl',
+        'icon-sm': 'hit-target size-7 rounded-lg',
       },
     },
     defaultVariants: {
@@ -62,11 +70,16 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
+        disabled={isLoading || props.disabled}
         {...props}
       >
-        {isLoading && <Spinner size="sm" className="text-current" />}
-        {!isLoading && icon && <span className="mr-2">{icon}</span>}
-        <span className="mx-2">{children}</span>
+        {isLoading && <Spinner size="sm" className="mr-2 text-current" />}
+        {!isLoading && icon && (
+          <span className="mr-1.5" aria-hidden="true">
+            {icon}
+          </span>
+        )}
+        <span>{children}</span>
       </Comp>
     );
   },

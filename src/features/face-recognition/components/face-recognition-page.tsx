@@ -1,0 +1,642 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  Clock3,
+  GitMerge,
+  History,
+  Layers3,
+  ScanFace,
+  Trash2,
+  UserRound,
+  Users,
+} from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+
+import {
+  getFaceEventMedia,
+  useClearFaceEvents,
+  useClearUnknownClusters,
+  useDeleteFaceCluster,
+  useFaceClusters,
+  useFaceEvents,
+  useRebuildFaceClusters,
+  useDeleteFacePhoto,
+  useRenameFaceCluster,
+} from '../api/get-face-events';
+
+type FaceTab = 'overview' | 'people' | 'unknown' | 'detections';
+
+const formatConfidence = (value: number | string | null | undefined) => {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return `${(number <= 1 ? number * 100 : number).toFixed(1)}%`;
+};
+
+const FaceImage = ({ eventId }: { eventId: string }) => {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getFaceEventMedia(eventId)
+      .then((url) => {
+        if (!cancelled) setSrc(url);
+      })
+      .catch(() => {
+        if (!cancelled) setSrc(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId]);
+
+  if (!src) {
+    return (
+      <div className="flex h-24 w-32 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-400 dark:bg-[#0c121e]">
+        No image
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt="Detected face"
+      className="h-24 w-32 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-white/10"
+    />
+  );
+};
+
+const ClusterPhotos = ({
+  urls,
+  name,
+  photos,
+  onDeletePhoto,
+  deletingPhotoId,
+}: {
+  urls: string[];
+  name: string;
+  photos?: Array<{ id: string; url: string }>;
+  onDeletePhoto?: (photoId: string) => void;
+  deletingPhotoId?: string | null;
+}) => (
+  <div className="max-h-96 overflow-y-auto">
+    <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 dark:bg-[#0c121e]">
+      {(photos?.length
+        ? photos
+        : urls.map((url) => ({ id: '', url })))
+        .map((photo, index) => (
+          <div
+            key={photo.id || `${photo.url}-${index}`}
+            className="group relative"
+          >
+            <img
+              src={photo.url}
+              alt={name}
+              className="aspect-square w-full object-cover"
+            />
+            {onDeletePhoto && photo.id ? (
+              <button
+                type="button"
+                onClick={() => onDeletePhoto(photo.id)}
+                disabled={deletingPhotoId === photo.id}
+                title="Remove this photo from the cluster"
+                className="absolute right-1 top-1 rounded-md bg-red-600/90 p-1.5 text-white opacity-0 shadow transition group-hover:opacity-100 disabled:opacity-50"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            ) : null}
+          </div>
+        ))}
+      {(!photos?.length && urls.length === 0) ? (
+        <div className="col-span-3 flex aspect-[3/1] items-center justify-center text-xs text-slate-400">
+          No preview available
+        </div>
+      ) : null}
+    </div>
+  </div>
+);
+
+export const FaceRecognitionPage = () => {
+  const queryClient = useQueryClient();
+  const clustersQuery = useFaceClusters();
+  const eventsQuery = useFaceEvents();
+  const renameMutation = useRenameFaceCluster();
+  const rebuildMutation = useRebuildFaceClusters();
+  const clearEventsMutation = useClearFaceEvents();
+  const clearUnknownEventsMutation = useClearFaceEvents();
+  const clearUnknownClustersMutation = useClearUnknownClusters();
+  const deleteClusterMutation = useDeleteFaceCluster();
+  const deletePhotoMutation = useDeleteFacePhoto();
+
+  const [activeTab, setActiveTab] = useState<FaceTab>('overview');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState('');
+
+  const clusters = clustersQuery.data ?? [];
+  const events = eventsQuery.data ?? [];
+
+  const addedPeople = useMemo(
+    () =>
+      clusters.filter(
+        (cluster) =>
+          cluster.type === 'person' &&
+          cluster.name.trim().toLowerCase() !== 'unknown',
+      ),
+    [clusters],
+  );
+
+  const unknownClusters = useMemo(
+    () =>
+      clusters.filter(
+        (cluster) =>
+          cluster.type !== 'person' ||
+          cluster.name.trim().toLowerCase() === 'unknown',
+      ),
+    [clusters],
+  );
+
+  const refreshFaceData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['face-recognition', 'clusters'],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['face-recognition', 'events'],
+      }),
+    ]);
+  };
+
+  const saveName = async (clusterId: string) => {
+    const name = draftName.trim();
+    if (!name) return;
+
+    const duplicate = addedPeople.find(
+      (cluster) =>
+        cluster.id !== clusterId &&
+        cluster.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+
+    if (duplicate) {
+      const confirmed = window.confirm(
+        `"${name}" already exists. Merge this cluster into "${duplicate.name}"?
+
+All photos from this cluster will be moved into the existing person.`,
+      );
+      if (!confirmed) return;
+    }
+
+    await renameMutation.mutateAsync({ clusterId, name });
+    setEditingId(null);
+    setDraftName('');
+    await refreshFaceData();
+  };
+
+  const rebuild = async () => {
+    await rebuildMutation.mutateAsync();
+    await refreshFaceData();
+  };
+
+  const clearAllDetections = async () => {
+    const confirmed = window.confirm(
+      'Remove all face detections from the Recognition history? Named clusters and stored face embeddings will NOT be deleted.',
+    );
+    if (!confirmed) return;
+
+    await clearEventsMutation.mutateAsync({ unknownOnly: false });
+    await refreshFaceData();
+  };
+
+  const clearUnknownDetections = async () => {
+    const confirmed = window.confirm(
+      'Remove all unknown face detections from Recognition history? Named people will not be affected.',
+    );
+    if (!confirmed) return;
+
+    await clearUnknownEventsMutation.mutateAsync({ unknownOnly: true });
+    await refreshFaceData();
+  };
+
+  const deletePhoto = async (clusterName: string, photoId: string) => {
+    const confirmed = window.confirm(
+      `Remove this photo from "${clusterName}"? Its embedding will also be deleted and it will no longer be used for recognition.`,
+    );
+    if (!confirmed) return;
+
+    await deletePhotoMutation.mutateAsync(photoId);
+    await refreshFaceData();
+  };
+
+  const deleteCluster = async (cluster: (typeof clusters)[number]) => {
+    const confirmed = window.confirm(
+      `Delete "${cluster.name}" completely? All photos and embeddings in this cluster will be removed. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    await deleteClusterMutation.mutateAsync(cluster.id);
+    await refreshFaceData();
+  };
+
+  const clearUnknownClusters = async () => {
+    const confirmed = window.confirm(
+      'Delete all unknown clusters and their stored face photos/embeddings? This cannot be undone.',
+    );
+    if (!confirmed) return;
+
+    await clearUnknownClustersMutation.mutateAsync();
+    await refreshFaceData();
+  };
+
+  const tabs: Array<{
+    id: FaceTab;
+    label: string;
+    count: number;
+    icon: typeof Users;
+  }> = [
+    { id: 'overview', label: 'Overview', count: addedPeople.length, icon: Layers3 },
+    { id: 'people', label: 'Added People', count: addedPeople.length, icon: Users },
+    { id: 'unknown', label: 'Unknown Clusters', count: unknownClusters.length, icon: ScanFace },
+    { id: 'detections', label: 'Detections', count: events.length, icon: History },
+  ];
+
+  const renderCluster = (cluster: (typeof clusters)[number]) => {
+    const isNamed =
+      cluster.type === 'person' &&
+      cluster.name.trim().toLowerCase() !== 'unknown';
+
+    return (
+      <article
+        key={cluster.id}
+        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-white/10 dark:bg-[#111724]"
+      >
+        <ClusterPhotos
+          urls={cluster.preview_urls}
+          photos={cluster.photo_previews}
+          name={cluster.name}
+          onDeletePhoto={(photoId) => void deletePhoto(cluster.name, photoId)}
+          deletingPhotoId={deletePhotoMutation.isPending ? deletePhotoMutation.variables : null}
+        />
+
+        <div className="p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span
+              className={
+                isNamed
+                  ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700'
+                  : 'rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-700'
+              }
+            >
+              {isNamed ? 'ADDED PERSON' : 'UNKNOWN'}
+            </span>
+            <span className="text-xs font-medium text-slate-500">
+              {cluster.photo_count} photos
+            </span>
+          </div>
+
+          {editingId === cluster.id ? (
+            <div className="flex gap-2">
+              <input
+                autoFocus
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void saveName(cluster.id);
+                  if (event.key === 'Escape') setEditingId(null);
+                }}
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e]"
+                placeholder="Enter person's name"
+              />
+              <button
+                type="button"
+                onClick={() => void saveName(cluster.id)}
+                disabled={renameMutation.isPending || !draftName.trim()}
+                className="rounded-lg bg-[#1b55f5] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                Save
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(cluster.id);
+                setDraftName(
+                  isNamed && cluster.name.toLowerCase() !== 'unknown'
+                    ? cluster.name
+                    : '',
+                );
+              }}
+              className="flex w-full items-center gap-2 text-left"
+            >
+              <UserRound className="size-4 text-violet-500" />
+              <span className="truncate font-semibold text-slate-900 dark:text-white">
+                {cluster.name}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void deleteCluster(cluster)}
+            disabled={deleteClusterMutation.isPending}
+            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"
+          >
+            <Trash2 className="size-3.5" />
+            Delete cluster
+          </button>
+
+          {!isNamed ? (
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              Give this cluster a name. If that person already exists, the two
+              clusters will be merged.
+            </p>
+          ) : (
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              New matching faces will be added to this person automatically.
+            </p>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <div className="min-h-full bg-slate-50/50 p-6 dark:bg-[#0c121e]">
+      <div className="mx-auto max-w-[1600px] space-y-6">
+        <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#111724]">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="mb-2 flex items-center gap-2">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10">
+                  <ScanFace className="size-5" />
+                </div>
+                <h1 className="text-xl font-bold tracking-tight">Face Recognition</h1>
+              </div>
+              <p className="max-w-2xl text-sm leading-6 text-slate-500">
+                Organize similar faces into clusters, add people by name, and
+                automatically match future detections with a stricter similarity check.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void rebuild()}
+              disabled={rebuildMutation.isPending}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1b55f5] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1648d4] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <GitMerge className="size-4" />
+              {rebuildMutation.isPending ? 'Grouping faces…' : 'Refresh clusters'}
+            </button>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0c121e]">
+              <p className="text-xs text-slate-500">Added people</p>
+              <p className="mt-1 text-2xl font-bold">{addedPeople.length}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0c121e]">
+              <p className="text-xs text-slate-500">Unknown clusters</p>
+              <p className="mt-1 text-2xl font-bold">{unknownClusters.length}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0c121e]">
+              <p className="text-xs text-slate-500">Recent detections</p>
+              <p className="mt-1 text-2xl font-bold">{events.length}</p>
+            </div>
+          </div>
+        </header>
+
+        <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-white/10 dark:bg-[#111724]">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-[#1b55f5] text-white shadow-sm'
+                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white'
+                }`}
+              >
+                <Icon className="size-4" />
+                {tab.label}
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-500 dark:bg-white/10'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {rebuildMutation.isSuccess ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700">
+            Clusters refreshed using cosine similarity threshold{' '}
+            {rebuildMutation.data.similarity_threshold.toFixed(2)}.
+          </div>
+        ) : null}
+
+        {clustersQuery.isPending ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-[#111724]">
+            Loading face data…
+          </div>
+        ) : clustersQuery.isError ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-sm text-red-600">
+            Failed to load face recognition data.
+          </div>
+        ) : activeTab === 'detections' ? (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">Detection history</h2>
+                <p className="text-sm text-slate-500">
+                  Clear history without deleting your named people or embeddings.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void clearUnknownDetections()}
+                  disabled={clearUnknownEventsMutation.isPending}
+                  className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 disabled:opacity-50"
+                >
+                  <Trash2 className="size-3.5" />
+                  Clear unknown history
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void clearAllDetections()}
+                  disabled={clearEventsMutation.isPending}
+                  className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"
+                >
+                  <Trash2 className="size-3.5" />
+                  Clear all face history
+                </button>
+              </div>
+            </div>
+
+            {events.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#111724]">
+                No face detections in history.
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {events.map((event) => {
+                  const attributes = event.attributes ?? {};
+                  const known = attributes.known === true;
+                  const rawName = attributes.name;
+                  const name =
+                    typeof rawName === 'string' && rawName.trim()
+                      ? rawName
+                      : known
+                        ? 'Recognized'
+                        : 'Unknown';
+
+                  return (
+                    <article
+                      key={`${event.event_id}-${event.object_id ?? 'face'}`}
+                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#111724]"
+                    >
+                      <div className="flex gap-4">
+                        <FaceImage eventId={event.event_id} />
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-2 flex items-center gap-2">
+                            <ScanFace className="size-4 text-violet-500" />
+                            <span className="truncate font-semibold">{name}</span>
+                          </div>
+                          <div className="space-y-1.5 text-xs text-slate-500">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="size-3.5" />
+                              Confidence: {formatConfidence(event.confidence)}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Camera className="size-3.5" />
+                              {event.camera_name ?? '—'} · {event.zone_name ?? '—'}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Clock3 className="size-3.5" />
+                              {new Date(event.occurred_at).toLocaleString()}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : activeTab === 'unknown' ? (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">Unknown clusters</h2>
+                <p className="text-sm text-slate-500">
+                  Review groups before assigning them to a person.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void clearUnknownClusters()}
+                disabled={clearUnknownClustersMutation.isPending || unknownClusters.length === 0}
+                className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"
+              >
+                <Trash2 className="size-3.5" />
+                Delete unknown clusters
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {unknownClusters.map(renderCluster)}
+            </div>
+          </section>
+        ) : activeTab === 'people' ? (
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-lg font-bold">Added People</h2>
+              <p className="text-sm text-slate-500">
+                Named clusters used for future recognition.
+              </p>
+            </div>
+
+            {addedPeople.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#111724]">
+                No people have been added yet. Name an unknown cluster to create the first person.
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {addedPeople.map(renderCluster)}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section className="space-y-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111724]">
+              <div className="flex items-start gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10">
+                  <Users className="size-5" />
+                </div>
+                <div>
+                  <h2 className="font-bold">How recognition works</h2>
+                  <p className="mt-1 text-sm leading-6 text-slate-500">
+                    Unknown faces stay grouped until you identify them. Once you name a
+                    cluster, future faces must pass a stricter similarity and ambiguity
+                    check before receiving that person's name.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-bold">Added People</h2>
+                  <p className="text-sm text-slate-500">Your recognized people.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('people')}
+                  className="text-xs font-semibold text-[#1b55f5] hover:underline"
+                >
+                  View all
+                </button>
+              </div>
+
+              {addedPeople.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#111724]">
+                  Add a person by naming an unknown cluster.
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {addedPeople.slice(0, 6).map(renderCluster)}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/5">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                <div className="text-xs leading-5 text-amber-800 dark:text-amber-300">
+                  <strong>Wrong recognition?</strong> Rename the incorrect cluster,
+                  merge duplicate clusters by using the same person name, or delete
+                  unknown clusters and rebuild them before adding people again.
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+};

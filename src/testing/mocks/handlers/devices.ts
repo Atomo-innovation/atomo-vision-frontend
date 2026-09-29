@@ -1,4 +1,5 @@
 import { HttpResponse, http, passthrough } from 'msw';
+import { v4 as uuidv4 } from 'uuid';
 
 import { devicesStore, type MockAdoptedDevice } from '../devices-store';
 import { networkDelay } from '../utils';
@@ -17,7 +18,7 @@ type AddDeviceBody = {
 const api = (path: string) => `*${path}`;
 
 export const devicesHandlers = [
-  http.get(api('/v1/devices/current'), async () => {
+  http.get(api('/devices/current'), async () => {
     // In the browser, let the machine serving this page report its real IP.
     if (
       typeof window !== 'undefined' &&
@@ -43,7 +44,20 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/v1/devices'), async () => {
+  http.get(api('/status'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      is_role_configured: true,
+      current_role: 'master',
+      is_device_configured: true,
+      is_company_configured: true,
+      is_branch_configured: true,
+      is_address_configured: true,
+      is_user_configured: true,
+    });
+  }),
+
+  http.get(api('/devices'), async () => {
     await networkDelay();
     return HttpResponse.json(
       devicesStore.listAdopted().map((device) => ({
@@ -73,7 +87,7 @@ export const devicesHandlers = [
     );
   }),
 
-  http.get(api('/v1/devices/:deviceId'), async ({ params }) => {
+  http.get(api('/devices/:deviceId'), async ({ params }) => {
     await networkDelay();
     const device = devicesStore.getAdoptedById(String(params.deviceId));
     if (!device) {
@@ -105,7 +119,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/v1/devices'), async ({ request }) => {
+  http.post(api('/devices'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as AddDeviceBody;
     if (
@@ -116,14 +130,17 @@ export const devicesHandlers = [
       !body.branch_id?.trim()
     ) {
       return HttpResponse.json(
-        { detail: 'device_name, ip, serial_no, mac_id, and branch_id are required' },
+        {
+          detail:
+            'device_name, ip, serial_no, mac_id, and branch_id are required',
+        },
         { status: 400 },
       );
     }
 
     const now = new Date().toISOString();
     const device: MockAdoptedDevice = {
-      device_id: crypto.randomUUID(),
+      device_id: uuidv4(),
       company_id: body.company_id?.trim() || 'company-1',
       branch_id: body.branch_id.trim(),
       device_name: body.device_name.trim(),
@@ -158,7 +175,7 @@ export const devicesHandlers = [
         created_at: device.created_at,
         updated_at: device.updated_at,
         current_assignment: {
-          company_device_id: crypto.randomUUID(),
+          company_device_id: uuidv4(),
           device_id: device.device_id,
           company_id: device.company_id || null,
           branch_id: device.branch_id || null,
@@ -172,7 +189,7 @@ export const devicesHandlers = [
     );
   }),
 
-  http.get(api('/api/v1/devices'), async () => {
+  http.get(api('/devices'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -181,7 +198,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/devices/discover/scan'), async () => {
+  http.post(api('/devices/discover/scan'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -193,7 +210,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/devices/:deviceId/health'), async ({ params }) => {
+  http.get(api('/devices/:deviceId/health'), async ({ params }) => {
     await networkDelay();
     const deviceId = String(params.deviceId);
     const device = devicesStore.getAdoptedById(deviceId);
@@ -210,7 +227,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/devices/:deviceId'), async ({ params }) => {
+  http.get(api('/devices/:deviceId'), async ({ params }) => {
     await networkDelay();
     const device = devicesStore.getAdoptedById(String(params.deviceId));
     if (!device) {
@@ -226,7 +243,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/devices'), async ({ request }) => {
+  http.post(api('/devices'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as AddDeviceBody;
 
@@ -239,7 +256,7 @@ export const devicesHandlers = [
 
     const now = new Date().toISOString();
     const device: MockAdoptedDevice = {
-      device_id: crypto.randomUUID(),
+      device_id: uuidv4(),
       company_id: body.company_id?.trim() || 'company-1',
       branch_id: body.branch_id?.trim() || 'branch-1',
       device_name: body.device_name.trim(),
@@ -263,6 +280,71 @@ export const devicesHandlers = [
       code: 200,
       message: null,
       data: device,
+    });
+  }),
+
+
+
+  http.post(api('/device-role/role'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Role assigned successfully',
+    });
+  }),
+
+  http.post(api('/device-role/role/reset'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Role reset successfully',
+    });
+  }),
+
+  http.get(api('/device-role/devices'), async () => {
+    await networkDelay();
+    return HttpResponse.json([]);
+  }),
+
+  http.post(api('/device-role/devices/join'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      dns: `client-${Date.now().toString(36)}.local`,
+      message: 'Joined master successfully',
+    });
+  }),
+
+  http.post(api('/device-role/devices/remove'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Device removed successfully',
+    });
+  }),
+
+  http.get(api('/devices/roles'), async () => {
+    await networkDelay();
+    return HttpResponse.json([
+      { id: 'master', name: 'Master', description: 'Central control unit' },
+      {
+        id: 'client',
+        name: 'Client / Slave',
+        description: 'Connected processing node',
+      },
+      {
+        id: 'standalone',
+        name: 'Standalone',
+        description: 'Independent single unit',
+      },
+    ]);
+  }),
+
+  http.post(api('/devices/registry'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      success: true,
+      message: 'Device registered successfully',
     });
   }),
 ];
