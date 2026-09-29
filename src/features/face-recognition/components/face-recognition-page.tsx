@@ -459,9 +459,9 @@ All photos from this cluster will be moved into the existing person.`,
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold">Detection history</h2>
+                <h2 className="text-lg font-bold">Face presence</h2>
                 <p className="text-sm text-slate-500">
-                  Clear history without deleting your named people or embeddings.
+                  One live card per known person or unknown profile. Recognition continues in the background.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
