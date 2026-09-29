@@ -55,7 +55,10 @@ export const useUpdateCompany = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateCompany,
-    onSuccess: (_data, vars) => {
+    onSuccess: (data, vars) => {
+      if (data) {
+        queryClient.setQueryData(['company', vars.companyId], data);
+      }
       void queryClient.invalidateQueries({
         queryKey: ['company', vars.companyId],
       });

@@ -234,11 +234,6 @@ export const getSetupStepRedirect = (
 ): string | null => {
   const state = readSetupState();
 
-  // If role is master, allow direct access to login.
-  if (targetStep === 7 && state.deviceRole?.roleSelected && state.device?.deviceRole === 'master') {
-    return null;
-  }
-
   for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
     if (!hasStepData(state, key)) {
       return SETUP_STEP_PATHS[key];

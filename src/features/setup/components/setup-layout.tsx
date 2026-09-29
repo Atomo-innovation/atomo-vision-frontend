@@ -60,7 +60,7 @@ export const SetupLayout = ({
           }
         >
           {/* Big page title */}
-          <h1 className="mb-2 font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="mb-2 font-heading text-2xl text-center font-bold tracking-tight text-slate-900 dark:text-slate-100">
             {title}
           </h1>
 

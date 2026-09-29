@@ -44,6 +44,19 @@ export const devicesHandlers = [
     });
   }),
 
+  http.get(api('/status'), async () => {
+    await networkDelay();
+    return HttpResponse.json({
+      is_role_configured: true,
+      current_role: 'master',
+      is_device_configured: true,
+      is_company_configured: true,
+      is_branch_configured: true,
+      is_address_configured: true,
+      is_user_configured: true,
+    });
+  }),
+
   http.get(api('/devices'), async () => {
     await networkDelay();
     return HttpResponse.json(
@@ -270,29 +283,7 @@ export const devicesHandlers = [
     });
   }),
 
-  http.get(api('/device-role/role/status'), async () => {
-    await new Promise((r) => setTimeout(r, 30000));
-    return HttpResponse.json({
-      has_role: false,
-      role: null,
-    });
-  }),
 
-  http.get(api('/device-role/role/defaults/:role'), async ({ params }) => {
-    await networkDelay();
-    const role = String(params.role || 'master');
-    return HttpResponse.json({
-      device_name: 'test-device',
-      dns: `test-device-${role}.local`,
-      ip: '127.0.0.1',
-      mac: '00:11:22:33:44:55',
-    });
-  }),
-
-  http.get(api('/device-role/role/discover'), async () => {
-    await networkDelay();
-    return HttpResponse.json([]);
-  }),
 
   http.post(api('/device-role/role'), async () => {
     await networkDelay();

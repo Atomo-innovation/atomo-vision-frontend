@@ -6,14 +6,15 @@ import { useNavigate } from 'react-router';
 
 import { paths } from '@/config/paths';
 import { CompanyAddressForm } from '@/features/company-address/components/company-address-form';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { readSetupState } from '@/features/setup/config';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
 
 const SetupCompanyAddressRoute = () => {
   const navigate = useNavigate();
-  const { data: roleStatus } = useDeviceRoleStatus();
-  const isSlave = roleStatus?.role === 'slave' || roleStatus?.role === 'client';
+  const setupState = readSetupState();
+  const localRole = setupState.device?.deviceRole;
+  const isSlave = localRole === 'slave' || localRole === 'client';
 
   return (
     <SetupStepGuard step={5}>

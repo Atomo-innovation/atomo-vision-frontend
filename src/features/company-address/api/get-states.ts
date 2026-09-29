@@ -13,11 +13,18 @@ import { State } from '@/types/api';
 export const getStatesByCountry = async (
   countryId: string,
 ): Promise<State[]> => {
-  const response = await api.get<never, State[]>(
-    `/countries/${countryId}/states`,
-  );
-
-  return response;
+  const response = await api.get<never, any>(`/countries/${countryId}/states`);
+  
+  if (Array.isArray(response)) return response;
+  
+  if (response && typeof response === 'object') {
+    if (Array.isArray(response.data)) return response.data;
+    
+    const firstArrayValue = Object.values(response).find(val => Array.isArray(val));
+    if (firstArrayValue) return firstArrayValue as State[];
+  }
+  
+  return [];
 };
 
 export const getStatesQueryOptions = (countryId: string) =>
@@ -25,7 +32,7 @@ export const getStatesQueryOptions = (countryId: string) =>
     queryKey: ['states', countryId],
     queryFn: () => getStatesByCountry(countryId),
     enabled: countryId.trim().length > 0,
-    staleTime: Infinity,
+    staleTime: 1000 * 60 * 5, // 5 minutes (avoids getting stuck with empty data during dev)
   });
 
 type UseStatesOptions = {

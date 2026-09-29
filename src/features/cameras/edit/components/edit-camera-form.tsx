@@ -28,17 +28,7 @@ export type EditCameraInput = {
   selectedModelIds: string[];
 };
 
-const editCameraFieldsSchema = z.object({
-  name: z.string().trim().min(1, 'Required'),
-  companyDeviceId: z.string().trim().min(1, 'Select a device'),
-  location: z.string().trim().min(1, 'Required'),
-  zone: z.string().optional(),
-  department: z.string().optional(),
-  cameraGroup: z.string().optional(),
-  cameraStatus: z.enum(['online', 'offline', 'disconnected']),
-});
-
-type EditCameraFields = z.infer<typeof editCameraFieldsSchema>;
+import { editCameraFieldsSchema, type EditCameraFields } from '@/utils/validations';
 
 type EditCameraFormProps = {
   camera: AdoptedCamera;

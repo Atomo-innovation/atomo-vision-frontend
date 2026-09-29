@@ -17,14 +17,16 @@ type CurrentDevice = {
   status: DeviceStatus;
   serialNo: string;
   macId: string;
+  masterIp?: string | null;
 };
 
 type CurrentDeviceDto = {
   device_id: string;
   device_name: string;
   ip: string;
-  dns?: string | null;
+  dns_name?: string | null;
   device_role?: DeviceRegistrationRole | null;
+  master_ip?: string | null;
   status?: DeviceStatus | null;
   serial_no?: string | null;
   mac_id?: string | null;
@@ -34,11 +36,12 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
   id: dto.device_id,
   name: dto.device_name,
   ip: dto.ip,
-  dns: dto.dns ?? '',
+  dns: dto.dns_name ?? '',
   deviceRole: dto.device_role ?? 'standalone',
   status: dto.status ?? 'Active',
   serialNo: dto.serial_no ?? '',
   macId: dto.mac_id ?? '',
+  masterIp: dto.master_ip ?? null,
 });
 
 export const getCurrentDevice = async (): Promise<CurrentDevice> => {

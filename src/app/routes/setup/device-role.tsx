@@ -2,32 +2,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import { paths } from '@/config/paths';
-import { discoverMasters } from '@/features/devices/roles/api/discover-masters';
-import { getDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import { DeviceRoleSelect } from '@/features/devices/roles/components/device-role-select';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
 
 export const clientLoader = (queryClient: QueryClient) => async () => {
-  // Fire and forget prefetch. We use .then() to chain the dependent prefetch
-  // without blocking the route transition.
-  queryClient
-    .prefetchQuery({
-      queryKey: ['device-role-status'],
-      queryFn: getDeviceRoleStatus,
-    })
-    .then(() => {
-      const status = queryClient.getQueryData<{ has_role: boolean }>([
-        'device-role-status',
-      ]);
-      if (status && !status.has_role) {
-        queryClient.prefetchQuery({
-          queryKey: ['discover-masters'],
-          queryFn: discoverMasters,
-        });
-      }
-    })
-    .catch(() => {});
   return null;
 };
 

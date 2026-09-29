@@ -18,7 +18,7 @@ import {
   type AdoptedDevice,
   isMasterDevice,
 } from '@/features/devices/adopted/components/adopted-devices';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useCurrentDevice } from '@/features/device/api/get-current-device';
 import { cn } from '@/utils/cn';
 
 type DrawerTab = 'overview' | 'settings' | 'plugins';
@@ -57,15 +57,7 @@ const formatDateTime = (value: string) => {
   return date.toLocaleString();
 };
 
-const deviceSettingsSchema = z.object({
-  name: z.string().trim().min(1, 'Required'),
-  ip: z.string().trim().min(1, 'Required'),
-  dnsName: z.string().optional(),
-  deviceRole: z.enum(['standalone', 'master', 'slave']),
-  status: z.enum(['Active', 'Inactive', 'Maintenance', 'offline']),
-});
-
-type DeviceSettingsFields = z.infer<typeof deviceSettingsSchema>;
+import { deviceSettingsSchema, type DeviceSettingsFields } from '@/utils/validations';
 
 export const DeviceDetailsDrawer = ({
   device,
@@ -85,9 +77,9 @@ export const DeviceDetailsDrawer = ({
   });
   const [branchId, setBranchId] = useState(device?.branchId ?? '');
 
-  const { data: roleStatus } = useDeviceRoleStatus();
+  const { data: currentDevice } = useCurrentDevice({});
   const isCurrentNodeMaster =
-    (roleStatus?.role || '').toLowerCase().trim() === 'master';
+    (currentDevice?.deviceRole || '').toLowerCase().trim() === 'master';
 
   useEffect(() => {
     if (!open || !device) return;

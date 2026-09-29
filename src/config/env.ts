@@ -27,9 +27,9 @@ const createEnv = () => {
     return acc;
   }, {});
 
-  // Validate the collected env vars (empty API_URL = use Vite dev proxy)
+  // Validate the collected env vars (default API_URL = /api/v1 to use Vite dev proxy)
   const parsedEnv = EnvSchema.safeParse({
-    API_URL: '',
+    API_URL: '/api/v1',
     ...envVars,
   });
 

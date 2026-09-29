@@ -77,7 +77,6 @@ export type Company = {
 
 /** Body for POST /companies */
 export type CompanyCreatePayload = {
-  device_id?: string;
   company_name: string;
   contact_person_name?: string;
   contact_person_email?: string;
@@ -102,7 +101,6 @@ export type CompanyBranch = {
 
 /** Body for POST /companies/{company_id}/branches */
 export type CompanyBranchCreatePayload = {
-  device_id?: string;
   company_id: string;
   branch_name: string;
   branch_contact_person_name?: string;

@@ -3,140 +3,98 @@
 
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type PluginOption, type ProxyOptions } from 'vite';
-import { currentDevicePlugin } from './vite-mock-plugin';
+
+/**
+ * Normalizes a URL by ensuring it has the correct protocol and doesn't double up on http://
+ */
+const normalizeUrl = (url: string, defaultProtocol = 'http://'): string => {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  return `${defaultProtocol}${trimmed}`;
+};
+
+/**
+ * Reusable helper to create a consistent proxy configuration with error handling.
+ */
+const createProxy = (
+  target: string,
+  serviceName: string,
+  options: Omit<ProxyOptions, 'target'> = {}
+): ProxyOptions => ({
+  target,
+  changeOrigin: true,
+  ...options,
+  configure: (proxy) => {
+    proxy.on('error', (err, _req, res) => {
+      // Silently handle WebSocket errors since they drop frequently during dev restarts
+      if (options.ws && !res) return;
+
+      if (res && 'writeHead' in res && !res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            code: 502,
+            error: `${serviceName} unreachable`,
+            message: `Cannot connect to ${serviceName} at ${target}. ${err?.message || ''}`,
+          })
+        );
+      }
+    });
+  },
+});
 
 export default defineConfig(({ mode }) => {
+  // Load env variables from .env files
   const env = loadEnv(mode, process.cwd(), '');
-  const backendUpstream =
-    env.BACKEND_UPSTREAM || process.env.BACKEND_UPSTREAM || '127.0.0.1:8000';
-  const backendTarget = `http://${backendUpstream}`;
 
-  const mediaMtxTarget =
+  // Helper to read env variables with fallback to process.env
+  const getEnv = (key: string, fallback: string): string =>
+    env[key] || process.env[key] || fallback;
+
+  // Environment resolution
+  const backendTarget = normalizeUrl(getEnv('BACKEND_UPSTREAM', '127.0.0.1:8000'));
+
+  const mediaMtxTarget = normalizeUrl(
     env.VITE_APP_MEDIAMTX_URL ||
     env.VITE_MEDIAMTX_URL ||
     env.VITE_APP_STREAM_SERVER_URL ||
     process.env.VITE_APP_MEDIAMTX_URL ||
     process.env.VITE_MEDIAMTX_URL ||
     process.env.VITE_APP_STREAM_SERVER_URL ||
-    'http://localhost:8889';
+    'localhost:8889'
+  );
 
-  const go2rtcTarget =
+  const go2rtcTarget = normalizeUrl(
     env.VITE_APP_GO2RTC_URL ||
     env.VITE_GO2RTC_URL ||
     process.env.VITE_APP_GO2RTC_URL ||
     process.env.VITE_GO2RTC_URL ||
-    'http://localhost:1984';
-
-  const enableMocking =
-    env.VITE_APP_ENABLE_API_MOCKING === 'true' ||
-    process.env.VITE_APP_ENABLE_API_MOCKING === 'true';
+    'localhost:1984'
+  );
 
   const plugins: PluginOption[] = [react()];
-  if (enableMocking) {
-    plugins.push(currentDevicePlugin());
-  }
 
-  const commonProxy: Record<string, string | ProxyOptions> = {
-    '/api/v1': {
-      target: backendTarget,
-      changeOrigin: true,
-      configure: (proxy) => {
-        proxy.on('error', (err, _req, res) => {
-          if (res && 'writeHead' in res && !res.headersSent) {
-            res.writeHead(502, { 'Content-Type': 'application/json' });
-            res.end(
-              JSON.stringify({
-                code: 502,
-                detail: `Cannot reach the backend server at ${backendTarget}. Ensure FastAPI is running.`,
-                error: err?.message || 'Backend connection refused',
-              }),
-            );
-          }
-        });
-      },
-    },
-    '/ws': {
-      target: backendTarget,
-      changeOrigin: true,
-      ws: true,
-      configure: (proxy) => {
-        proxy.on('error', (_err, _req, _res) => {
-          // Silently handle WS proxy connection errors
-        });
-      },
-    },
-    '/mediamtx': {
-      target: mediaMtxTarget,
-      changeOrigin: true,
+  const commonProxy: Record<string, ProxyOptions> = {
+    '/api/v1': createProxy(backendTarget, 'Backend Server'),
+    '/ws': createProxy(backendTarget, 'WebSocket Server', { ws: true }),
+    '/mediamtx': createProxy(mediaMtxTarget, 'MediaMTX Gateway', {
       ws: true,
       rewrite: (path) => path.replace(/^\/mediamtx/, ''),
-      headers: {
-        origin: mediaMtxTarget,
-        Origin: mediaMtxTarget,
-      },
-      configure: (proxy) => {
-        proxy.on('error', (err, _req, res) => {
-          if (res && 'writeHead' in res && !res.headersSent) {
-            res.writeHead(502, { 'Content-Type': 'application/json' });
-            res.end(
-              JSON.stringify({
-                code: 502,
-                error: 'MediaMTX gateway unreachable',
-                message: `Cannot connect to MediaMTX at ${mediaMtxTarget}. ${err?.message || ''}`,
-              }),
-            );
-          }
-        });
-      },
-    },
-    '/go2rtc': {
-      target: go2rtcTarget,
-      changeOrigin: true,
+      headers: { origin: mediaMtxTarget, Origin: mediaMtxTarget },
+    }),
+    '/go2rtc': createProxy(go2rtcTarget, 'go2rtc Gateway', {
       ws: true,
       rewrite: (path) => path.replace(/^\/go2rtc/, ''),
-      headers: {
-        origin: go2rtcTarget,
-        Origin: go2rtcTarget,
-      },
-      configure: (proxy) => {
-        proxy.on('error', (err, _req, res) => {
-          if (res && 'writeHead' in res && !res.headersSent) {
-            res.writeHead(502, { 'Content-Type': 'application/json' });
-            res.end(
-              JSON.stringify({
-                code: 502,
-                error: 'go2rtc gateway unreachable',
-                message: `Cannot connect to go2rtc at ${go2rtcTarget}. ${err?.message || ''}`,
-              }),
-            );
-          }
-        });
-      },
-    },
-    '/stream-api': {
-      target: mediaMtxTarget,
-      changeOrigin: true,
+      headers: { origin: go2rtcTarget, Origin: go2rtcTarget },
+    }),
+    '/stream-api': createProxy(mediaMtxTarget, 'Stream API (MediaMTX)', {
       ws: true,
       rewrite: (path) => path.replace(/^\/stream-api/, ''),
-      headers: {
-        origin: mediaMtxTarget,
-        Origin: mediaMtxTarget,
-      },
-      configure: (proxy) => {
-        proxy.on('error', (err, _req, res) => {
-          if (res && 'writeHead' in res && !res.headersSent) {
-            res.writeHead(502, { 'Content-Type': 'application/json' });
-            res.end(
-              JSON.stringify({
-                code: 502,
-                error: 'MediaMTX gateway unreachable',
-                message: `Cannot connect to stream target at ${mediaMtxTarget}. ${err?.message || ''}`,
-              }),
-            );
-          }
-        });
-      },
-    },
+      headers: { origin: mediaMtxTarget, Origin: mediaMtxTarget },
+    }),
   };
 
   return {
@@ -163,42 +121,22 @@ export default defineConfig(({ mode }) => {
         include: ['src/**'],
       },
     },
+    // Maintained: Prevents Vite from crashing when optimizing this macOS-specific native module on Windows/Linux
     optimizeDeps: { exclude: ['fsevents'] },
     build: {
       rollupOptions: {
+        // Maintained: Prevents Node internals like MSW dependencies from leaking into the frontend bundle
         external: ['fs/promises'],
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              if (id.includes('@ngneat/falso')) {
-                return 'vendor-falso';
-              }
-              if (id.includes('@mswjs') || id.includes('msw')) {
-                return 'vendor-msw';
-              }
-              if (id.includes('lucide-react')) {
-                return 'vendor-icons';
-              }
-              if (id.includes('@tanstack') || id.includes('axios')) {
-                return 'vendor-query';
-              }
-              if (
-                id.includes('react-hook-form') ||
-                id.includes('@hookform') ||
-                id.includes('zod')
-              ) {
-                return 'vendor-forms';
-              }
-              if (id.includes('@radix-ui') || id.includes('@base-ui')) {
-                return 'vendor-ui';
-              }
-              if (
-                /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(
-                  id,
-                )
-              ) {
-                return 'vendor-react';
-              }
+              // Minimal, maintainable chunking (avoiding over-optimization)
+              if (id.includes('@tanstack') || id.includes('axios')) return 'vendor-query';
+              if (id.includes('react-hook-form') || id.includes('@hookform') || id.includes('zod')) return 'vendor-forms';
+              if (id.includes('@radix-ui') || id.includes('@base-ui') || id.includes('lucide-react')) return 'vendor-ui';
+              if (id.includes('@ngneat/falso')) return 'vendor-falso';
+              if (id.includes('@mswjs') || id.includes('msw')) return 'vendor-msw';
+              if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
             }
           },
         },
