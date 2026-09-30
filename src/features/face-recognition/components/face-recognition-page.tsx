@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { FaceEnrollmentModal } from './face-enrollment-modal';
+
 import {
   getFaceEventMedia,
   clearAllFaceProfiles,
@@ -137,6 +139,7 @@ export const FaceRecognitionPage = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
   const [resettingFaceData, setResettingFaceData] = useState(false);
+  const [enrollmentOpen, setEnrollmentOpen] = useState(false);
 
   const clusters = clustersQuery.data ?? [];
   const rawEvents = eventsQuery.data ?? [];
@@ -429,6 +432,14 @@ All photos from this cluster will be moved into the existing person.`,
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                onClick={() => setEnrollmentOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-700"
+              >
+                <ScanFace className="size-4" />
+                Train a person
+              </button>
+              <button
+                type="button"
                 onClick={() => void resetFaceData()}
                 disabled={resettingFaceData}
                 className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
@@ -694,6 +705,15 @@ All photos from this cluster will be moved into the existing person.`,
           </section>
         )}
       </div>
+      {enrollmentOpen ? (
+        <FaceEnrollmentModal
+          onClose={() => setEnrollmentOpen(false)}
+          onComplete={async () => {
+            setEnrollmentOpen(false);
+            await refreshFaceData();
+          }}
+        />
+      ) : null}
     </div>
   );
 };
