@@ -10,8 +10,13 @@ import { CurrentDevice } from '@/features/device/components/current-device';
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
 
+import { readSetupState } from '@/features/setup/config';
+
 const SetupDeviceRoute = () => {
   const navigate = useNavigate();
+  const setupState = readSetupState();
+  const localRole = setupState.device?.deviceRole;
+  const isSlave = localRole === 'slave' || localRole === 'client';
 
   return (
     <SetupStepGuard step={2}>
@@ -21,7 +26,11 @@ const SetupDeviceRoute = () => {
             navigate(paths.setup.deviceRole.getHref());
           }}
           onContinue={() => {
-            navigate(paths.setup.company.getHref());
+            if (isSlave) {
+              navigate(paths.setup.login.getHref());
+            } else {
+              navigate(paths.setup.company.getHref());
+            }
           }}
         />
       </SetupLayout>

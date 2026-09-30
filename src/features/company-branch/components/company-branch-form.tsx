@@ -4,7 +4,7 @@
  * Form always starts empty and resets after success (no older values shown).
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useState } from 'react';
 import { z } from 'zod';
@@ -47,14 +47,14 @@ const BRANCH_CONTACT_FIELDS: FieldConfig<keyof BranchFormInput>[] = [
   { name: 'branchContactPersonName', label: 'Contact Person Name *' },
   { name: 'branchContactPersonDesignation', label: 'Contact Person Designation *' },
   { name: 'branchContactPersonEmail', label: 'Contact Person Email *', type: 'email', autoComplete: 'email' },
-  { 
-    name: 'branchContactPersonPhone', 
-    label: 'Contact Person Mobile No. *', 
-    type: 'tel', 
-    autoComplete: 'tel', 
-    inputMode: 'numeric', 
-    maxLength: 10, 
-    placeholder: '10 digits' 
+  {
+    name: 'branchContactPersonPhone',
+    label: 'Contact Person Mobile No. *',
+    type: 'tel',
+    autoComplete: 'tel',
+    inputMode: 'numeric',
+    maxLength: 10,
+    placeholder: '10 digits'
   },
 ];
 
@@ -81,11 +81,12 @@ export const CompanyBranchForm = ({
 
   const displayedBranch = localBranchData;
 
+  const queryClient = useQueryClient();
   const updateBranch = useUpdateBranch();
 
   const registerBranch = useRegisterBranch({
     mutationConfig: {
-      onSuccess: (branch) => {
+      onSuccess: async (branch) => {
         if (!companyId) return;
 
         completeSetupStep('branch', {
@@ -101,6 +102,7 @@ export const CompanyBranchForm = ({
           message: 'Branch saved successfully.',
         });
 
+        await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
         onSuccess();
       },
     },
@@ -147,7 +149,7 @@ export const CompanyBranchForm = ({
                 },
               },
               {
-                onSuccess: (branch) => {
+                onSuccess: async (branch) => {
                   completeSetupStep('branch', {
                     companyBranch: {
                       branchId: String(branch.branch_id || branchId),
@@ -161,6 +163,7 @@ export const CompanyBranchForm = ({
                     message: 'Branch updated successfully.',
                   });
                   setIsEditing(false);
+                  await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {
@@ -194,6 +197,7 @@ export const CompanyBranchForm = ({
           }
         }}
         options={{
+          mode: 'onChange',
           defaultValues: emptyBranch,
           values: displayedBranch
             ? {
@@ -227,8 +231,8 @@ export const CompanyBranchForm = ({
                     Edit
                   </Button>
                 ) : hasExistingData && isEditing ? (
-                  <Button 
-                    type="submit" 
+                  <Button
+                    type="submit"
                     size="sm"
                     isLoading={isPending}
                     disabled={!formState.isValid || !formState.isDirty || isPending}
@@ -239,56 +243,56 @@ export const CompanyBranchForm = ({
               </div>
 
               <div className="space-y-4">
-              <fieldset disabled={!isEditing} className="space-y-4">
-                <Input
-                  label="Branch Name *"
-                  error={formState.errors['branchName']}
-                  registration={register('branchName')}
-                />
+                <fieldset disabled={!isEditing} className="space-y-4">
+                  <Input
+                    label="Branch Name *"
+                    error={formState.errors['branchName']}
+                    registration={register('branchName')}
+                  />
 
-                <div className="border-t border-slate-100 pt-4">
-                  <p className="mb-3 text-sm font-medium text-slate-900">
-                    Branch Contact Person
-                  </p>
-                  <div className="space-y-4">
-                    {BRANCH_CONTACT_FIELDS.map((field) => (
-                      <Input
-                        key={field.name}
-                        label={field.label}
-                        type={field.type}
-                        error={formState.errors[field.name as keyof BranchFormInput]}
-                        registration={register(field.name as keyof BranchFormInput)}
-                        autoComplete={field.autoComplete}
-                        inputMode={field.inputMode}
-                        maxLength={field.maxLength}
-                        placeholder={field.placeholder}
-                      />
-                    ))}
+                  <div className="border-t border-slate-100 pt-4">
+                    <p className="mb-3 text-sm font-medium text-slate-900">
+                      Branch Contact Person
+                    </p>
+                    <div className="space-y-4">
+                      {BRANCH_CONTACT_FIELDS.map((field) => (
+                        <Input
+                          key={field.name}
+                          label={field.label}
+                          type={field.type}
+                          error={formState.errors[field.name as keyof BranchFormInput]}
+                          registration={register(field.name as keyof BranchFormInput)}
+                          autoComplete={field.autoComplete}
+                          inputMode={field.inputMode}
+                          maxLength={field.maxLength}
+                          placeholder={field.placeholder}
+                        />
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </fieldset>
+                </fieldset>
 
-              <div className="flex items-center justify-between pt-4">
-                <Button type="button" variant="outline" onClick={onBack}>
-                  Back
-                </Button>
-                {hasExistingData ? (
-                  <Button type="button" onClick={onSuccess}>
-                    Continue
+                <div className="flex items-center justify-between pt-4">
+                  <Button type="button" variant="outline" onClick={onBack}>
+                    Back
                   </Button>
-                ) : (
-                  <Button 
-                    type="submit" 
-                    isLoading={isPending}
-                    disabled={!formState.isValid || isPending}
-                  >
-                    Continue
-                  </Button>
-                )}
+                  {hasExistingData ? (
+                    <Button type="button" onClick={onSuccess}>
+                      Continue
+                    </Button>
+                  ) : (
+                    <Button
+                      type="submit"
+                      isLoading={isPending}
+                      disabled={!formState.isValid || isPending}
+                    >
+                      Continue
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          </>
-        );
+            </>
+          );
         }}
       </Form>
     </>

@@ -24,26 +24,7 @@ export const SetupStepGuard = ({ step, children }: SetupStepGuardProps) => {
     return null;
   }
 
-  const isMasterAlreadyRegistered = 
-    setupStatus?.current_role === 'master' && 
-    currentDevice?.deviceRole === 'master' &&
-    setupStatus?.is_role_configured &&
-    setupStatus?.is_device_configured &&
-    setupStatus?.is_company_configured &&
-    setupStatus?.is_branch_configured &&
-    setupStatus?.is_address_configured &&
-    setupStatus?.is_user_configured;
-
-  if (isMasterAlreadyRegistered) {
-    if (step !== 7) {
-      return <Navigate to="/setup/login" replace />;
-    }
-    if (step === 7) {
-      return <>{children}</>;
-    }
-  }
-
-  const redirectTo = getSetupStepRedirect(step);
+  const redirectTo = getSetupStepRedirect(step, setupStatus, currentDevice);
 
   if (redirectTo) {
     return <Navigate to={redirectTo} replace />;

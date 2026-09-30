@@ -4,7 +4,7 @@
  * Form always starts empty (no older values shown when revisiting).
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useState } from 'react';
 import { z } from 'zod';
@@ -77,13 +77,14 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
     companyId && companyId !== 'synced-from-api' ? companyId : '',
   );
 
+  const queryClient = useQueryClient();
   const displayedCompany = localCompanyData;
 
   const updateCompany = useUpdateCompany();
 
   const registerCompany = useRegisterCompany({
     mutationConfig: {
-      onSuccess: (company) => {
+      onSuccess: async (company) => {
         completeSetupStep('company', {
           company: {
             companyId: String(company.company_id),
@@ -96,6 +97,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
           message: 'Company saved successfully.',
         });
 
+        await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
         onSuccess();
       },
     },
@@ -126,7 +128,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                 },
               },
               {
-                onSuccess: (company) => {
+                onSuccess: async (company) => {
                   completeSetupStep('company', {
                     company: {
                       companyId: String(company.company_id || companyId),
@@ -139,6 +141,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                     message: 'Company saved successfully.',
                   });
                   setIsEditing(false);
+                  await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {
@@ -166,6 +169,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
           }
         }}
         options={{
+          mode: 'onChange',
           defaultValues: emptyCompany,
           values: displayedCompany
             ? {

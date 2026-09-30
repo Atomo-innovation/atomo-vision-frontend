@@ -19,6 +19,7 @@ import {
   SETUP_STEPS,
   type SetupStepNumber,
   readSetupState,
+  getOnboardingState,
 } from '@/features/setup/config';
 import { useSetupStatus } from '@/features/setup/api/get-setup-status';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
@@ -36,15 +37,8 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
   
   const { data: setupStatus } = useSetupStatus();
   const { data: currentDevice } = useCurrentDevice();
-  const isMasterAlreadyRegistered = 
-    setupStatus?.current_role === 'master' && 
-    currentDevice?.deviceRole === 'master' &&
-    setupStatus?.is_role_configured &&
-    setupStatus?.is_device_configured &&
-    setupStatus?.is_company_configured &&
-    setupStatus?.is_branch_configured &&
-    setupStatus?.is_address_configured &&
-    setupStatus?.is_user_configured;
+  const { mode } = getOnboardingState(setupStatus, currentDevice);
+  const isShortFlow = mode === 'slave' || mode === 'completed';
 
   type StepMeta = {
     step: number;
@@ -59,9 +53,15 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
     label: s.label,
     path: s.path,
   }));
-  if (isSlave) {
-    activeSteps = activeSteps.filter((s) => s.key !== 'user');
-    // Map remaining steps so they are 1 to 6 visually
+  
+  if (isShortFlow) {
+    activeSteps = activeSteps.filter(
+      (s) =>
+        !['company', 'company-branch', 'company-address', 'user'].includes(
+          s.key,
+        ),
+    );
+    // Map remaining steps so they are 1 to 3 visually
     activeSteps = activeSteps.map((s, idx) => ({
       ...s,
       step: idx + 1,
@@ -127,7 +127,7 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
                 </div>
               ) : null}
 
-              {isMasterAlreadyRegistered ? (
+              {mode === 'completed' ? (
                 <div className="flex flex-col items-center opacity-70 cursor-not-allowed">
                   {/* Circle: check / number / empty style */}
                   <span

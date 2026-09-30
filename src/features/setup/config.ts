@@ -176,29 +176,90 @@ export const SETUP_STEP_DATA_KEYS: Record<
   user: 'user',
 };
 
-const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
-  switch (step) {
-    case 'device-role':
-      return Boolean(state.deviceRole?.roleSelected);
-    case 'device':
-      return Boolean(state.device?.deviceId?.trim());
-    case 'company':
-      return Boolean(state.company?.companyId?.trim());
-    case 'branch':
-      return Boolean(state.companyBranch?.branchId?.trim());
-    case 'address':
-      return Boolean(state.companyAddress?.addressId?.trim());
-    case 'user':
-      if (
-        state.deviceRole?.roleSelected &&
-        state.device?.deviceRole === 'slave'
-      ) {
-        return true;
-      }
-      return Boolean(state.user?.userId?.trim());
-    default:
-      return false;
+export type OnboardingMode = 'initial' | 'master' | 'slave' | 'completed';
+
+export type OnboardingState = {
+  mode: OnboardingMode;
+  nextStep: SetupProgressKey | 'login';
+};
+
+export const getOnboardingState = (
+  statusData: any,
+  currentDevice: any,
+): OnboardingState => {
+  if (!statusData || !currentDevice) {
+    return { mode: 'initial', nextStep: 'device-role' };
   }
+
+  const isRoleConfigured = statusData.is_role_configured;
+  const isDeviceConfigured = statusData.is_device_configured;
+  const isCompanyConfigured = statusData.is_company_configured;
+  const isBranchConfigured = statusData.is_branch_configured;
+  const isAddressConfigured = statusData.is_address_configured;
+  const isUserConfigured = statusData.is_user_configured;
+  
+  const deviceRole = currentDevice.deviceRole;
+  const masterIp = currentDevice.masterIp;
+
+  let mode: OnboardingMode = 'initial';
+
+  if (deviceRole === 'master') {
+    if (
+      isRoleConfigured &&
+      isDeviceConfigured &&
+      isCompanyConfigured &&
+      isBranchConfigured &&
+      isAddressConfigured &&
+      isUserConfigured
+    ) {
+      mode = 'completed';
+    } else {
+      mode = 'master';
+    }
+  } else {
+    // deviceRole !== 'master'
+    if (masterIp) {
+      if (deviceRole === 'slave' || deviceRole === 'client') {
+        if (isRoleConfigured && isDeviceConfigured) {
+          mode = 'completed';
+        } else {
+          mode = 'slave';
+        }
+      } else {
+        // standalone but master_ip exists -> Master already registered
+        mode = 'slave';
+      }
+    } else {
+      // standalone, no master_ip
+      mode = 'initial';
+    }
+  }
+
+  // Determine next step based on API status
+  let nextStep: SetupProgressKey | 'login' = 'login';
+  
+  if (mode === 'initial') {
+    nextStep = 'device-role';
+  } else if (mode === 'slave') {
+    if (deviceRole !== 'slave' && deviceRole !== 'client') {
+      nextStep = 'device-role'; // Still needs to click 'Join as Slave'
+    } else if (!isDeviceConfigured) {
+      nextStep = 'device';
+    } else {
+      nextStep = 'login';
+    }
+  } else if (mode === 'master') {
+    if (!isRoleConfigured) nextStep = 'device-role';
+    else if (!isDeviceConfigured) nextStep = 'device';
+    else if (!isCompanyConfigured) nextStep = 'company';
+    else if (!isBranchConfigured) nextStep = 'branch';
+    else if (!isAddressConfigured) nextStep = 'address';
+    else if (!isUserConfigured) nextStep = 'user';
+  } else if (mode === 'completed') {
+    nextStep = 'login';
+  }
+
+  return { mode, nextStep };
 };
 
 type SetupState = {
@@ -231,13 +292,39 @@ const writeSetupProgress = (progress: SetupProgress) => {
 /** First setup step the user must complete before accessing `targetStep`. */
 export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
+  statusData: any,
+  currentDevice: any,
 ): string | null => {
-  const state = readSetupState();
+  const { mode, nextStep } = getOnboardingState(statusData, currentDevice);
 
-  for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
-    if (!hasStepData(state, key)) {
-      return SETUP_STEP_PATHS[key];
-    }
+  // Map steps to numbers to determine order
+  const stepMapping: Record<SetupProgressKey | 'login', number> = {
+    'device-role': 1,
+    'device': 2,
+    'company': 3,
+    'branch': 4,
+    'address': 5,
+    'user': 6,
+    'login': 7
+  };
+
+  const nextStepNum = stepMapping[nextStep];
+
+  // If the flow is already completed, they should only access the login step.
+  if (mode === 'completed' && targetStep !== 7) {
+    return paths.setup.login.getHref();
+  }
+
+  // If the user tries to access a step beyond what they are allowed
+  if (targetStep > nextStepNum) {
+    if (nextStep === 'login') return paths.setup.login.getHref();
+    return SETUP_STEP_PATHS[nextStep];
+  }
+
+  // Prevent users from accessing invalid steps (e.g. slave accessing company)
+  const isShortFlow = mode === 'slave';
+  if (isShortFlow && targetStep > 2 && targetStep < 7) {
+    return paths.setup.login.getHref();
   }
 
   return null;
