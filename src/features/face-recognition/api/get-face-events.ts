@@ -157,3 +157,28 @@ export const useDeleteFacePhoto = () =>
   useMutation({
     mutationFn: deleteFacePhoto,
   });
+
+export type FaceEnrollmentResult = {
+  person_cluster_id: string;
+  person_name: string;
+  accepted_frames: number;
+  stored_templates: number;
+  rejected_frames: number;
+};
+
+export const enrollFace = async (
+  name: string,
+  frames: string[],
+): Promise<FaceEnrollmentResult> => {
+  try {
+    return await api.post<FaceEnrollmentResult>('/face-recognition/enroll', {
+      name,
+      frames,
+    }) as unknown as FaceEnrollmentResult;
+  } catch (error: any) {
+    const detail = error?.response?.data?.detail;
+    throw new Error(
+      typeof detail === 'string' ? detail : 'Face training failed. Please try again.',
+    );
+  }
+};
