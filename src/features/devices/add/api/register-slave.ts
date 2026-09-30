@@ -9,6 +9,8 @@ export type RegisterSlaveInput = {
   macId: string;
   serialNo: string;
   dnsName?: string;
+  masterSerialNo?: string;
+  masterIp?: string;
 };
 
 export type RegisterSlaveResult = {
@@ -26,6 +28,7 @@ export const registerSlave = async (
     mac_id: data.macId.trim(),
     serial_no: data.serialNo.trim(),
     dns_name: data.dnsName?.trim() || null,
+    master_serial_no: data.masterSerialNo?.trim() || data.masterIp?.trim() || null,
   });
 };
 

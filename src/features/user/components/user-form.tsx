@@ -7,6 +7,7 @@
 import { AlertCircle } from 'lucide-react';
 import { useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ const USER_FIELDS = [
 export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   const { addNotification } = useNotifications();
   const resetRef = useRef<UseFormReturn<UserFormInput>['reset'] | null>(null);
+  const queryClient = useQueryClient();
 
   const { data: companies } = useCompanies();
   const defaultCompany = companies?.[0];
@@ -71,7 +73,7 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
 
   const registerUser = useRegisterUser({
     mutationConfig: {
-      onSuccess: (user) => {
+      onSuccess: async (user) => {
         if (!activeCompany?.company_id) return;
 
         completeSetupStep('user', {
@@ -85,6 +87,7 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
           title: 'Account created',
           message: 'You can now log in with your email and password.',
         });
+        await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
         onSuccess();
       },
     },
@@ -176,6 +179,7 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
           });
         }}
         options={{
+          mode: 'onChange',
           defaultValues: emptyUser,
         }}
       >

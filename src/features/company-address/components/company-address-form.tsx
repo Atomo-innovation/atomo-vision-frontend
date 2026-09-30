@@ -5,7 +5,7 @@
  * Form always starts empty and resets after success.
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useEffect, useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
@@ -84,6 +84,7 @@ export const CompanyAddressForm = ({
   const companyQuery = useCompany(companyId && companyId !== 'synced-from-api' ? companyId : '');
   const branchQuery = useBranch(branchId && branchId !== 'synced-from-api' ? branchId : '');
 
+  const queryClient = useQueryClient();
   const updateAddress = useUpdateAddress();
   const registerAddress = useRegisterAddress();
 
@@ -197,7 +198,7 @@ export const CompanyAddressForm = ({
                 },
               },
               {
-                onSuccess: (saved) => {
+                onSuccess: async (saved) => {
                   completeSetupStep('address', {
                     companyAddress: {
                       addressId: String(saved?.address_id || addressId),
@@ -212,6 +213,7 @@ export const CompanyAddressForm = ({
                     message: 'Address saved successfully.',
                   });
                   setIsEditing(false);
+                  await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {
@@ -230,7 +232,7 @@ export const CompanyAddressForm = ({
                         longitude: values.longitude || undefined,
                       },
                       {
-                        onSuccess: (address) => {
+                        onSuccess: async (address) => {
                           completeSetupStep('address', {
                             companyAddress: {
                               addressId: String(address.address_id),
@@ -245,6 +247,7 @@ export const CompanyAddressForm = ({
                             message: 'Address saved successfully.',
                           });
 
+                          await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
                           onSuccess();
                         },
                         onError: (err: any) => {
@@ -282,7 +285,7 @@ export const CompanyAddressForm = ({
                 longitude: values.longitude || undefined,
               },
               {
-                onSuccess: (address) => {
+                onSuccess: async (address) => {
                   completeSetupStep('address', {
                     companyAddress: {
                       addressId: String(address.address_id),
@@ -300,6 +303,7 @@ export const CompanyAddressForm = ({
                     message: 'Company address saved successfully.',
                   });
 
+                  await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
                   onSuccess();
                 },
                 onError: (err: any) => {
@@ -314,6 +318,7 @@ export const CompanyAddressForm = ({
           }
         }}
         options={{
+          mode: 'onChange',
           defaultValues: emptyAddress,
         }}
       >
