@@ -40,6 +40,7 @@ export const getCompanyQueryOptions = (companyId: string) =>
     queryKey: ['company', companyId],
     queryFn: () => getCompany(companyId),
     enabled: Boolean(companyId),
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
 export const useCompany = (companyId: string) =>

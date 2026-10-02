@@ -6,10 +6,10 @@ import { Navigate } from 'react-router';
 
 import {
   getSetupStepRedirect,
+  syncSetupStateFromApi,
   type SetupStepNumber,
 } from '@/features/setup/config';
-import { useSetupStatus } from '@/features/setup/api/get-setup-status';
-import { useCurrentDevice } from '@/features/device/api/get-current-device';
+import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
 
 type SetupStepGuardProps = {
   step: SetupStepNumber;
@@ -17,11 +17,14 @@ type SetupStepGuardProps = {
 };
 
 export const SetupStepGuard = ({ step, children }: SetupStepGuardProps) => {
-  const { data: setupStatus, isLoading: isStatusLoading } = useSetupStatus();
-  const { data: currentDevice, isLoading: isDeviceLoading } = useCurrentDevice();
+  const { statusData: setupStatus, currentDevice, isLoading } = useOnboardingState();
 
-  if (isStatusLoading || isDeviceLoading) {
+  if (isLoading) {
     return null;
+  }
+
+  if (setupStatus) {
+    syncSetupStateFromApi(setupStatus);
   }
 
   const redirectTo = getSetupStepRedirect(step, setupStatus, currentDevice);

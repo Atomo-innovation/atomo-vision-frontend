@@ -19,10 +19,8 @@ import {
   SETUP_STEPS,
   type SetupStepNumber,
   readSetupState,
-  getOnboardingState,
 } from '@/features/setup/config';
-import { useSetupStatus } from '@/features/setup/api/get-setup-status';
-import { useCurrentDevice } from '@/features/device/api/get-current-device';
+import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
 // cn = merge Tailwind classes (active / completed / upcoming styles)
 import { cn } from '@/utils/cn';
 
@@ -35,10 +33,7 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
   const localRole = setupState.device?.deviceRole;
   const isSlave = localRole === 'slave';
   
-  const { data: setupStatus } = useSetupStatus();
-  const { data: currentDevice } = useCurrentDevice();
-  const { mode } = getOnboardingState(setupStatus, currentDevice);
-  const isShortFlow = mode === 'slave' || mode === 'completed';
+  const { mode, flowType, firstPendingStep } = useOnboardingState();
 
   type StepMeta = {
     step: number;
@@ -54,25 +49,28 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
     path: s.path,
   }));
   
-  if (isShortFlow) {
+  if (flowType === 'existing-master') {
     activeSteps = activeSteps.filter(
       (s) =>
         !['company', 'company-branch', 'company-address', 'user'].includes(
           s.key,
         ),
     );
-    // Map remaining steps so they are 1 to 3 visually
-    activeSteps = activeSteps.map((s, idx) => ({
-      ...s,
-      step: idx + 1,
-    }));
   }
+
+  // Map remaining steps so they are 1 to N visually
+  activeSteps = activeSteps.map((s, idx) => ({
+    ...s,
+    step: idx + 1,
+  }));
 
   // Total number of steps
   const total = activeSteps.length;
   // Find label for current step. Note: Login route passes currentStep=6 for slaves, and 7 for masters.
-  // The remapping above means Login is step 6 when isSlave=true, so this matches perfectly!
-  const currentMeta = activeSteps.find((s) => s.step === currentStep);
+  // We need to match the original step number with the current route to highlight correctly.
+  const originalStepMeta = SETUP_STEPS.find(s => s.step === currentStep);
+  const currentMeta = originalStepMeta ? activeSteps.find((s) => s.key === originalStepMeta.key) : null;
+  const displayCurrentStep = currentMeta ? currentMeta.step : currentStep;
 
   return (
     // nav = landmark for accessibility ("Setup progress")
@@ -100,10 +98,10 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
 
       {/* Horizontal list of step circles + labels */}
       <ol className="flex w-full items-start">
-        {activeSteps.map(({ step, label, path }, index) => {
-          const isActive = step === currentStep; // this is the current step
-          const isCompleted = step < currentStep; // already finished
-          const isUpcoming = step > currentStep; // not reached yet
+        {activeSteps.map(({ step, label, path, key }, index) => {
+          const isActive = step === displayCurrentStep; // this is the current step
+          const isCompleted = step < displayCurrentStep; // already finished
+          const isUpcoming = step > displayCurrentStep; // not reached yet
           const isLast = index === activeSteps.length - 1; // last item (no line after)
 
           return (

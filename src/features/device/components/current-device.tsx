@@ -50,44 +50,18 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
 
   const handleContinue = () => {
     if (!device) return;
-
-    const deviceName = device.name;
-    const ip = device.ip;
-    const dnsName = device.dns;
-    const serialNo =
-      device.serialNo ||
-      `SN-${device.macId.replace(/:/g, '').slice(-8) || '00000001'}`;
-
-    const saveAndContinue = (resolvedDeviceId: string) => {
-      completeSetupStep('device', {
-        device: {
-          deviceId: resolvedDeviceId,
-          deviceRole: activeRole as any,
-        },
-      });
-      onContinue();
-    };
-
-    const registerData = {
-      name: deviceName,
-      ip,
-      macId: device.macId,
-      serialNo,
-      dnsName,
-    };
-
-    if (activeRole === 'master') {
-      registerMasterMutation.mutate(registerData, {
-        onSuccess: (res) => saveAndContinue(res.device_id),
-        onError: () => saveAndContinue(device.id),
-      });
-    } else {
-      // registerSlaveMutation.mutate(registerData, {
-      //   onSuccess: (res) => saveAndContinue(res.device_id),
-      //   onError: () => saveAndContinue(device.id),
-      // });
-      saveAndContinue(device.id);
-    }
+    
+    // The master/slave API was already called in step 1 (Device Role).
+    // Just proceed to the next step using the existing device ID from state, or fallback to current device ID.
+    const resolvedDeviceId = setup.device?.deviceId || device.id;
+    
+    completeSetupStep('device', {
+      device: {
+        deviceId: resolvedDeviceId,
+        deviceRole: activeRole as any,
+      },
+    });
+    onContinue();
   };
 
   if (query.isLoading) {

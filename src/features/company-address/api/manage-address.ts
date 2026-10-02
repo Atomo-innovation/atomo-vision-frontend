@@ -7,6 +7,7 @@ export const useAddress = (addressId: string) =>
     queryKey: queryKeys.addresses.detail(addressId),
     queryFn: () => getAddress(addressId),
     enabled: Boolean(addressId),
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
 export const useUpdateAddress = () => {

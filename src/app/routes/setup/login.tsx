@@ -12,9 +12,8 @@ import { useUser } from '@/lib/auth';
 
 import { SetupLayout } from '@/features/setup/components/setup-layout';
 import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
-import { readSetupState, readSetupProgress, getOnboardingState } from '@/features/setup/config';
-import { useSetupStatus } from '@/features/setup/api/get-setup-status';
-import { useCurrentDevice } from '@/features/device/api/get-current-device';
+import { readSetupState, readSetupProgress } from '@/features/setup/config';
+import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
 
 const SetupLoginRoute = () => {
   const navigate = useNavigate();
@@ -24,16 +23,10 @@ const SetupLoginRoute = () => {
   const localRole = setupState.device?.deviceRole;
   const isSlave = localRole === 'slave';
   const progress = readSetupProgress();
-  const isFullyConfigured = isSlave
-    ? setupState.device?.deviceId === 'synced-from-api'
-    : setupState.user?.userId === 'synced-from-api';
 
-  const { data: statusData } = useSetupStatus();
-  const { data: currentDevice } = useCurrentDevice();
-  
-  const { mode } = getOnboardingState(statusData, currentDevice);
-  const isShortFlow = mode === 'slave' || mode === 'completed';
-  const isAlreadyRegistered = mode === 'completed';
+  const { mode, flowType, isFullyConfigured } = useOnboardingState();
+  const isShortFlow = flowType === 'existing-master' || mode === 'completed';
+  const isAlreadyRegistered = isFullyConfigured;
 
   if (user.data) {
     return <Navigate to={paths.app.home.getHref()} replace />;
@@ -46,8 +39,8 @@ const SetupLoginRoute = () => {
       hideStepper={false}
     >
       <p className="mb-6 text-sm text-slate-600">
-        {isAlreadyRegistered 
-          ? "This device is already fully registered. Please log in." 
+        {isAlreadyRegistered
+          ? "This device is already master, Please log in."
           : "Sign in with your email and password to continue."}
       </p>
 

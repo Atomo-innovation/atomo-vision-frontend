@@ -9,7 +9,7 @@ import { Navigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
-import { useSetupStatus } from '@/features/setup/api/get-setup-status';
+import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
 import { syncSetupStateFromApi } from '@/features/setup/config';
 import { useUser } from '@/lib/auth';
 
@@ -19,7 +19,7 @@ type AppAuthGuardProps = {
 
 export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   const user = useUser();
-  const { data: setupStatus, isLoading: isSetupLoading } = useSetupStatus();
+  const { statusData: setupStatus, isLoading: isSetupLoading, isFullyConfigured, nextStep } = useOnboardingState();
 
   if (user.isLoading || isSetupLoading) {
     return (
@@ -33,24 +33,26 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
     if (setupStatus) {
       syncSetupStateFromApi(setupStatus);
 
-      // If we are a slave device, we don't need company/branch/user
-      const isSlave =
-        setupStatus.current_role === 'slave' ||
-        setupStatus.current_role === 'client';
-      const isConfigured = isSlave
-        ? setupStatus.is_device_configured
-        : setupStatus.is_user_configured;
+      // Map firstPendingStep to the correct path key
+      const stepToPathKey: Record<string, keyof typeof paths.setup> = {
+        'device-role': 'deviceRole',
+        'device': 'device',
+        'company': 'company',
+        'branch': 'companyBranch',
+        'address': 'companyAddress',
+        'user': 'user',
+        'login': 'login',
+        'complete': 'login'
+      };
 
-      if (!isConfigured) {
-        if (!setupStatus.is_role_configured) {
-          return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
-        }
-        // If they have a role but haven't finished, let them continue where they left off
-        if (setupStatus.current_role === 'master') {
-          return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
-        }
-        return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
+      const pathKey = stepToPathKey[nextStep] || 'deviceRole';
+
+      // If we are a slave device, we don't need company/branch/user
+      if (!isFullyConfigured) {
+        // @ts-ignore - indexing paths.setup dynamically
+        return <Navigate to={paths.setup[pathKey].getHref()} replace />;
       }
+      return <Navigate to={paths.setup.login.getHref()} replace />;
     }
     // Force start of setup wizard for testing API integrations
     return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
