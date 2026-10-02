@@ -553,7 +553,11 @@ All photos from this cluster will be moved into the existing person.`,
               </div>
             </div>
 
-            {events.length === 0 ? (
+            {eventsQuery.isError ? (
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-10 text-center text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/5">
+                Failed to load face detections from the backend. Please check the Face Recognition API and refresh.
+              </div>
+            ) : events.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#111724]">
                 No recognized face profiles have been seen yet.
               </div>
