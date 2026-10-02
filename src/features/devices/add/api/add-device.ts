@@ -50,7 +50,7 @@ const getBranchId = async (): Promise<string> => {
 const toCreatePayload = async (
   data: AddDeviceInput,
 ): Promise<DeviceCreatePayload> => {
-  const serialNo = data.serialNo?.trim() || null;
+  const serialNo = data.serialNo?.trim() || '';
   const macId = data.macId?.trim();
 
   if (!macId) {
