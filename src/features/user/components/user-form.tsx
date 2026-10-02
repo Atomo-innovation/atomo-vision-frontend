@@ -7,23 +7,31 @@
 import { AlertCircle } from 'lucide-react';
 import { useRef } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { useState, useEffect } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Form, Input } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
 import { paths } from '@/config/paths';
 import { useCompanies } from '@/features/company/api/manage-company';
-import { useBranches } from '@/features/company-branch/api/manage-branch';
+import { useBranches, useBranch } from '@/features/company-branch/api/manage-branch';
 import {
   completeSetupStep,
   readSetupState,
 } from '@/features/setup/config';
 import { useRegisterUser } from '@/features/user/api/register-user';
+import { getCompanyUser, useUpdateCompanyUser } from '@/features/users/api/manage-users';
 import { getRegisterErrorMessage } from '@/utils/error-handlers';
 
+import { z } from 'zod';
 import { userSchema, type UserFormInput } from '@/utils/validations';
+
+const editUserSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  email: z.string().email('Invalid email address'),
+});
 
 const emptyUser: UserFormInput = {
   name: '',
@@ -46,7 +54,7 @@ const USER_FIELDS = [
 
 export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   const { addNotification } = useNotifications();
-  const resetRef = useRef<UseFormReturn<UserFormInput>['reset'] | null>(null);
+  const resetRef = useRef<UseFormReturn<any>['reset'] | null>(null);
   const queryClient = useQueryClient();
 
   const { data: companies } = useCompanies();
@@ -71,6 +79,27 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   );
   const activeBranch = matchedBranch || defaultBranch;
 
+  const userId = setup.user?.userId || '';
+  const hasExistingData = Boolean(userId && userId !== 'synced-from-api' && userId !== 'existing-user-login');
+  const [isEditing, setIsEditing] = useState(!hasExistingData);
+
+  useEffect(() => {
+    if (hasExistingData) {
+      setIsEditing(false);
+    }
+  }, [hasExistingData]);
+
+  const { data: localUserData, isLoading: isLoadingUser } = useQuery({
+    queryKey: ['user', userId],
+    queryFn: () => getCompanyUser(userId),
+    enabled: hasExistingData,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+  const displayedUser = localUserData;
+  const updateCompanyUser = useUpdateCompanyUser();
+
   const registerUser = useRegisterUser({
     mutationConfig: {
       onSuccess: async (user) => {
@@ -88,6 +117,7 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
           message: 'You can now log in with your email and password.',
         });
         await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+        await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
         onSuccess();
       },
     },
@@ -96,6 +126,16 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   if (!activeCompany?.company_id || !activeBranch?.branch_id) {
     return null;
   }
+
+  if (hasExistingData && isLoadingUser) {
+    return (
+      <div className="flex h-48 items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-900"></div>
+      </div>
+    );
+  }
+
+  const isPending = registerUser.isPending || updateCompanyUser.isPending;
 
   const handleGoToLogin = () => {
     completeSetupStep('user', {
@@ -106,9 +146,26 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
   return (
     <>
       <p className="mb-6 text-sm text-slate-600">
-        Create a new account for the company. The first user is created as
-        Owner. You will log in with this email and password on the next step.
+        {hasExistingData ? 'Review or update the admin account details for the company.' : 'Create a new account for the company. The first user is created as Owner. You will log in with this email and password on the next step.'}
       </p>
+
+      <div className="mb-6 flex items-center justify-end">
+        {hasExistingData && !isEditing ? (
+          <Button type="button" variant="secondary" size="sm" onClick={(e) => { e.preventDefault(); setIsEditing(true); }}>
+            Edit
+          </Button>
+        ) : hasExistingData && isEditing ? (
+          <Button 
+            type="submit" 
+            size="sm"
+            form="user-setup-form"
+            isLoading={isPending}
+            disabled={isPending}
+          >
+            {isPending ? 'Updating...' : 'Update'}
+          </Button>
+        ) : null}
+      </div>
 
       <div className="mb-6 space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
         <div>
@@ -169,18 +226,49 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
       )}
 
       <Form
-        schema={userSchema}
-        onSubmit={(values: UserFormInput) => {
-          registerUser.mutate({
-            companyId: companyId,
-            name: values.name,
-            email: values.email,
-            password: values.password,
-          });
+        id="user-setup-form"
+        schema={(hasExistingData && isEditing ? editUserSchema : userSchema) as any}
+        onSubmit={(values: any) => {
+          if (hasExistingData) {
+            updateCompanyUser.mutate({
+              userId,
+              data: { name: values.name, email: values.email },
+            }, {
+              onSuccess: async () => {
+                addNotification({
+                  type: 'success',
+                  title: 'Account updated',
+                  message: 'User details updated successfully.',
+                });
+                setIsEditing(false);
+                await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+              },
+              onError: (err: any) => {
+                addNotification({
+                  type: 'error',
+                  title: 'Update Failed',
+                  message: getRegisterErrorMessage(err),
+                });
+              }
+            });
+          } else {
+            registerUser.mutate({
+              companyId: companyId,
+              name: values.name!,
+              email: values.email!,
+              password: values.password!,
+            });
+          }
         }}
         options={{
           mode: 'onChange',
           defaultValues: emptyUser,
+          values: displayedUser ? {
+            name: displayedUser.name,
+            email: displayedUser.email,
+            password: '',
+            confirmPassword: '',
+          } : undefined,
         }}
       >
         {({ register, formState, reset }) => {
@@ -188,28 +276,41 @@ export const UserForm = ({ onBack, onSuccess }: UserFormProps) => {
 
           return (
             <div className="space-y-4">
-              {USER_FIELDS.map((field) => (
-                <Input
-                  key={field.name}
-                  type={field.type}
-                  label={field.label}
-                  error={formState.errors[field.name]}
-                  registration={register(field.name)}
-                  autoComplete={field.autoComplete}
-                />
-              ))}
+              <fieldset disabled={!isEditing} className="space-y-4">
+                {USER_FIELDS.map((field) => {
+                  if (hasExistingData && (field.name === 'password' || field.name === 'confirmPassword')) {
+                    return null;
+                  }
+                  return (
+                    <Input
+                      key={field.name}
+                      type={field.type}
+                      label={field.label}
+                      error={(formState.errors as any)[field.name]}
+                      registration={register(field.name as any)}
+                      autoComplete={field.autoComplete}
+                    />
+                  );
+                })}
+              </fieldset>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex items-center justify-between pt-4">
                 <Button type="button" variant="outline" onClick={onBack}>
                   Back
                 </Button>
-                <Button
-                  type="submit"
-                  isLoading={registerUser.isPending}
-                  disabled={!formState.isValid || registerUser.isPending}
-                >
-                  Create account
-                </Button>
+                {hasExistingData ? (
+                  <Button type="button" onClick={onSuccess}>
+                    Continue
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    isLoading={isPending}
+                    disabled={!formState.isValid || isPending}
+                  >
+                    Create account
+                  </Button>
+                )}
               </div>
 
               <p className="pt-2 text-center text-sm text-slate-600">

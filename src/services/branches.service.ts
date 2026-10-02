@@ -19,7 +19,6 @@ const toBranchCreatePayload = (data: RegisterBranchInput) => ({
   branch_contact_person_email: data.branchContactPersonEmail,
   branch_contact_person_mobile_no: data.branchContactPersonPhone,
   branch_contact_person_designation: data.branchContactPersonDesignation,
-  device_id: data.deviceId,
 });
 
 export const registerBranch = async (

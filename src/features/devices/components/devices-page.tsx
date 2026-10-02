@@ -270,34 +270,7 @@ export const DevicesPage = () => {
           onAdd={() => openAdd()}
           onDelete={handleDelete}
         />
-        <DiscoverDevices
-          devices={allDiscovered}
-          showHidden={showHidden}
-          onShowHiddenChange={setShowHidden}
-          scanLabel={scanLabel}
-          scanPercent={scanPercent}
-          foundCount={foundCount}
-          elapsed={formatElapsed(elapsedSec)}
-          ipRange={ipRange}
-          isScanning={isScanning || scanDevices.isPending}
-          onScan={startScan}
-          onApproveDevice={(id) => approveDevice.mutate(id)}
-          onRejectDevice={(id) => rejectDevice.mutate(id)}
-          onAddDevice={(device) =>
-            openAdd({
-              name: device.name,
-              ip: device.ip,
-              deviceRole: device.deviceRole,
-              serialNo: device.serialNo,
-              macId: device.macId,
-            })
-          }
-          onToggleHidden={(id) =>
-            setDiscovered((prev) =>
-              prev.map((d) => (d.id === id ? { ...d, hidden: !d.hidden } : d)),
-            )
-          }
-        />
+
       </div>
 
       <DeviceDetailsDrawer

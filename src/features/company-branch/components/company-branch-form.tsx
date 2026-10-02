@@ -103,6 +103,7 @@ export const CompanyBranchForm = ({
         });
 
         await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+        await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
         onSuccess();
       },
     },
@@ -164,6 +165,7 @@ export const CompanyBranchForm = ({
                   });
                   setIsEditing(false);
                   await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+                  await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {

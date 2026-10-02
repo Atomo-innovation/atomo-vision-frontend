@@ -49,14 +49,14 @@ const CONTACT_FIELDS: FieldConfig<keyof CompanyFormInput>[] = [
   { name: 'contactPersonName', label: 'Contact Person Name *' },
   { name: 'contactPersonDesignation', label: 'Contact Person Designation *' },
   { name: 'contactPersonEmail', label: 'Contact Person Email *', type: 'email', autoComplete: 'email' },
-  { 
-    name: 'contactPersonMobile', 
-    label: 'Contact Person Mobile No. *', 
-    type: 'tel', 
-    autoComplete: 'tel', 
-    inputMode: 'numeric', 
-    maxLength: 10, 
-    placeholder: '10 digits' 
+  {
+    name: 'contactPersonMobile',
+    label: 'Contact Person Mobile No. *',
+    type: 'tel',
+    autoComplete: 'tel',
+    inputMode: 'numeric',
+    maxLength: 10,
+    placeholder: '10 digits'
   },
 ];
 
@@ -98,6 +98,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
         });
 
         await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+        await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
         onSuccess();
       },
     },
@@ -142,6 +143,7 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                   });
                   setIsEditing(false);
                   await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+                  await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {
@@ -202,8 +204,8 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
                     Edit
                   </Button>
                 ) : hasExistingData && isEditing ? (
-                  <Button 
-                    type="submit" 
+                  <Button
+                    type="submit"
                     size="sm"
                     isLoading={isPending}
                     disabled={!formState.isValid || !formState.isDirty || isPending}
@@ -214,66 +216,66 @@ export const CompanyForm = ({ onBack, onSuccess }: CompanyFormProps) => {
               </div>
 
               <div className="space-y-4">
-              <fieldset disabled={!isEditing} className="space-y-4">
-                <Input
-                  label="Company Name *"
-                  error={formState.errors['companyName']}
-                  registration={register('companyName')}
-                />
-
-                <FieldWrapper
-                  label="Company Description"
-                  error={formState.errors['companyDescription']}
-                >
-                  <textarea
-                    className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                    {...register('companyDescription')}
+                <fieldset disabled={!isEditing} className="space-y-4">
+                  <Input
+                    label="Company Name *"
+                    error={formState.errors['companyName']}
+                    registration={register('companyName')}
                   />
-                </FieldWrapper>
 
-                <div className="border-t border-slate-100 pt-4">
-                  <p className="mb-3 text-sm font-medium text-slate-900">
-                    Contact Person
-                  </p>
-                  <div className="space-y-4">
-                    {CONTACT_FIELDS.map((field) => (
-                      <Input
-                        key={field.name}
-                        label={field.label}
-                        type={field.type}
-                        error={formState.errors[field.name as keyof CompanyFormInput]}
-                        registration={register(field.name as keyof CompanyFormInput)}
-                        autoComplete={field.autoComplete}
-                        inputMode={field.inputMode}
-                        maxLength={field.maxLength}
-                        placeholder={field.placeholder}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </fieldset>
-
-              <div className="flex items-center justify-between pt-4">
-                <Button type="button" variant="outline" onClick={onBack}>
-                  Back
-                </Button>
-                {hasExistingData ? (
-                  <Button type="button" onClick={onSuccess}>
-                    Continue
-                  </Button>
-                ) : (
-                  <Button 
-                    type="submit" 
-                    isLoading={isPending}
-                    disabled={!formState.isValid || isPending}
+                  <FieldWrapper
+                    label="Company Description"
+                    error={formState.errors['companyDescription']}
                   >
-                    Continue
+                    <textarea
+                      className="flex min-h-[88px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                      {...register('companyDescription')}
+                    />
+                  </FieldWrapper>
+
+                  <div className="border-t border-slate-100 pt-4">
+                    <p className="mb-3 text-sm font-medium text-slate-900">
+                      Contact Person
+                    </p>
+                    <div className="space-y-4">
+                      {CONTACT_FIELDS.map((field) => (
+                        <Input
+                          key={field.name}
+                          label={field.label}
+                          type={field.type}
+                          error={formState.errors[field.name as keyof CompanyFormInput]}
+                          registration={register(field.name as keyof CompanyFormInput)}
+                          autoComplete={field.autoComplete}
+                          inputMode={field.inputMode}
+                          maxLength={field.maxLength}
+                          placeholder={field.placeholder}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </fieldset>
+
+                <div className="flex items-center justify-between pt-4">
+                  <Button type="button" variant="outline" onClick={onBack}>
+                    Back
                   </Button>
-                )}
+                  {hasExistingData ? (
+                    <Button type="button" onClick={onSuccess}>
+                      Continue
+                    </Button>
+                  ) : (
+                    <Button
+                      type="submit"
+                      isLoading={isPending}
+                      disabled={!formState.isValid || isPending}
+                    >
+                      Continue
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          </>
-        );
+            </>
+          );
         }}
       </Form>
     </>

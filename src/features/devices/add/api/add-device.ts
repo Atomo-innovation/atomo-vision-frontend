@@ -50,11 +50,11 @@ const getBranchId = async (): Promise<string> => {
 const toCreatePayload = async (
   data: AddDeviceInput,
 ): Promise<DeviceCreatePayload> => {
-  const serialNo = data.serialNo?.trim();
+  const serialNo = data.serialNo?.trim() || null;
   const macId = data.macId?.trim();
 
-  if (!serialNo || !macId) {
-    throw new Error('Serial no. and MAC ID are required.');
+  if (!macId) {
+    throw new Error('MAC ID is required.');
   }
 
   return {

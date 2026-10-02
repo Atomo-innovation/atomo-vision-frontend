@@ -18,7 +18,7 @@ import { Spinner } from '@/components/ui/spinner';
 
 import { useCountries } from '@/features/company-address/api/get-countries';
 import { useStatesByCountry } from '@/features/company-address/api/get-states';
-import { useUpdateAddress } from '@/features/company-address/api/manage-address';
+import { useUpdateAddress, useAddress } from '@/features/company-address/api/manage-address';
 import { useRegisterAddress } from '@/features/company-address/api/register-address';
 import { getAddress } from '@/services/addresses.service';
 import { queryKeys } from '@/services/query-keys';
@@ -65,12 +65,9 @@ export const CompanyAddressForm = ({
   const branchId = setup.companyBranch?.branchId || '';
   const addressId = setup.companyAddress?.addressId || '';
 
-  const { data: localBranchAddress, isLoading: isLoadingLocalBranchAddress } =
-    useQuery({
-      queryKey: queryKeys.addresses.detail(addressId),
-      queryFn: () => getAddress(addressId),
-      enabled: Boolean(addressId) && addressId !== 'synced-from-api',
-    });
+  const { data: localBranchAddress, isLoading: isLoadingLocalBranchAddress } = useAddress(
+    addressId && addressId !== 'synced-from-api' ? addressId : '',
+  );
 
   const addressData = localBranchAddress;
   const hasExistingData = Boolean(addressId && addressId !== 'synced-from-api');
@@ -214,6 +211,7 @@ export const CompanyAddressForm = ({
                   });
                   setIsEditing(false);
                   await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+                  await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
                 },
                 onError: (err: any) => {
                   if (err?.response?.status === 404) {
@@ -248,6 +246,7 @@ export const CompanyAddressForm = ({
                           });
 
                           await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+                          await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
                           onSuccess();
                         },
                         onError: (err: any) => {
@@ -304,6 +303,7 @@ export const CompanyAddressForm = ({
                   });
 
                   await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
+                  await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
                   onSuccess();
                 },
                 onError: (err: any) => {

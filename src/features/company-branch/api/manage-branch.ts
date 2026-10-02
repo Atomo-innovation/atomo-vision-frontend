@@ -13,6 +13,7 @@ export const getBranchQueryOptions = (branchId: string) =>
     queryKey: queryKeys.branches.detail(branchId),
     queryFn: () => getBranch(branchId),
     enabled: Boolean(branchId),
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
 export const useBranch = (branchId: string) =>
