@@ -67,8 +67,10 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
 
         let detailPixels = 0;
         let centralSkinPixels = 0;
+        let lowerFaceSkinPixels = 0;
         let lowerDarkPixels = 0;
         let lowerPixels = 0;
+        let strongestHorizontalOcclusion = 0;
 
         const luminance = (x: number, y: number) => {
           const offset = (y * size + x) * 4;
@@ -80,6 +82,9 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
         };
 
         for (let y = 4; y < size - 4; y += 2) {
+          let horizontalEdgePixels = 0;
+          let horizontalEdgeSamples = 0;
+
           for (let x = 4; x < size - 4; x += 2) {
             const offset = (y * size + x) * 4;
             const red = pixels[offset];
@@ -106,6 +111,22 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
                 cr <= 185
               ) {
                 centralSkinPixels += 1;
+                if (y >= 48 && y <= 82) {
+                  lowerFaceSkinPixels += 1;
+                }
+              }
+
+              // A monitor/laptop edge typically creates a long, nearly
+              // horizontal luminance boundary across the face crop. Count
+              // only edges in the lower half so eyebrows/hair do not trigger.
+              if (y >= 44 && y <= 74) {
+                const verticalDelta = Math.abs(
+                  luminance(x, y) - luminance(x, y + 2),
+                );
+                horizontalEdgeSamples += 1;
+                if (verticalDelta > 24) {
+                  horizontalEdgePixels += 1;
+                }
               }
             }
 
@@ -116,16 +137,32 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
               }
             }
           }
+
+          if (horizontalEdgeSamples > 0) {
+            strongestHorizontalOcclusion = Math.max(
+              strongestHorizontalOcclusion,
+              horizontalEdgePixels / horizontalEdgeSamples,
+            );
+          }
         }
 
         const detailRatio = detailPixels / (((size - 8) / 2) ** 2);
         const centralArea = ((78 - 18) / 2) * ((72 - 10) / 2);
         const skinRatio = centralSkinPixels / centralArea;
+        const lowerFaceArea = ((78 - 18) / 2) * ((82 - 48) / 2);
+        const lowerFaceSkinRatio =
+          lowerFaceSkinPixels / Math.max(1, lowerFaceArea);
         const lowerDarkRatio = lowerDarkPixels / Math.max(1, lowerPixels);
 
-        // Reject previews dominated by an opaque dark foreground object such
-        // as a monitor, while retaining normally dark hair/background pixels.
-        const heavilyOccluded = lowerDarkRatio > 0.62 && detailRatio < 0.18;
+        // Reject previews dominated by an opaque foreground object such as a
+        // monitor. The horizontal-edge test catches gray/black monitors that
+        // are not dark enough for the luminance-only test.
+        const horizontalMonitorOcclusion =
+          strongestHorizontalOcclusion >= 0.48 &&
+          lowerFaceSkinRatio < 0.10;
+        const heavilyOccluded =
+          (lowerDarkRatio > 0.62 && detailRatio < 0.18) ||
+          horizontalMonitorOcclusion;
 
         // Require meaningful facial-region detail. Skin is only supporting
         // evidence; it is not used as an identity signal.
