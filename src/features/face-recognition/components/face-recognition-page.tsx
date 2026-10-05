@@ -37,6 +37,111 @@ const formatConfidence = (value: number | string | null | undefined) => {
   return `${(number <= 1 ? number * 100 : number).toFixed(1)}%`;
 };
 
+const hasClearFacePreview = (url: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+
+    const finish = (value: boolean) => {
+      window.clearTimeout(timeout);
+      resolve(value);
+    };
+
+    const timeout = window.setTimeout(() => finish(true), 2500);
+
+    image.onload = () => {
+      try {
+        const size = 96;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+
+        if (!context || image.naturalWidth < 80 || image.naturalHeight < 80) {
+          finish(false);
+          return;
+        }
+
+        context.drawImage(image, 0, 0, size, size);
+        const pixels = context.getImageData(0, 0, size, size).data;
+
+        let detailPixels = 0;
+        let centralSkinPixels = 0;
+        let lowerDarkPixels = 0;
+        let lowerPixels = 0;
+
+        const luminance = (x: number, y: number) => {
+          const offset = (y * size + x) * 4;
+          return (
+            0.299 * pixels[offset] +
+            0.587 * pixels[offset + 1] +
+            0.114 * pixels[offset + 2]
+          );
+        };
+
+        for (let y = 4; y < size - 4; y += 2) {
+          for (let x = 4; x < size - 4; x += 2) {
+            const offset = (y * size + x) * 4;
+            const red = pixels[offset];
+            const green = pixels[offset + 1];
+            const blue = pixels[offset + 2];
+
+            const rightDelta = Math.abs(luminance(x, y) - luminance(x + 2, y));
+            const downDelta = Math.abs(luminance(x, y) - luminance(x, y + 2));
+
+            if (rightDelta + downDelta > 28) {
+              detailPixels += 1;
+            }
+
+            if (x >= 18 && x <= 78 && y >= 10 && y <= 72) {
+              // Broad YCbCr skin-color range. It is intentionally permissive
+              // so darker skin and varied camera lighting are still accepted.
+              const cb = 128 - 0.169 * red - 0.331 * green + 0.5 * blue;
+              const cr = 128 + 0.5 * red - 0.419 * green - 0.081 * blue;
+              if (
+                red > 35 &&
+                cb >= 75 &&
+                cb <= 145 &&
+                cr >= 125 &&
+                cr <= 185
+              ) {
+                centralSkinPixels += 1;
+              }
+            }
+
+            if (y >= 64) {
+              lowerPixels += 1;
+              if (luminance(x, y) < 32) {
+                lowerDarkPixels += 1;
+              }
+            }
+          }
+        }
+
+        const detailRatio = detailPixels / (((size - 8) / 2) ** 2);
+        const centralArea = ((78 - 18) / 2) * ((72 - 10) / 2);
+        const skinRatio = centralSkinPixels / centralArea;
+        const lowerDarkRatio = lowerDarkPixels / Math.max(1, lowerPixels);
+
+        // Reject previews dominated by an opaque dark foreground object such
+        // as a monitor, while retaining normally dark hair/background pixels.
+        const heavilyOccluded = lowerDarkRatio > 0.62 && detailRatio < 0.18;
+
+        // Require meaningful facial-region detail. Skin is only supporting
+        // evidence; it is not used as an identity signal.
+        const enoughFaceDetail = detailRatio >= 0.12 && skinRatio >= 0.015;
+
+        finish(!heavilyOccluded && enoughFaceDetail);
+      } catch {
+        // If the preview is cross-origin without CORS, do not hide valid data.
+        finish(true);
+      }
+    };
+
+    image.onerror = () => finish(false);
+    image.src = url;
+  });
+
 const FaceImage = ({ eventId }: { eventId: string }) => {
   const [src, setSrc] = useState<string | null>(null);
 
@@ -140,6 +245,9 @@ export const FaceRecognitionPage = () => {
   const [draftName, setDraftName] = useState('');
   const [resettingFaceData, setResettingFaceData] = useState(false);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
+  const [clearUnknownClusters, setClearUnknownClusters] = useState<Set<string>>(
+    new Set(),
+  );
 
   const clusters = clustersQuery.data ?? [];
   const rawEvents = eventsQuery.data ?? [];
@@ -211,6 +319,54 @@ export const FaceRecognitionPage = () => {
     rebuildMutation,
   ]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const unknown = clusters.filter(
+      (cluster) =>
+        cluster.type !== 'person' ||
+        cluster.name.trim().toLowerCase() === 'unknown',
+    );
+
+    if (unknown.length === 0) {
+      setClearUnknownClusters(new Set());
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void Promise.all(
+      unknown.map(async (cluster) => {
+        const previews =
+          cluster.photo_previews?.map((photo) => photo.url).filter(Boolean) ??
+          cluster.preview_urls?.filter(Boolean) ??
+          [];
+
+        for (const url of previews) {
+          if (await hasClearFacePreview(url)) {
+            return [cluster.id, true] as const;
+          }
+        }
+
+        return [cluster.id, false] as const;
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+
+      setClearUnknownClusters(
+        new Set(
+          results
+            .filter(([, isClear]) => isClear)
+            .map(([clusterId]) => clusterId),
+        ),
+      );
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clusters]);
+
   // The API is intended to return one presence row per profile. Keep the
   // frontend defensive as well: older backend responses can still contain
   // multiple face events for the same cluster. Always display the newest row.
@@ -252,10 +408,11 @@ export const FaceRecognitionPage = () => {
     () =>
       clusters.filter(
         (cluster) =>
-          cluster.type !== 'person' ||
-          cluster.name.trim().toLowerCase() === 'unknown',
+          (cluster.type !== 'person' ||
+            cluster.name.trim().toLowerCase() === 'unknown') &&
+          clearUnknownClusters.has(cluster.id),
       ),
-    [clusters],
+    [clusters, clearUnknownClusters],
   );
 
   const refreshFaceData = async () => {
