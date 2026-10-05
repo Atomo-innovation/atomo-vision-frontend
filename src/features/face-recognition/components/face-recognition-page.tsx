@@ -297,45 +297,56 @@ export const FaceRecognitionPage = () => {
   // The backend rebuild is what actually merges similar unknown clusters.
   // Polling the directory only refreshes its current state, so automatically
   // rebuild when the frontend detects that new face photos have appeared.
-  const previousClusterStatsRef = useRef<{
-    clusterCount: number;
-    photoCount: number;
-  } | null>(null);
+  const previousPhotoCountRef = useRef<number | null>(null);
+  const initialRebuildStartedRef = useRef(false);
 
   useEffect(() => {
     if (
       clustersQuery.isPending ||
       clustersQuery.isError ||
-      !clustersQuery.data
-    ) {
-      return;
-    }
-
-    const nextStats = {
-      clusterCount: clusters.length,
-      photoCount: clusters.reduce(
-        (total, cluster) => total + Number(cluster.photo_count || 0),
-        0,
-      ),
-    };
-
-    const previousStats = previousClusterStatsRef.current;
-    previousClusterStatsRef.current = nextStats;
-
-    // Establish the baseline on first load. Do not rebuild the whole database
-    // just because the Face Recognition page was opened.
-    if (!previousStats) {
-      return;
-    }
-
-    const newPhotosArrived = nextStats.photoCount > previousStats.photoCount;
-    const newClusterAppeared =
-      nextStats.clusterCount > previousStats.clusterCount;
-
-    if (
-      (!newPhotosArrived && !newClusterAppeared) ||
+      !clustersQuery.data ||
       rebuildMutation.isPending
     ) {
+      return;
+    }
+
+    const photoCount = clusters.reduce(
+      (total, cluster) => total + Number(cluster.photo_count || 0),
+      0,
+    );
+
+    const previousPhotoCount = previousPhotoCountRef.current;
+    previousPhotoCountRef.current = photoCount;
+
+    // Rebuild once automatically when the Face Recognition page is opened.
+    // This is important when existing photos were captured before the page
+    // was opened: there is no photo-count increase to trigger the old logic,
+    // but the backend may still have stale/fragmented unknown clusters.
+    if (!initialRebuildStartedRef.current) {
+      initialRebuildStartedRef.current = true;
+
+      const timer = window.setTimeout(async () => {
+        try {
+          await rebuildMutation.mutateAsync();
+          await queryClient.invalidateQueries({
+            queryKey: ['face-recognition', 'clusters'],
+          });
+        } catch {
+          // A later photo-count change can retry automatically.
+        }
+      }, 300);
+
+      return () => window.clearTimeout(timer);
+    }
+
+    // After the initial rebuild, only new photos trigger another rebuild.
+    // Do not use cluster-count changes here because the rebuild itself can
+    // merge several clusters and change that count, causing an auto-rebuild
+    // loop.
+    const newPhotosArrived =
+      previousPhotoCount !== null && photoCount > previousPhotoCount;
+
+    if (!newPhotosArrived) {
       return;
     }
 
