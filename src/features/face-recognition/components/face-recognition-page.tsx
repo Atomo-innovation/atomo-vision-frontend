@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -143,6 +143,73 @@ export const FaceRecognitionPage = () => {
 
   const clusters = clustersQuery.data ?? [];
   const rawEvents = eventsQuery.data ?? [];
+
+  // The backend rebuild is what actually merges similar unknown clusters.
+  // Polling the directory only refreshes its current state, so automatically
+  // rebuild when the frontend detects that new face photos have appeared.
+  const previousClusterStatsRef = useRef<{
+    clusterCount: number;
+    photoCount: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (
+      clustersQuery.isPending ||
+      clustersQuery.isError ||
+      !clustersQuery.data
+    ) {
+      return;
+    }
+
+    const nextStats = {
+      clusterCount: clusters.length,
+      photoCount: clusters.reduce(
+        (total, cluster) => total + Number(cluster.photo_count || 0),
+        0,
+      ),
+    };
+
+    const previousStats = previousClusterStatsRef.current;
+    previousClusterStatsRef.current = nextStats;
+
+    // Establish the baseline on first load. Do not rebuild the whole database
+    // just because the Face Recognition page was opened.
+    if (!previousStats) {
+      return;
+    }
+
+    const newPhotosArrived = nextStats.photoCount > previousStats.photoCount;
+    const newClusterAppeared =
+      nextStats.clusterCount > previousStats.clusterCount;
+
+    if (
+      (!newPhotosArrived && !newClusterAppeared) ||
+      rebuildMutation.isPending
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        await rebuildMutation.mutateAsync();
+        await queryClient.invalidateQueries({
+          queryKey: ['face-recognition', 'clusters'],
+        });
+      } catch {
+        // Keep the existing UI state. The next polling cycle can retry when
+        // another photo arrives or the user can still use "Refresh clusters".
+      }
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    clusters,
+    clustersQuery.data,
+    clustersQuery.isError,
+    clustersQuery.isPending,
+    queryClient,
+    rebuildMutation,
+  ]);
 
   // The API is intended to return one presence row per profile. Keep the
   // frontend defensive as well: older backend responses can still contain
