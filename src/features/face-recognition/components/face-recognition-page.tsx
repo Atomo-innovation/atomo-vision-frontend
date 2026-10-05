@@ -245,7 +245,7 @@ export const FaceRecognitionPage = () => {
   const [draftName, setDraftName] = useState('');
   const [resettingFaceData, setResettingFaceData] = useState(false);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
-  const [clearUnknownClusters, setClearUnknownClusters] = useState<Set<string>>(
+  const [clearUnknownClusterIds, setClearUnknownClusterIds] = useState<Set<string>>(
     new Set(),
   );
 
@@ -329,7 +329,7 @@ export const FaceRecognitionPage = () => {
     );
 
     if (unknown.length === 0) {
-      setClearUnknownClusters(new Set());
+      setClearUnknownClusterIds(new Set());
       return () => {
         cancelled = true;
       };
@@ -353,7 +353,7 @@ export const FaceRecognitionPage = () => {
     ).then((results) => {
       if (cancelled) return;
 
-      setClearUnknownClusters(
+      setClearUnknownClusterIds(
         new Set(
           results
             .filter(([, isClear]) => isClear)
@@ -410,9 +410,9 @@ export const FaceRecognitionPage = () => {
         (cluster) =>
           (cluster.type !== 'person' ||
             cluster.name.trim().toLowerCase() === 'unknown') &&
-          clearUnknownClusters.has(cluster.id),
+          clearUnknownClusterIds.has(cluster.id),
       ),
-    [clusters, clearUnknownClusters],
+    [clusters, clearUnknownClusterIds],
   );
 
   const refreshFaceData = async () => {
