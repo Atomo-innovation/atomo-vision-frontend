@@ -71,6 +71,7 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
         let lowerDarkPixels = 0;
         let lowerPixels = 0;
         let strongestHorizontalOcclusion = 0;
+        let strongestHorizontalOcclusionY = -1;
 
         const luminance = (x: number, y: number) => {
           const offset = (y * size + x) * 4;
@@ -124,7 +125,7 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
                   luminance(x, y) - luminance(x, y + 2),
                 );
                 horizontalEdgeSamples += 1;
-                if (verticalDelta > 24) {
+                if (verticalDelta > 18) {
                   horizontalEdgePixels += 1;
                 }
               }
@@ -139,10 +140,12 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
           }
 
           if (horizontalEdgeSamples > 0) {
-            strongestHorizontalOcclusion = Math.max(
-              strongestHorizontalOcclusion,
-              horizontalEdgePixels / horizontalEdgeSamples,
-            );
+            const rowEdgeRatio =
+              horizontalEdgePixels / horizontalEdgeSamples;
+            if (rowEdgeRatio > strongestHorizontalOcclusion) {
+              strongestHorizontalOcclusion = rowEdgeRatio;
+              strongestHorizontalOcclusionY = y;
+            }
           }
         }
 
@@ -158,8 +161,10 @@ const hasClearFacePreview = (url: string): Promise<boolean> =>
         // monitor. The horizontal-edge test catches gray/black monitors that
         // are not dark enough for the luminance-only test.
         const horizontalMonitorOcclusion =
-          strongestHorizontalOcclusion >= 0.48 &&
-          lowerFaceSkinRatio < 0.10;
+          strongestHorizontalOcclusion >= 0.62 &&
+          strongestHorizontalOcclusionY >= 30 &&
+          strongestHorizontalOcclusionY <= 68 &&
+          lowerFaceSkinRatio < 0.14;
         const heavilyOccluded =
           (lowerDarkRatio > 0.62 && detailRatio < 0.18) ||
           horizontalMonitorOcclusion;
