@@ -14,8 +14,11 @@ import {
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { FaceEnrollmentModal } from './face-enrollment-modal';
+
 import {
   getFaceEventMedia,
+  clearAllFaceProfiles,
   useClearFaceEvents,
   useClearUnknownClusters,
   useDeleteFaceCluster,
@@ -135,9 +138,38 @@ export const FaceRecognitionPage = () => {
   const [activeTab, setActiveTab] = useState<FaceTab>('overview');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
+  const [resettingFaceData, setResettingFaceData] = useState(false);
+  const [enrollmentOpen, setEnrollmentOpen] = useState(false);
 
   const clusters = clustersQuery.data ?? [];
-  const events = eventsQuery.data ?? [];
+  const rawEvents = eventsQuery.data ?? [];
+
+  // The API is intended to return one presence row per profile. Keep the
+  // frontend defensive as well: older backend responses can still contain
+  // multiple face events for the same cluster. Always display the newest row.
+  const events = useMemo(() => {
+    const latestByProfile = new Map<string, (typeof rawEvents)[number]>();
+
+    for (const event of rawEvents) {
+      const profileId = String(event.person_cluster_id || '').trim();
+      if (!profileId) continue;
+
+      const current = latestByProfile.get(profileId);
+      if (
+        !current ||
+        new Date(event.occurred_at).getTime() >
+          new Date(current.occurred_at).getTime()
+      ) {
+        latestByProfile.set(profileId, event);
+      }
+    }
+
+    return Array.from(latestByProfile.values()).sort(
+      (a, b) =>
+        new Date(b.occurred_at).getTime() -
+        new Date(a.occurred_at).getTime(),
+    );
+  }, [rawEvents]);
 
   const addedPeople = useMemo(
     () =>
@@ -238,6 +270,22 @@ All photos from this cluster will be moved into the existing person.`,
 
     await deleteClusterMutation.mutateAsync(cluster.id);
     await refreshFaceData();
+  };
+
+  const resetFaceData = async () => {
+    const confirmed = window.confirm(
+      'Delete EVERY face profile, photo, embedding, and face detection history? This cannot be undone.',
+    );
+    if (!confirmed) return;
+
+    setResettingFaceData(true);
+    try {
+      await clearAllFaceProfiles();
+      await clearEventsMutation.mutateAsync({ unknownOnly: false });
+      await refreshFaceData();
+    } finally {
+      setResettingFaceData(false);
+    }
   };
 
   const clearUnknownClusters = async () => {
@@ -381,15 +429,34 @@ All photos from this cluster will be moved into the existing person.`,
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void rebuild()}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setEnrollmentOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-700"
+              >
+                <ScanFace className="size-4" />
+                Train a person
+              </button>
+              <button
+                type="button"
+                onClick={() => void resetFaceData()}
+                disabled={resettingFaceData}
+                className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Trash2 className="size-4" />
+                {resettingFaceData ? 'Resetting…' : 'Reset face data'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void rebuild()}
               disabled={rebuildMutation.isPending}
               className="inline-flex items-center gap-2 rounded-xl bg-[#1b55f5] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1648d4] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <GitMerge className="size-4" />
               {rebuildMutation.isPending ? 'Grouping faces…' : 'Refresh clusters'}
-            </button>
+              </button>
+            </div>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -402,7 +469,7 @@ All photos from this cluster will be moved into the existing person.`,
               <p className="mt-1 text-2xl font-bold">{unknownClusters.length}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0c121e]">
-              <p className="text-xs text-slate-500">Recent detections</p>
+              <p className="text-xs text-slate-500">Profiles seen</p>
               <p className="mt-1 text-2xl font-bold">{events.length}</p>
             </div>
           </div>
@@ -459,9 +526,9 @@ All photos from this cluster will be moved into the existing person.`,
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold">Detection history</h2>
+                <h2 className="text-lg font-bold">Face presence</h2>
                 <p className="text-sm text-slate-500">
-                  Clear history without deleting your named people or embeddings.
+                  One live card per known person or unknown profile. Recognition continues in the background.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -486,54 +553,59 @@ All photos from this cluster will be moved into the existing person.`,
               </div>
             </div>
 
-            {events.length === 0 ? (
+            {eventsQuery.isError ? (
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-10 text-center text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/5">
+                Failed to load face detections from the backend. Please check the Face Recognition API and refresh.
+              </div>
+            ) : events.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#111724]">
-                No face detections in history.
+                No recognized face profiles have been seen yet.
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {events.map((event) => {
-                  const attributes = event.attributes ?? {};
-                  const known = attributes.known === true;
-                  const rawName = attributes.name;
-                  const name =
-                    typeof rawName === 'string' && rawName.trim()
-                      ? rawName
-                      : known
-                        ? 'Recognized'
-                        : 'Unknown';
-
-                  return (
-                    <article
-                      key={`${event.event_id}-${event.object_id ?? 'face'}`}
-                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#111724]"
-                    >
-                      <div className="flex gap-4">
-                        <FaceImage eventId={event.event_id} />
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-2 flex items-center gap-2">
-                            <ScanFace className="size-4 text-violet-500" />
-                            <span className="truncate font-semibold">{name}</span>
+                {events.map((event) => (
+                  <article
+                    key={event.person_cluster_id}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#111724]"
+                  >
+                    <div className="flex gap-4">
+                      <FaceImage eventId={event.event_id} />
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-2 flex items-center gap-2">
+                          <ScanFace className="size-4 text-violet-500" />
+                          <span className="truncate font-semibold">{event.person_name}</span>
+                          <span
+                            className={
+                              event.known
+                                ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700"
+                                : "rounded-full bg-violet-50 px-2 py-0.5 text-[9px] font-bold text-violet-700"
+                            }
+                          >
+                            {event.known ? "KNOWN" : "UNKNOWN"}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5 text-xs text-slate-500">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 className="size-3.5" />
+                            Confidence: {formatConfidence(event.confidence)}
                           </div>
-                          <div className="space-y-1.5 text-xs text-slate-500">
-                            <div className="flex items-center gap-2">
-                              <CheckCircle2 className="size-3.5" />
-                              Confidence: {formatConfidence(event.confidence)}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Camera className="size-3.5" />
-                              {event.camera_name ?? '—'} · {event.zone_name ?? '—'}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Clock3 className="size-3.5" />
-                              {new Date(event.occurred_at).toLocaleString()}
-                            </div>
+                          <div className="flex items-center gap-2">
+                            <Camera className="size-3.5" />
+                            {event.camera_name ?? "—"}
+                            {event.zone_name ? ` · ${event.zone_name}` : ""}
                           </div>
+                          <div className="flex items-center gap-2">
+                            <Clock3 className="size-3.5" />
+                            Last seen: {new Date(event.occurred_at).toLocaleString()}
+                          </div>
+                          <div className="pl-5">Location: {event.camera_location ?? "—"}</div>
+                          <div className="pl-5">Company: {event.company_name ?? "—"}</div>
+                          <div className="pl-5">Branch: {event.branch_name ?? "—"}</div>
                         </div>
                       </div>
-                    </article>
-                  );
-                })}
+                    </div>
+                  </article>
+                ))}
               </div>
             )}
           </section>
@@ -637,6 +709,15 @@ All photos from this cluster will be moved into the existing person.`,
           </section>
         )}
       </div>
+      {enrollmentOpen ? (
+        <FaceEnrollmentModal
+          onClose={() => setEnrollmentOpen(false)}
+          onComplete={async () => {
+            setEnrollmentOpen(false);
+            await refreshFaceData();
+          }}
+        />
+      ) : null}
     </div>
   );
 };
