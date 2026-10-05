@@ -285,6 +285,8 @@ export const FaceRecognitionPage = () => {
   const [activeTab, setActiveTab] = useState<FaceTab>('overview');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
+  const [selectedPersonId, setSelectedPersonId] = useState('');
+  const NEW_PERSON_VALUE = '__new_person__';
   const [resettingFaceData, setResettingFaceData] = useState(false);
   const [enrollmentOpen, setEnrollmentOpen] = useState(false);
   const [clearUnknownClusterIds, setClearUnknownClusterIds] = useState<Set<string>>(
@@ -557,27 +559,21 @@ export const FaceRecognitionPage = () => {
   };
 
   const saveName = async (clusterId: string) => {
-    const name = draftName.trim();
+    const selectedPerson =
+      selectedPersonId && selectedPersonId !== NEW_PERSON_VALUE
+        ? addedPeople.find((person) => person.id === selectedPersonId)
+        : undefined;
+
+    const name = selectedPerson?.name.trim() || draftName.trim();
     if (!name) return;
 
-    const duplicate = addedPeople.find(
-      (cluster) =>
-        cluster.id !== clusterId &&
-        cluster.name.trim().toLowerCase() === name.toLowerCase(),
-    );
-
-    if (duplicate) {
-      const confirmed = window.confirm(
-        `"${name}" already exists. Merge this cluster into "${duplicate.name}"?
-
-All photos from this cluster will be moved into the existing person.`,
-      );
-      if (!confirmed) return;
-    }
-
+    // Sending an existing person's exact name intentionally uses the backend
+    // merge path: every photo in this unknown cluster is moved into that
+    // person's existing identity.
     await renameMutation.mutateAsync({ clusterId, name });
     setEditingId(null);
     setDraftName('');
+    setSelectedPersonId('');
     await refreshFaceData();
   };
 
@@ -698,7 +694,77 @@ All photos from this cluster will be moved into the existing person.`,
             </span>
           </div>
 
-          {editingId === cluster.id ? (
+          {editingId === cluster.id && !isNamed ? (
+            <div className="space-y-2">
+              <select
+                autoFocus
+                value={selectedPersonId || NEW_PERSON_VALUE}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setSelectedPersonId(value);
+                  if (value !== NEW_PERSON_VALUE) {
+                    setDraftName('');
+                  }
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e]"
+              >
+                <option value={NEW_PERSON_VALUE}>+ Add new person</option>
+                {addedPeople
+                  .filter((person) => person.id !== cluster.id)
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((person) => (
+                    <option key={person.id} value={person.id}>
+                      Merge into {person.name}
+                    </option>
+                  ))}
+              </select>
+
+              {selectedPersonId === NEW_PERSON_VALUE ? (
+                <input
+                  value={draftName}
+                  onChange={(event) => setDraftName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void saveName(cluster.id);
+                    if (event.key === 'Escape') setEditingId(null);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e]"
+                  placeholder="Enter new person's name"
+                />
+              ) : (
+                <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  This cluster's {cluster.photo_count} photos will be merged
+                  into the selected person.
+                </p>
+              )}
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void saveName(cluster.id)}
+                  disabled={
+                    renameMutation.isPending ||
+                    (selectedPersonId === NEW_PERSON_VALUE && !draftName.trim()) ||
+                    !selectedPersonId
+                  }
+                  className="rounded-lg bg-[#1b55f5] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {selectedPersonId === NEW_PERSON_VALUE ? 'Add person' : 'Merge'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(null);
+                    setDraftName('');
+                    setSelectedPersonId('');
+                  }}
+                  disabled={renameMutation.isPending}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : editingId === cluster.id && isNamed ? (
             <div className="flex gap-2">
               <input
                 autoFocus
@@ -730,6 +796,9 @@ All photos from this cluster will be moved into the existing person.`,
                     ? cluster.name
                     : '',
                 );
+                setSelectedPersonId(
+                  isNamed ? cluster.id : NEW_PERSON_VALUE,
+                );
               }}
               className="flex w-full items-center gap-2 text-left"
             >
@@ -752,8 +821,8 @@ All photos from this cluster will be moved into the existing person.`,
 
           {!isNamed ? (
             <p className="mt-2 text-xs leading-5 text-slate-500">
-              Give this cluster a name. If that person already exists, the two
-              clusters will be merged.
+              Select an existing person to merge this cluster into, or choose
+              “Add new person” to create a new identity.
             </p>
           ) : (
             <p className="mt-2 text-xs leading-5 text-slate-500">
