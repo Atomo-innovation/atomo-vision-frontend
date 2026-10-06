@@ -10,11 +10,11 @@ on:
       vector_max_zoom:
         description: "Worldwide vector max zoom"
         required: false
-        default: "5"
+        default: "6"
       satellite_max_zoom:
         description: "Worldwide satellite max zoom"
         required: false
-        default: "6"
+        default: "5"
 
 jobs:
   build-map-pack:
@@ -50,7 +50,7 @@ jobs:
           du -sh public/maps
           test "$(du -sb public/maps | cut -f1)" -le "$((200 * 1024 * 1024))"
       - name: Upload map pack artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: atomo-worldwide-offline-map-pack
           path: public/maps
