@@ -174,6 +174,8 @@ export type CameraDto = {
   camera_group?: string | null;
   resolution?: string | null;
   fps_limit?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
   is_deleted?: boolean;
   created_at?: string;
   updated_at?: string;
@@ -192,6 +194,8 @@ export type CameraCreatePayload = {
   camera_group?: string | null;
   resolution?: string | null;
   fps_limit?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 /** Body for PATCH /cameras/{id} */
@@ -205,6 +209,8 @@ export type CameraUpdatePayload = {
   camera_group?: string | null;
   resolution?: string | null;
   fps_limit?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 /** Nested assignment on DeviceDTO */
