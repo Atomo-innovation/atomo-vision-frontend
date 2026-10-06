@@ -22,11 +22,11 @@ import { getEventTypeColor } from './event-colors';
 
 const EVENT_TYPES: Array<{ label: string; value: string }> = [
   { label: 'All types', value: '' },
-  { label: 'Person', value: 'PERSON_DETECTED' },
-  { label: 'Fire', value: 'FIRE_DETECTED' },
-  { label: 'Face Recognition', value: 'FACE_RECOGNIZED' },
-  { label: 'Safety', value: 'SAFETY_DETECTED' },
-  { label: 'Number Plate', value: 'NUMBER_PLATE_DETECTED' },
+  { label: 'Person', value: 'person_detected' },
+  { label: 'Fire', value: 'fire_detected' },
+  { label: 'Face Recognition', value: 'face_recognized' },
+  { label: 'Safety', value: 'safety_detected' },
+  { label: 'Number Plate', value: 'number_plate_detected' },
 ];
 
 const ACK_OPTIONS: Array<{ label: string; value: string }> = [
