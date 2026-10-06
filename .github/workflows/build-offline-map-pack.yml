@@ -6,7 +6,7 @@ on:
       protomaps_date:
         description: "Protomaps daily build date (YYYYMMDD)"
         required: false
-        default: "20260925"
+        default: "20261005"
       vector_max_zoom:
         description: "Worldwide vector max zoom"
         required: false
