@@ -58,7 +58,7 @@ export const GisTrackingPage = () => {
           <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          Fully offline worldwide map with streets, roads, buildings and place labels.
+          Fully offline worldwide map with streets, road names and place labels.
         </p>
       </header>
 
