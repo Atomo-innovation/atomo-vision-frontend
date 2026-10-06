@@ -4,9 +4,9 @@ set -euo pipefail
 ROOT="$(pwd)"
 MAP_DIR="$ROOT/public/maps"
 WORK_DIR="$ROOT/.offline-map-build"
-PROTOMAPS_DATE="\${PROTOMAPS_DATE:-20261005}"
-VECTOR_MAX_ZOOM="\${VECTOR_MAX_ZOOM:-7}"
-SATELLITE_MAX_ZOOM="\${SATELLITE_MAX_ZOOM:-6}"
+PROTOMAPS_DATE="${PROTOMAPS_DATE:-20261005}"
+VECTOR_MAX_ZOOM="${VECTOR_MAX_ZOOM:-7}"
+SATELLITE_MAX_ZOOM="${SATELLITE_MAX_ZOOM:-6}"
 MAX_BYTES=$((200 * 1024 * 1024))
 
 mkdir -p "$MAP_DIR" "$WORK_DIR/tiles"
@@ -19,7 +19,7 @@ command -v python3 >/dev/null 2>&1 || { echo "python3 is required"; exit 1; }
 
 echo "==> Extracting worldwide vector map through zoom $VECTOR_MAX_ZOOM"
 pmtiles extract \
-  "https://build.protomaps.com/\${PROTOMAPS_DATE}.pmtiles" \
+  "https://build.protomaps.com/${PROTOMAPS_DATE}.pmtiles" \
   "$MAP_DIR/world-vector.pmtiles" \
   --maxzoom="$VECTOR_MAX_ZOOM"
 
