@@ -52,6 +52,7 @@ export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const vectorRef = useRef<L.Layer | null>(null);
+  const detailRefs = useRef<L.Layer[]>([]);
   const markersRef = useRef<L.LayerGroup | null>(null);
   const rootsRef = useRef<Root[]>([]);
   const [mapDataError, setMapDataError] = useState(false);
@@ -102,11 +103,42 @@ export const GisTrackingPage = () => {
 
     (vector as unknown as L.Layer).addTo(map);
 
+    let cancelled = false;
+    const loadDetailLayers = async () => {
+      try {
+        const response = await fetch('/maps/offline-map-manifest.json', { cache: 'no-store' });
+        if (!response.ok) return;
+        const manifest = await response.json() as {
+          details?: Array<{ url: string; minZoom: number; maxDataZoom: number; maxZoom: number }>;
+        };
+        if (cancelled || !manifest.details?.length) return;
+
+        manifest.details.forEach((detail) => {
+          const layer = protomapsL.leafletLayer({
+            url: detail.url,
+            flavor: 'light',
+            lang: 'en',
+            minZoom: detail.minZoom,
+            maxDataZoom: detail.maxDataZoom,
+            maxZoom: detail.maxZoom,
+          }) as unknown as L.Layer;
+          detailRefs.current.push(layer);
+          layer.addTo(map);
+        });
+      } catch {
+        // The worldwide base map remains usable when no regional detail pack exists.
+      }
+    };
+
+    void loadDetailLayers();
+
     map.on('layererror', () => setMapDataError(true));
 
     return () => {
       rootsRef.current.forEach((root) => root.unmount());
       rootsRef.current = [];
+      detailRefs.current.forEach((layer) => map.removeLayer(layer));
+      detailRefs.current = [];
       map.remove();
       mapRef.current = null;
       vectorRef.current = null;
