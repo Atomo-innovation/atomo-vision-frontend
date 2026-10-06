@@ -18,9 +18,7 @@ export interface SummaryCardData {
 export interface AttendanceSummary {
   present_today: SummaryCardData;
   absent_today: SummaryCardData;
-  on_leave_today: SummaryCardData;
   late_arrivals: SummaryCardData;
-  pending_leave_requests: SummaryCardData;
 }
 
 export interface OverviewDataPoint {
@@ -103,16 +101,11 @@ export interface LeaveBalance {
   leave_balances: LeaveBalanceItem[];
 }
 
-export interface DashboardData {
-  summary: AttendanceSummary;
+export interface AttendanceDashboardResponse {
+  present_today: SummaryCardData;
+  absent_today: SummaryCardData;
+  late_arrivals: SummaryCardData;
   attendance_overview: AttendanceOverview;
   attendance_status: AttendanceStatus;
-  upcoming_leaves: UpcomingLeaves;
   todays_attendance: TodaysAttendance;
-  leave_balance: LeaveBalance;
-}
-
-export interface AttendanceDashboardResponse {
-  success: boolean;
-  data: DashboardData;
 }

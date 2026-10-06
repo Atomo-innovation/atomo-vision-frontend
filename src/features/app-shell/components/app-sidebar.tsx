@@ -10,6 +10,7 @@ import {
   User as UserIcon,
   Users,
   ShieldAlert,
+  Bell,
   CalendarDays,
   Menu,
 } from 'lucide-react';
@@ -57,6 +58,11 @@ const navItems = [
     label: 'Models',
     to: paths.app.models.getHref(),
     icon: <ShieldAlert aria-hidden="true" />,
+  },
+  {
+    label: 'Alert Rules',
+    to: paths.app.alertRules.getHref(),
+    icon: <Bell aria-hidden="true" />,
   },
   {
     label: 'Settings',

@@ -57,7 +57,7 @@ export const CurrentDevice = ({ onContinue, onBack }: CurrentDeviceProps) => {
     
     completeSetupStep('device', {
       device: {
-        deviceId: resolvedDeviceId,
+        deviceId: resolvedDeviceId || '',
         deviceRole: activeRole as any,
       },
     });

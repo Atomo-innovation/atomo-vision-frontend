@@ -12,19 +12,47 @@ export const AttendanceDashboard: React.FC = () => {
   if (isLoading) {
     return (
       <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
-        <div className="animate-pulse space-y-6">
-          <div className="h-8 w-64 rounded bg-slate-200 dark:bg-slate-700"></div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-32 rounded-2xl bg-slate-200 dark:bg-slate-700"></div>
-            ))}
+        <div>
+          <div className="h-8 w-64 rounded bg-slate-200 dark:bg-slate-700 animate-pulse"></div>
+          <div className="mt-2 h-4 w-96 rounded bg-slate-200 dark:bg-slate-700 animate-pulse"></div>
+        </div>
+        
+        {/* Summary Cards Skeleton */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="flex flex-col justify-between h-[120px] rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card animate-pulse">
+              <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-700 mb-2"></div>
+              <div className="h-8 w-16 rounded bg-slate-200 dark:bg-slate-700"></div>
+            </div>
+          ))}
+        </div>
+
+        {/* Overview & Status Skeleton */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2 h-[400px] rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111724] animate-pulse">
+            <div className="h-6 w-48 rounded bg-slate-200 dark:bg-slate-700 mb-6"></div>
+            <div className="h-[280px] w-full rounded bg-slate-100 dark:bg-slate-800"></div>
           </div>
+          <div className="lg:col-span-1 h-[400px] rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111724] animate-pulse">
+            <div className="h-6 w-40 rounded bg-slate-200 dark:bg-slate-700 mb-6"></div>
+            <div className="h-48 w-48 mx-auto rounded-full bg-slate-100 dark:bg-slate-800"></div>
+          </div>
+        </div>
+
+        {/* Todays Attendance Skeleton */}
+        <div className="h-[300px] rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111724] animate-pulse mt-6">
+           <div className="h-6 w-48 rounded bg-slate-200 dark:bg-slate-700 mb-6"></div>
+           <div className="space-y-4">
+             {[1, 2, 3].map(i => (
+               <div key={i} className="h-12 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
+             ))}
+           </div>
         </div>
       </div>
     );
   }
 
-  if (isError || !data || !data.data) {
+  if (isError || !data) {
     return (
       <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
         <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white px-6 py-16 text-center shadow-sm dark:border-white/10 dark:bg-[#111724]">
@@ -40,7 +68,7 @@ export const AttendanceDashboard: React.FC = () => {
     );
   }
 
-  const dashboardData = data.data;
+  const dashboardData = data;
 
   return (
     <div className="space-y-6 p-4 text-slate-900 sm:p-6 lg:p-8">
@@ -53,7 +81,13 @@ export const AttendanceDashboard: React.FC = () => {
         </p>
       </div>
 
-      <SummaryCards summary={dashboardData.summary} />
+      <SummaryCards 
+        summary={{
+          present_today: dashboardData.present_today,
+          absent_today: dashboardData.absent_today,
+          late_arrivals: dashboardData.late_arrivals,
+        }} 
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">

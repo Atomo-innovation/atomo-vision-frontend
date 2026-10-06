@@ -15,7 +15,7 @@ export const SummaryCards: React.FC<{ summary: AttendanceSummary }> = ({ summary
     summary.present_today,
     summary.absent_today,
     summary.late_arrivals,
-  ];
+  ].filter(Boolean); // Filter out any undefined cards just in case
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

@@ -35,7 +35,13 @@ export const AttendanceOverview: React.FC<{ data: AttendanceOverviewType }> = ({
       <div className="relative mt-auto h-52 w-full">
         {/* Y-Axis Grid Lines */}
         <div className="absolute inset-0 flex flex-col justify-between pt-1">
-          {[400, 300, 200, 100, 0].map((val, i) => (
+          {[
+            maxValue,
+            Math.round(maxValue * 0.75),
+            Math.round(maxValue * 0.5),
+            Math.round(maxValue * 0.25),
+            0
+          ].map((val, i) => (
             <div key={i} className="flex w-full items-center gap-4">
               <span className="w-8 text-right text-xs font-medium text-slate-400">{val}</span>
               <div className="flex-1 border-t border-dashed border-slate-200 dark:border-white/10"></div>
