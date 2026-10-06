@@ -92,6 +92,7 @@ export const GisTrackingPage = () => {
     cameraLayer.clearLayers();
 
     const cameras = camerasQuery.data ?? [];
+    const cameraCoordinates: L.LatLngExpression[] = [];
 
     for (const camera of cameras) {
       const latitude = Number(camera.latitude);
@@ -109,6 +110,8 @@ export const GisTrackingPage = () => {
       }
 
       // The marker coordinate is the camera's exact stored GPS position.
+      cameraCoordinates.push([latitude, longitude]);
+
       const marker = L.marker([latitude, longitude], {
         title: camera.name || 'Camera',
         icon: L.divIcon({
@@ -152,6 +155,21 @@ export const GisTrackingPage = () => {
       );
 
       marker.addTo(cameraLayer);
+    }
+
+    // Fit the map to the actual GPS coordinates returned by the camera configuration.
+    // No camera coordinates are hardcoded here.
+    const map = mapRef.current;
+    if (map && cameraCoordinates.length > 0) {
+      if (cameraCoordinates.length === 1) {
+        map.setView(cameraCoordinates[0], 15, { animate: false });
+      } else {
+        map.fitBounds(L.latLngBounds(cameraCoordinates), {
+          padding: [50, 50],
+          maxZoom: 15,
+          animate: false,
+        });
+      }
     }
   }, [camerasQuery.data]);
 
