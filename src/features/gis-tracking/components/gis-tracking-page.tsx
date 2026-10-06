@@ -62,7 +62,7 @@ export const GisTrackingPage = () => {
           'OpenTopoMap': topo,
         },
         undefined,
-        { position: 'top-right', collapsed: true },
+        { position: 'topright', collapsed: true },
       )
       .addTo(map);
 
