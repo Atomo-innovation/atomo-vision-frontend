@@ -22,14 +22,11 @@ import { getEventTypeColor } from './event-colors';
 
 const EVENT_TYPES: Array<{ label: string; value: string }> = [
   { label: 'All types', value: '' },
-  { label: 'Person', value: 'Person' },
-  { label: 'Fire', value: 'Fire' },
-  {
-    label: 'Face Detection + recognition',
-    value: 'Face Detection + recognition',
-  },
-  { label: 'Safety', value: 'Safety' },
-  { label: 'Number Plate', value: 'number_plate_detected' },
+  { label: 'Person', value: 'PERSON_DETECTED' },
+  { label: 'Fire', value: 'FIRE_DETECTED' },
+  { label: 'Face Recognition', value: 'FACE_RECOGNIZED' },
+  { label: 'Safety', value: 'SAFETY_DETECTED' },
+  { label: 'Number Plate', value: 'NUMBER_PLATE_DETECTED' },
 ];
 
 const ACK_OPTIONS: Array<{ label: string; value: string }> = [
@@ -130,9 +127,9 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
 
   const filters = useMemo(
     () => ({
-      search: searchQuery || undefined,
+      search: debouncedSearchQuery || undefined,
       camera_id: cameraId || undefined,
-      event_type: debouncedSearchQuery || eventType || undefined,
+      event_type: eventType || undefined,
       created_from: createdFrom || undefined,
       created_to: createdTo || undefined,
       page,
