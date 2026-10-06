@@ -129,8 +129,11 @@ api.interceptors.response.use(
       error.response?.status === 404;
     const isGet404 = method === 'GET' && error.response?.status === 404;
     const isValidationError = error.response?.status === 422;
+    const isMuted = 
+      error.config?.headers?.['X-Mute-Error-Toast'] === 'true' || 
+      error.config?.headers?.['x-mute-error-toast'] === 'true';
 
-    if (!isSilentAuthCheck && !isSilentHealthMiss && !isGet404 && !isValidationError) {
+    if (!isSilentAuthCheck && !isSilentHealthMiss && !isGet404 && !isValidationError && !isMuted) {
       const status = error.response?.status;
       const responseData = error.response?.data;
       const responseText =
