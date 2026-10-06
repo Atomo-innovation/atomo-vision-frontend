@@ -32,6 +32,8 @@ export type AdoptedCamera = {
   provider: string;
   lastSeen: string;
   rtspUrl?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   errorMessage?: string;
 };
 
