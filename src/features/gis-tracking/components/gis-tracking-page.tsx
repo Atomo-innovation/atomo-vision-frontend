@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
+import { Protocol } from 'pmtiles';
 import { MapPin, WifiOff } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
@@ -15,6 +16,9 @@ export const GisTrackingPage = () => {
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+
+    const protocol = new Protocol();
+    maplibregl.addProtocol('pmtiles', protocol.tile);
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
@@ -41,6 +45,7 @@ export const GisTrackingPage = () => {
 
     return () => {
       map.remove();
+      maplibregl.removeProtocol('pmtiles');
       mapRef.current = null;
     };
   }, []);
