@@ -342,7 +342,31 @@ export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
   statusData: any,
   currentDevice: any,
+  progress: SetupProgress = readSetupProgress(),
 ): string | null => {
+  // Setup routing no longer depends on the deprecated /status endpoint.
+  // When API state is unavailable, derive the pending step from local wizard progress.
+  if (!statusData || !currentDevice) {
+    const orderedSteps: SetupProgressKey[] = [
+      'device-role',
+      'device',
+      'company',
+      'branch',
+      'address',
+      'user',
+    ];
+    const firstPendingStep = orderedSteps.find((key) => !progress[key]);
+    const pendingStepNum = firstPendingStep
+      ? orderedSteps.indexOf(firstPendingStep) + 1
+      : 7;
+
+    if (targetStep > pendingStepNum) {
+      if (pendingStepNum >= 7) return paths.setup.login.getHref();
+      return SETUP_STEP_PATHS[firstPendingStep as SetupProgressKey];
+    }
+    return null;
+  }
+
   const { mode, flowType, isFullyConfigured, firstPendingStep } = getOnboardingState(statusData, currentDevice);
 
   // Map steps to numbers to determine order
