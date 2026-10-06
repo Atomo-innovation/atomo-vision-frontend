@@ -9,13 +9,7 @@ import {
   Map as MapIcon,
   WifiOff,
 } from 'lucide-react';
-import * as maplibregl from
-  Map as MapLibreMap,
-  Marker,
-  NavigationControl,
-  Popup,
-  ScaleControl,
-} from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -262,9 +256,9 @@ const CameraPopup = ({
 export const GisTrackingPage = () => {
   const camerasQuery = useAdoptedCameras({ queryConfig: { enabled: true } });
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
-  const markersRef = useRef<Marker[]>([]);
-  const popupRef = useRef<Popup | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const popupRef = useRef<maplibregl.Popup | null>(null);
   const popupRootRef = useRef<Root | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>('hybrid');
   const [mapDataError, setMapDataError] = useState(false);
@@ -293,7 +287,7 @@ export const GisTrackingPage = () => {
     const protocol = new Protocol();
     maplibregl.addProtocol('pmtiles', protocol.tile);
 
-    const map = new MapLibreMap({
+    const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: buildMapStyle(mapMode),
       center: focusCenter,
@@ -303,8 +297,8 @@ export const GisTrackingPage = () => {
       attributionControl: { compact: true },
     });
 
-    map.addControl(new NavigationControl({ showCompass: true }), 'top-left');
-    map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-left');
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
     map.on('error', (event) => {
       const message = event.error?.message ?? '';
@@ -375,7 +369,7 @@ export const GisTrackingPage = () => {
         const rootElement = document.createElement('div');
         rootElement.className = 'atomo-gis-popup-root';
 
-        const popup = new Popup({
+        const popup = new maplibregl.Popup({
           offset: 14,
           maxWidth: 'none',
           closeButton: false,
@@ -405,7 +399,7 @@ export const GisTrackingPage = () => {
         );
       });
 
-      const marker = new Marker({ element, anchor: 'bottom' })
+      const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
         .setLngLat([camera.longitude as number, camera.latitude as number])
         .addTo(map);
 
