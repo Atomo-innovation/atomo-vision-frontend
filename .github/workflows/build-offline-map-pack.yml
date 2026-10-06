@@ -10,7 +10,7 @@ on:
       vector_max_zoom:
         description: "Worldwide vector max zoom"
         required: false
-        default: "7"
+        default: "5"
       satellite_max_zoom:
         description: "Worldwide satellite max zoom"
         required: false
