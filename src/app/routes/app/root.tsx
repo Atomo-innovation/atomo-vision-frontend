@@ -4,7 +4,6 @@ import { lazy, Suspense } from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import { AppAuthGuard } from '@/features/app-shell/components/app-auth-guard';
 import { getUser } from '@/features/auth/api/get-user';
-import { getSetupStatus } from '@/features/setup/api/get-setup-status';
 
 const AppShellLayout = lazy(() =>
   import('@/features/app-shell/components/app-shell-layout').then((m) => ({
@@ -15,10 +14,8 @@ const AppShellLayout = lazy(() =>
 export const clientLoader = (queryClient: QueryClient) => async () => {
   // Prefetch data before React even begins rendering the components
   queryClient.prefetchQuery({ queryKey: ['auth-user'], queryFn: getUser });
-  queryClient.prefetchQuery({
-    queryKey: ['setup-status'],
-    queryFn: getSetupStatus,
-  });
+  // Temporarily disabled: backend /status endpoint was removed and the
+  // frontend response contract is being aligned with the new device APIs.
   return null;
 };
 
