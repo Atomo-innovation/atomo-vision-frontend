@@ -113,7 +113,9 @@ export const createAppRouter = (queryClient: QueryClient) =>
         },
         {
           path: '*',
-          element: <Navigate to={paths.app.home.getHref()} replace />,
+          // TEMPORARY: bypass the setup wizard until the backend setup/status
+          // and devices/current API contracts are aligned with the frontend.
+          element: <Navigate to={paths.setup.login.getHref()} replace />,
         },
       ],
     },
