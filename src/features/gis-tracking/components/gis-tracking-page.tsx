@@ -9,10 +9,11 @@ import {
   Map as MapIcon,
   WifiOff,
 } from 'lucide-react';
-import * as maplibregl from 'maplibre-gl';
-import { Protocol } from 'pmtiles';
+import L from 'leaflet';
+import { PMTiles, leafletRasterLayer } from 'pmtiles';
+import * as protomapsL from 'protomaps-leaflet';
 
-import 'maplibre-gl/dist/maplibre-gl.css';
+import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
