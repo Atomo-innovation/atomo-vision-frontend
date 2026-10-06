@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MapPin, Video, VideoOff, X } from 'lucide-react';
-import { WorldMap, type MarkerConfig } from '@keremmert/react-world-map';
+import { WorldMap } from '@keremmert/react-world-map';
+import type { MarkerConfig } from '@keremmert/react-world-map';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
