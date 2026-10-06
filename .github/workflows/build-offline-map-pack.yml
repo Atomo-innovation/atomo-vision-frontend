@@ -31,14 +31,14 @@ jobs:
           echo "Pulling official PMTiles container: $PMTILES_IMAGE"
           docker pull "$PMTILES_IMAGE"
           mkdir -p "$HOME/bin"
-          cat > "$HOME/bin/pmtiles" <<EOF
-#!/usr/bin/env bash
-set -euo pipefail
-docker run --rm \
-  -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-  -w "$GITHUB_WORKSPACE" \
-  "$PMTILES_IMAGE" "$@"
-EOF
+          printf '%s\n' \
+            '#!/usr/bin/env bash' \
+            'set -euo pipefail' \
+            'docker run --rm \' \
+            '  -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \' \
+            '  -w "$GITHUB_WORKSPACE" \' \
+            '  "$PMTILES_IMAGE" "$@"' \
+            > "$HOME/bin/pmtiles"
           chmod +x "$HOME/bin/pmtiles"
           echo "$HOME/bin" >> "$GITHUB_PATH"
           pmtiles version
