@@ -128,6 +128,18 @@ export const deviceSettingsSchema = z.object({
 
 export type DeviceSettingsFields = z.infer<typeof deviceSettingsSchema>;
 
+const optionalCoordinate = (label: string, min: number, max: number) =>
+  z.preprocess(
+    (value) => {
+      if (value === '' || value === null || value === undefined) return undefined;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : value;
+    },
+    z.number()
+      .min(min, `${label} must be between ${min} and ${max}`)
+      .max(max, `${label} must be between ${min} and ${max}`)
+      .optional(),
+  );
 export const cameraFieldsSchema = z.object({
   name: commonValidations.stringMin1,
   companyDeviceId: z.string().trim().min(1, 'Select a device'),
@@ -135,6 +147,8 @@ export const cameraFieldsSchema = z.object({
   zone: z.string().optional(),
   department: z.string().optional(),
   cameraGroup: z.string().optional(),
+  latitude: optionalCoordinate('Latitude', -90, 90),
+  longitude: optionalCoordinate('Longitude', -180, 180),
 });
 
 export type CameraFields = z.infer<typeof cameraFieldsSchema>;
