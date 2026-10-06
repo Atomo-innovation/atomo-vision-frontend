@@ -3,13 +3,17 @@ import L from 'leaflet';
 import { MapPin, WifiOff } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
-const WORLD_CENTER: L.LatLngExpression = [20, 0];
+import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+
+const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
 const MAX_ZOOM = 19;
 
 export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const cameraLayerRef = useRef<L.LayerGroup | null>(null);
   const [mapError, setMapError] = useState(false);
+  const camerasQuery = useAdoptedCameras();
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -44,8 +48,8 @@ export const GisTrackingPage = () => {
     );
 
     const map = L.map(mapContainerRef.current, {
-      center: WORLD_CENTER,
-      zoom: 2,
+      center: GUJARAT_CENTER,
+      zoom: 7,
       minZoom: 1,
       maxZoom: MAX_ZOOM,
       worldCopyJump: true,
@@ -66,6 +70,9 @@ export const GisTrackingPage = () => {
       )
       .addTo(map);
 
+    const cameraLayer = L.layerGroup().addTo(map);
+    cameraLayerRef.current = cameraLayer;
+
     map.on('tileerror', () => setMapError(true));
     map.on('load', () => setMapError(false));
 
@@ -74,8 +81,71 @@ export const GisTrackingPage = () => {
     return () => {
       map.remove();
       mapRef.current = null;
+      cameraLayerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const cameraLayer = cameraLayerRef.current;
+    if (!cameraLayer) return;
+
+    cameraLayer.clearLayers();
+
+    const cameras = camerasQuery.data ?? [];
+
+    for (const camera of cameras) {
+      const latitude = Number(camera.latitude);
+      const longitude = Number(camera.longitude);
+
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        continue;
+      }
+
+      const marker = L.marker([latitude, longitude], {
+        title: camera.name || 'Camera',
+      });
+
+      const status = camera.status || 'Unknown';
+      const statusClass =
+        status === 'Online'
+          ? 'color:#15803d'
+          : status === 'Error'
+            ? 'color:#dc2626'
+            : 'color:#ca8a04';
+
+      marker.bindPopup(
+        `
+          <div style="min-width:220px">
+            <strong>${escapeHtml(camera.name || 'Camera')}</strong>
+            <div style="margin-top:6px">
+              Status:
+              <strong style="${statusClass}">${escapeHtml(status)}</strong>
+            </div>
+            <div style="margin-top:4px">
+              Latitude: ${latitude.toFixed(6)}
+            </div>
+            <div>
+              Longitude: ${longitude.toFixed(6)}
+            </div>
+            ${
+              camera.location
+                ? `<div style="margin-top:4px">Location: ${escapeHtml(camera.location)}</div>`
+                : ''
+            }
+          </div>
+        `,
+      );
+
+      marker.addTo(cameraLayer);
+    }
+  }, [camerasQuery.data]);
 
   return (
     <div className="flex h-full min-h-[calc(100vh-2rem)] flex-col gap-5 p-4 text-slate-900 sm:p-6 lg:p-8">
@@ -85,8 +155,7 @@ export const GisTrackingPage = () => {
           <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          Worldwide online map with detailed roads, street names, places,
-          buildings and map layers.
+          Worldwide online map centered on Gujarat with live camera locations.
         </p>
       </header>
 
@@ -102,8 +171,7 @@ export const GisTrackingPage = () => {
                   Online map tiles could not be loaded
                 </p>
                 <p className="mt-1 text-[11px] leading-4 text-amber-800">
-                  Check the device internet connection and the selected map
-                  provider.
+                  Check the device internet connection and the selected map provider.
                 </p>
               </div>
             </div>
@@ -112,9 +180,17 @@ export const GisTrackingPage = () => {
       </section>
 
       <p className="text-[11px] text-slate-400">
-        Online map: &copy; OpenStreetMap contributors. Map tiles are loaded
-        from the selected online provider.
+        Online map: &copy; OpenStreetMap contributors. Camera locations come
+        from the configured camera latitude and longitude.
       </p>
     </div>
   );
 };
+
+const escapeHtml = (value: string): string =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
