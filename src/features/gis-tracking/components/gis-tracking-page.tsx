@@ -4,6 +4,8 @@ import { MapPin, WifiOff } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
+import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-live-modal';
 
 const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
 const MAX_ZOOM = 19;
@@ -13,6 +15,7 @@ export const GisTrackingPage = () => {
   const mapRef = useRef<L.Map | null>(null);
   const cameraLayerRef = useRef<L.LayerGroup | null>(null);
   const [mapError, setMapError] = useState(false);
+  const [liveModalCamera, setLiveModalCamera] = useState<AdoptedCamera | null>(null);
   const camerasQuery = useAdoptedCameras();
 
   useEffect(() => {
@@ -123,36 +126,9 @@ export const GisTrackingPage = () => {
         }),
       });
 
-      const status = camera.status || 'Unknown';
-      const statusClass =
-        status === 'Online'
-          ? 'color:#15803d'
-          : status === 'Error'
-            ? 'color:#dc2626'
-            : 'color:#ca8a04';
-
-      marker.bindPopup(
-        `
-          <div style="min-width:220px">
-            <strong>${escapeHtml(camera.name || 'Camera')}</strong>
-            <div style="margin-top:6px">
-              Status:
-              <strong style="${statusClass}">${escapeHtml(status)}</strong>
-            </div>
-            <div style="margin-top:4px">
-              Latitude: ${latitude.toFixed(6)}
-            </div>
-            <div>
-              Longitude: ${longitude.toFixed(6)}
-            </div>
-            ${
-              camera.location
-                ? `<div style="margin-top:4px">Location: ${escapeHtml(camera.location)}</div>`
-                : ''
-            }
-          </div>
-        `,
-      );
+      marker.on('click', () => {
+        setLiveModalCamera(camera);
+      });
 
       marker.addTo(cameraLayer);
     }
@@ -204,6 +180,14 @@ export const GisTrackingPage = () => {
           </div>
         ) : null}
       </section>
+
+      <CameraUILiveModal
+        camera={liveModalCamera}
+        open={Boolean(liveModalCamera)}
+        onClose={() => setLiveModalCamera(null)}
+        onSwitchCamera={setLiveModalCamera}
+        allCameras={camerasQuery.data ?? []}
+      />
 
       <p className="text-[11px] text-slate-400">
         Online map: &copy; OpenStreetMap contributors. Camera locations come
