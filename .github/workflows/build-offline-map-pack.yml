@@ -30,10 +30,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/bin"
-          URL="https://github.com/protomaps/go-pmtiles/releases/download/v${PMTILES_VERSION}/go-pmtiles_${PMTILES_VERSION}_Linux_x86_64.tar.gz"
-          echo "Downloading PMTiles CLI from: $URL"
+          API="https://api.github.com/repos/protomaps/go-pmtiles/releases/tags/v${PMTILES_VERSION}"
+          echo "Reading PMTiles release metadata: $API"
+          ASSET_URL="$(curl --fail --location --show-error --retry 3 "$API" |
+            python3 -c "import json,sys; d=json.load(sys.stdin); a=[x for x in d["assets"] if "Linux_x86_64" in x["name"] and x["name"].endswith(".tar.gz")]; print(a[0]["browser_download_url"] if a else "")")"
+          test -n "$ASSET_URL" || { echo "Could not find Linux x86_64 PMTiles asset"; exit 1; }
+          echo "Downloading: $ASSET_URL"
           curl --fail --location --show-error --retry 3 --retry-delay 2 \
-            --output /tmp/pmtiles.tar.gz "$URL"
+            --output /tmp/pmtiles.tar.gz "$ASSET_URL"
           tar -xzf /tmp/pmtiles.tar.gz -C "$HOME/bin"
           chmod +x "$HOME/bin/pmtiles"
           echo "$HOME/bin" >> "$GITHUB_PATH"
