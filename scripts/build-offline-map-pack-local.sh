@@ -146,11 +146,17 @@ fi
 cat > "$MAP_DIR/README.txt" <<'EOF'
 Atomo worldwide offline GIS map pack.
 
-world-vector.pmtiles = Protomaps/OpenStreetMap-derived vector basemap.
-world-satellite.pmtiles = EOxCloudless Sentinel-2 2020 satellite imagery.
+world-vector.pmtiles = Worldwide Protomaps/OpenStreetMap-derived vector basemap through z0-z6.
+detail-*.pmtiles = Optional high-detail regional extract, normally z7-z14.
 fonts/ = Local Protomaps Noto Sans glyph assets.
+offline-map-manifest.json = Tells the application which local PMTiles archives to load.
 
-The application does not need a live tile provider at runtime.
+No live tile service or satellite imagery is required at runtime.
+
+To add high-detail roads/buildings without downloading the whole world at high zoom:
+  DETAIL_BBOX="west,south,east,north" DETAIL_NAME="camera-area" DETAIL_MAX_ZOOM=14 $0
+
+The build fails if the complete public/maps pack exceeds 200 MiB.
 EOF
 
 rm -rf "$WORK_DIR"
