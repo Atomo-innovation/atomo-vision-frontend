@@ -92,33 +92,45 @@ else
   echo "==> No DETAIL_BBOX supplied; generating worldwide-only pack."
 fi
 
-echo "==> Downloading local Noto Sans glyph assets"
-FONT_ZIP="$WORK_DIR/basemaps-assets.zip"
-curl -L --fail --silent --show-error \
-  -o "$FONT_ZIP" \
-  "https://github.com/protomaps/basemaps-assets/archive/refs/heads/main.zip"
-
-python3 - "$FONT_ZIP" "$MAP_DIR/fonts" <<'PY'
-import sys, zipfile
-from pathlib import Path
-
-zip_path = Path(sys.argv[1])
-out = Path(sys.argv[2])
-
-with zipfile.ZipFile(zip_path) as z:
-    members = [n for n in z.namelist() if "/fonts/" in n and n.endswith(".pbf") and ("Noto Sans Regular/" in n or "Noto Sans Medium/" in n)]
-    if not members:
-        raise SystemExit("No Noto Sans glyphs found")
-    for name in members:
-        rel = name.split("/fonts/", 1)[1]
-        target = out / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with z.open(name) as src, target.open("wb") as dst:
-            dst.write(src.read())
-PY
 echo "==> Verifying PMTiles archives"
 pmtiles verify "$MAP_DIR/world-vector.pmtiles"
-pmtiles verify "$MAP_DIR/world-satellite.pmtiles"
+if [ -n "$DETAIL_FILE" ]; then
+  pmtiles verify "$DETAIL_FILE"
+fi
+
+echo "==> Writing offline map manifest"
+python3 - "$MAP_DIR/offline-map-manifest.json" "$DETAIL_NAME" "$DETAIL_FILE" "$DETAIL_MIN_ZOOM" "$DETAIL_MAX_ZOOM" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+name = sys.argv[2]
+detail_file = sys.argv[3]
+min_zoom = int(sys.argv[4])
+max_zoom = int(sys.argv[5])
+
+details = []
+if detail_file:
+    details.append({
+        "name": name,
+        "url": "/maps/detail-" + name + ".pmtiles",
+        "minZoom": min_zoom,
+        "maxDataZoom": max_zoom,
+        "maxZoom": 18,
+    })
+
+manifest = {
+    "version": 1,
+    "base": {
+        "url": "/maps/world-vector.pmtiles",
+        "maxDataZoom": 6,
+        "maxZoom": 18,
+    },
+    "details": details,
+}
+path.write_text(json.dumps(manifest, indent=2) + "\n")
+PY
 
 echo "==> Measuring final pack"
 TOTAL=$(du -sb "$MAP_DIR" | cut -f1)
@@ -127,8 +139,7 @@ echo "Offline map pack size: $TOTAL bytes ($MIB MiB)"
 
 if [ "$TOTAL" -gt "$MAX_BYTES" ]; then
   echo "ERROR: map pack exceeds 200 MiB."
-  echo "Try lower zooms, for example:"
-  echo "  VECTOR_MAX_ZOOM=5 SATELLITE_MAX_ZOOM=4 $0"
+  echo "Use a smaller DETAIL_BBOX or lower DETAIL_MAX_ZOOM."
   exit 2
 fi
 
