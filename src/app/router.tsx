@@ -105,6 +105,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
               path: paths.app.models.path,
               lazy: () => import('./routes/app/models').then(convert(queryClient)),
             },
+            {
+              path: paths.app.alertRules.path,
+              lazy: () => import('./routes/app/alert-rules').then(convert(queryClient)),
+            },
           ],
         },
         {

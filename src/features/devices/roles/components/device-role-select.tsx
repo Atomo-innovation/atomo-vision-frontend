@@ -57,8 +57,11 @@ export const DeviceRoleSelect = () => {
         deviceRole: { roleSelected: true },
         device: { deviceRole: 'master', deviceId: response.device_id || currentDevice.id || 'dummy' },
       });
+
+      await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
+      await queryClient.invalidateQueries({ queryKey: ['devices'] });
       
-      navigate(paths.setup.device.getHref(), { replace: true });
+      navigate(paths.setup.company.getHref(), { replace: true });
     } catch (error) {
       addNotification({
         type: 'error',
@@ -95,8 +98,10 @@ export const DeviceRoleSelect = () => {
         deviceRole: { roleSelected: true },
         device: { deviceRole: 'slave', deviceId: currentDevice.id || 'dummy' },
       });
+      await queryClient.invalidateQueries({ queryKey: ['devices', 'current'] });
+      await queryClient.invalidateQueries({ queryKey: ['devices'] });
       await queryClient.invalidateQueries({ queryKey: ['setup-status'] });
-      navigate(paths.setup.login.getHref());
+      navigate(paths.setup.login.getHref(), { replace: true });
     } catch (error) {
       addNotification({
         type: 'error',

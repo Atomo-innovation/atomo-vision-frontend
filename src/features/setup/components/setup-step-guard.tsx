@@ -17,17 +17,17 @@ type SetupStepGuardProps = {
 };
 
 export const SetupStepGuard = ({ step, children }: SetupStepGuardProps) => {
-  const { statusData: setupStatus, currentDevice, isLoading } = useOnboardingState();
+  const { currentDevice, isLoading } = useOnboardingState();
 
   if (isLoading) {
     return null;
   }
 
-  if (setupStatus) {
-    syncSetupStateFromApi(setupStatus);
+  if (currentDevice) {
+    syncSetupStateFromApi(currentDevice);
   }
 
-  const redirectTo = getSetupStepRedirect(step, setupStatus, currentDevice);
+  const redirectTo = getSetupStepRedirect(step, currentDevice);
 
   if (redirectTo) {
     return <Navigate to={redirectTo} replace />;
