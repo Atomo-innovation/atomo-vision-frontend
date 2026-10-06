@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { leafletLayer } from 'protomaps-leaflet';
 import { MapPin, WifiOff } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
-const INDIA_CENTER: L.LatLngExpression = [22.5, 79];
-const INDIA_BOUNDS = L.latLngBounds(
-  [6.5, 68],
-  [37.5, 97.5],
-);
-const MAX_ZOOM = 12;
+const WORLD_CENTER: L.LatLngExpression = [20, 0];
+const MAX_ZOOM = 19;
 
 export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -19,34 +14,60 @@ export const GisTrackingPage = () => {
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
+    const osm = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {
+        maxZoom: MAX_ZOOM,
+        attribution: '&copy; OpenStreetMap contributors',
+        subdomains: ['a', 'b', 'c'],
+      },
+    );
+
+    const hot = L.tileLayer(
+      'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+      {
+        maxZoom: MAX_ZOOM,
+        attribution:
+          '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team hosted by OpenStreetMap France',
+        subdomains: ['a', 'b', 'c'],
+      },
+    );
+
+    const topo = L.tileLayer(
+      'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+      {
+        maxZoom: 17,
+        attribution:
+          'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap',
+        subdomains: ['a', 'b', 'c'],
+      },
+    );
+
     const map = L.map(mapContainerRef.current, {
-      center: INDIA_CENTER,
-      zoom: 5,
-      minZoom: 4,
+      center: WORLD_CENTER,
+      zoom: 2,
+      minZoom: 1,
       maxZoom: MAX_ZOOM,
-      maxBounds: INDIA_BOUNDS,
-      maxBoundsViscosity: 0.9,
+      worldCopyJump: true,
       zoomControl: true,
       attributionControl: true,
+      layers: [osm],
     });
 
-    map.attributionControl.setPrefix(false);
+    L.control
+      .layers(
+        {
+          'OpenStreetMap Standard': osm,
+          'OpenStreetMap HOT': hot,
+          'OpenTopoMap': topo,
+        },
+        undefined,
+        { position: 'top-right', collapsed: true },
+      )
+      .addTo(map);
 
-    try {
-      const vectorLayer = leafletLayer({
-        url: '/maps/india.pmtiles',
-        flavor: 'light',
-        lang: 'en',
-      });
-
-      vectorLayer.addTo(map);
-
-      map.attributionControl.addAttribution(
-        '© OpenStreetMap contributors',
-      );
-    } catch {
-      setMapError(true);
-    }
+    map.on('tileerror', () => setMapError(true));
+    map.on('load', () => setMapError(false));
 
     mapRef.current = map;
 
@@ -64,7 +85,8 @@ export const GisTrackingPage = () => {
           <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          Fully offline India map with roads, names, places and essential map detail.
+          Worldwide online map with detailed roads, street names, places,
+          buildings and map layers.
         </p>
       </header>
 
@@ -77,11 +99,11 @@ export const GisTrackingPage = () => {
               <WifiOff className="mt-0.5 size-4 shrink-0 text-amber-700" />
               <div>
                 <p className="text-xs font-semibold text-amber-900">
-                  Offline India map data could not be loaded
+                  Online map tiles could not be loaded
                 </p>
                 <p className="mt-1 text-[11px] leading-4 text-amber-800">
-                  Make sure <code>/maps/india.pmtiles</code> exists after running
-                  the India offline map builder.
+                  Check the device internet connection and the selected map
+                  provider.
                 </p>
               </div>
             </div>
@@ -90,7 +112,8 @@ export const GisTrackingPage = () => {
       </section>
 
       <p className="text-[11px] text-slate-400">
-        Offline India map data: © OpenStreetMap contributors. No live tile service is used.
+        Online map: &copy; OpenStreetMap contributors. Map tiles are loaded
+        from the selected online provider.
       </p>
     </div>
   );
