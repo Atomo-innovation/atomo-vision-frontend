@@ -357,6 +357,8 @@ export const CamerasPage: React.FC = () => {
           zone: values.zone,
           department: values.department,
           camera_group: values.cameraGroup,
+          latitude: values.latitude ?? null,
+          longitude: values.longitude ?? null,
           rtsp_url: highStream?.url || '',
         },
       });
