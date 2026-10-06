@@ -66,7 +66,7 @@ type UseCurrentDeviceOptions = {
 export const useCurrentDevice = ({
   queryConfig,
 }: UseCurrentDeviceOptions = {}) => {
-  return useQuery<CurrentDevice | undefined>({
+  return useQuery({
     ...getCurrentDeviceQueryOptions(),
     ...queryConfig,
     // Temporary: do not call the incompatible backend endpoint.
