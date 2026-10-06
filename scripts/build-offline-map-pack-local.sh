@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MAP_DIR="$ROOT/public/maps"
 WORK_DIR="$ROOT/.offline-map-build"
 PMTILES_IMAGE="${PMTILES_IMAGE:-ghcr.io/protomaps/go-pmtiles:v1.31.2}"
-MAX_ZOOM="${MAX_ZOOM:-14}"
+MAX_ZOOM="${MAX_ZOOM:-10}"
 
 mkdir -p "$MAP_DIR" "$WORK_DIR"
 rm -f "$MAP_DIR/world-vector.pmtiles" "$MAP_DIR/world-satellite.pmtiles" "$MAP_DIR/offline-map-manifest.json"
@@ -30,9 +30,10 @@ pmtiles() {
 
 PROTOMAPS_DATE="${PROTOMAPS_DATE:-20261005}"
 
-echo "==> Building WORLDWIDE offline vector map through zoom $MAX_ZOOM"
+echo "==> Building worldwide ROAD-FOCUSED offline map through zoom $MAX_ZOOM"
 echo "    Protomaps build date: $PROTOMAPS_DATE"
-echo "    This is intentionally worldwide: no camera-area bbox and no satellite imagery."
+echo "    Includes worldwide roads, road names and place names."
+echo "    Does not use satellite imagery or camera-area extraction."
 
 pmtiles extract \
   "https://build.protomaps.com/${PROTOMAPS_DATE}.pmtiles" \
@@ -71,7 +72,6 @@ PY
 echo "==> Verifying PMTiles archive"
 pmtiles verify "$MAP_DIR/world-vector.pmtiles"
 
-echo "==> Writing offline map manifest"
 cat > "$MAP_DIR/offline-map-manifest.json" <<EOF
 {
   "version": 1,
@@ -85,25 +85,32 @@ cat > "$MAP_DIR/offline-map-manifest.json" <<EOF
 EOF
 
 cat > "$MAP_DIR/README.txt" <<EOF
-Atomo worldwide offline GIS map pack.
+Atomo worldwide offline road map pack.
 
-world-vector.pmtiles = Worldwide Protomaps/OpenStreetMap-derived vector map through z0-z$MAX_ZOOM.
-world-map-style.json = Local MapLibre style with streets, roads, buildings and labels.
-fonts/ = Local Noto Sans glyph assets.
-offline-map-manifest.json = Pack metadata.
+The PMTiles archive is extracted from the worldwide Protomaps/OpenStreetMap-derived
+vector dataset through z0-z$MAX_ZOOM.
 
-No live tile service, regional bbox, or satellite imagery is required at runtime.
+The MapLibre style displays:
+- highways and major roads
+- secondary/tertiary roads
+- local streets where available at this zoom
+- road names
+- city/place names
+- basic land and water
+
+No satellite imagery is included.
+No camera-area bbox is used.
+No live tile service is required at runtime.
 
 Build:
-  MAX_ZOOM=14 $0
+  MAX_ZOOM=10 $0
 
-Important: a genuinely detailed worldwide offline map is large. This builder intentionally
-does not impose a 200 MiB limit because worldwide street/building detail cannot realistically
-fit into a small MB-sized archive.
+This is intentionally a worldwide overview/road map. Later, camera GPS can be
+added as a separate layer without changing the offline map.
 EOF
 
 rm -rf "$WORK_DIR"
 
 echo
-echo "SUCCESS: worldwide offline map pack generated."
+echo "SUCCESS: worldwide road-focused offline map pack generated."
 du -sh "$MAP_DIR"/* "$MAP_DIR"/fonts 2>/dev/null || true
