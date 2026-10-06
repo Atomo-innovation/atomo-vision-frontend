@@ -1,51 +1,57 @@
 import { useEffect, useRef, useState } from 'react';
-import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
-import { Protocol } from 'pmtiles';
+import L from 'leaflet';
+import { leafletLayer } from 'protomaps-leaflet';
 import { MapPin, WifiOff } from 'lucide-react';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import 'leaflet/dist/leaflet.css';
 
-const MAP_STYLE = '/maps/world-map-style.json';
-const DEFAULT_CENTER: [number, number] = [0, 20];
-const DEFAULT_ZOOM = 1.5;
-const MAX_ZOOM = 14;
+const INDIA_CENTER: L.LatLngExpression = [22.5, 79];
+const INDIA_BOUNDS = L.latLngBounds(
+  [6.5, 68],
+  [37.5, 97.5],
+);
+const MAX_ZOOM = 8;
 
 export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
   const [mapError, setMapError] = useState(false);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-    const protocol = new Protocol();
-    maplibregl.addProtocol('pmtiles', protocol.tile);
-
-    const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style: MAP_STYLE,
-      center: DEFAULT_CENTER,
-      zoom: DEFAULT_ZOOM,
-      minZoom: 0,
+    const map = L.map(mapContainerRef.current, {
+      center: INDIA_CENTER,
+      zoom: 5,
+      minZoom: 4,
       maxZoom: MAX_ZOOM,
-      renderWorldCopies: true,
-      attributionControl: false,
-      dragRotate: false,
-      touchPitch: false,
-      maxPitch: 0,
+      maxBounds: INDIA_BOUNDS,
+      maxBoundsViscosity: 0.9,
+      zoomControl: true,
+      attributionControl: true,
     });
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    map.addControl(
-      new maplibregl.AttributionControl({ compact: true }),
-      'bottom-right',
-    );
+    map.attributionControl.setPrefix(false);
 
-    map.on('error', () => setMapError(true));
+    try {
+      const vectorLayer = leafletLayer({
+        url: '/maps/india.pmtiles',
+        flavor: 'light',
+        lang: 'en',
+      });
+
+      vectorLayer.addTo(map);
+
+      map.attributionControl.addAttribution(
+        '© OpenStreetMap contributors',
+      );
+    } catch {
+      setMapError(true);
+    }
+
     mapRef.current = map;
 
     return () => {
       map.remove();
-      maplibregl.removeProtocol('pmtiles');
       mapRef.current = null;
     };
   }, []);
@@ -58,7 +64,7 @@ export const GisTrackingPage = () => {
           <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          Fully offline worldwide map with streets, road names and place labels.
+          Fully offline India map with roads, names, places and essential map detail.
         </p>
       </header>
 
@@ -70,10 +76,12 @@ export const GisTrackingPage = () => {
             <div className="flex items-start gap-2">
               <WifiOff className="mt-0.5 size-4 shrink-0 text-amber-700" />
               <div>
-                <p className="text-xs font-semibold text-amber-900">Offline map data could not be loaded</p>
+                <p className="text-xs font-semibold text-amber-900">
+                  Offline India map data could not be loaded
+                </p>
                 <p className="mt-1 text-[11px] leading-4 text-amber-800">
-                  Make sure <code>public/maps/world-vector.pmtiles</code> and
-                  <code> public/maps/world-map-style.json</code> exist.
+                  Make sure <code>/maps/india.pmtiles</code> exists after running
+                  the India offline map builder.
                 </p>
               </div>
             </div>
@@ -82,7 +90,7 @@ export const GisTrackingPage = () => {
       </section>
 
       <p className="text-[11px] text-slate-400">
-        Offline map data: © OpenStreetMap contributors. No live tile service is used.
+        Offline India map data: © OpenStreetMap contributors. No live tile service is used.
       </p>
     </div>
   );
