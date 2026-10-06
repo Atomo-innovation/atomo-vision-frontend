@@ -9,7 +9,7 @@ import {
   Map as MapIcon,
   WifiOff,
 } from 'lucide-react';
-import maplibregl, {
+import * as maplibregl from
   Map as MapLibreMap,
   Marker,
   NavigationControl,
