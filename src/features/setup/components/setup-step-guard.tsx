@@ -1,15 +1,17 @@
 /**
  * Blocks direct URL access to later setup steps until prerequisites are done.
+ *
+ * Setup routing is intentionally local-only. The deprecated /status API is not
+ * used here; completed steps are tracked in sessionStorage by setup/config.
  */
 
 import { Navigate } from 'react-router';
 
 import {
   getSetupStepRedirect,
-  syncSetupStateFromApi,
+  readSetupProgress,
   type SetupStepNumber,
 } from '@/features/setup/config';
-import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
 
 type SetupStepGuardProps = {
   step: SetupStepNumber;
@@ -17,17 +19,9 @@ type SetupStepGuardProps = {
 };
 
 export const SetupStepGuard = ({ step, children }: SetupStepGuardProps) => {
-  const { statusData: setupStatus, currentDevice, isLoading } = useOnboardingState();
+  const progress = readSetupProgress();
 
-  if (isLoading) {
-    return null;
-  }
-
-  if (setupStatus) {
-    syncSetupStateFromApi(setupStatus);
-  }
-
-  const redirectTo = getSetupStepRedirect(step, setupStatus, currentDevice);
+  const redirectTo = getSetupStepRedirect(step, null, null, progress);
 
   if (redirectTo) {
     return <Navigate to={redirectTo} replace />;
