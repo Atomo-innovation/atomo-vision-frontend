@@ -1,0 +1,58 @@
+name: Build offline GIS map pack
+
+on:
+  workflow_dispatch:
+    inputs:
+      protomaps_date:
+        description: "Protomaps daily build date (YYYYMMDD)"
+        required: false
+        default: "20261005"
+      vector_max_zoom:
+        description: "Worldwide vector max zoom"
+        required: false
+        default: "6"
+      satellite_max_zoom:
+        description: "Worldwide satellite max zoom"
+        required: false
+        default: "5"
+
+jobs:
+  build-map-pack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install pmtiles
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          curl -L --fail --silent --show-error \
+            -o /tmp/pmtiles.tar.gz \
+            https://github.com/protomaps/go-pmtiles/releases/latest/download/go-pmtiles_Linux_x86_64.tar.gz
+          tar -xzf /tmp/pmtiles.tar.gz -C "$HOME/bin"
+          chmod +x "$HOME/bin/pmtiles"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          pmtiles --version
+      - name: Build compact worldwide map pack
+        env:
+          PROTOMAPS_DATE: ${{ inputs.protomaps_date }}
+          VECTOR_MAX_ZOOM: ${{ inputs.vector_max_zoom }}
+          SATELLITE_MAX_ZOOM: ${{ inputs.satellite_max_zoom }}
+        run: |
+          chmod +x scripts/build-offline-map-pack.sh
+          ./scripts/build-offline-map-pack.sh
+      - name: Check total size
+        run: |
+          du -h public/maps/world-vector.pmtiles
+          du -h public/maps/world-satellite.pmtiles
+          du -sh public/maps
+          test "$(du -sb public/maps | cut -f1)" -le "$((200 * 1024 * 1024))"
+      - name: Upload map pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atomo-worldwide-offline-map-pack
+          path: public/maps
+          compression-level: 0
+          retention-days: 30
