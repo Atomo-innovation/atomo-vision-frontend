@@ -108,14 +108,15 @@ export const GisTrackingPage = () => {
         continue;
       }
 
+      // The marker coordinate is the camera's exact stored GPS position.
       const marker = L.marker([latitude, longitude], {
         title: camera.name || 'Camera',
         icon: L.divIcon({
-          className: 'atomo-camera-marker',
-          html: '<div style="width:34px;height:34px;border-radius:50%;background:#059669;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px">●</div>',
-          iconSize: [34, 34],
-          iconAnchor: [17, 17],
-          popupAnchor: [0, -18],
+          className: 'atomo-camera-pin',
+          html: '<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;background:#dc2626;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);transform:rotate(-45deg);display:flex;align-items:center;justify-content:center"><div style="width:8px;height:8px;border-radius:50%;background:#fff"></div></div>',
+          iconSize: [28, 28],
+          iconAnchor: [14, 28],
+          popupAnchor: [0, -28],
         }),
       });
 
