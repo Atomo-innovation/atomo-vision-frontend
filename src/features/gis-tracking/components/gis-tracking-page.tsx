@@ -81,9 +81,9 @@ export const GisTrackingPage = () => {
     L.control.scale({ imperial: false, position: 'bottomleft', maxWidth: 100 }).addTo(map);
     const vector = protomapsL.leafletLayer({ url: VECTOR_PM_TILES, flavor: 'light', lang: 'en' });
     const satellite = leafletRasterLayer(new PMTiles(SATELLITE_PM_TILES), { attribution: 'Satellite: EOxCloudless / Copernicus Sentinel-2', maxZoom: 18 });
-    vectorRef.current = vector; satelliteRef.current = satellite;
+    vectorRef.current = vector as unknown as L.Layer; satelliteRef.current = satellite;
     markersRef.current = L.layerGroup().addTo(map); mapRef.current = map;
-    vector.addTo(map); satellite.addTo(map);
+    (vector as unknown as L.Layer).addTo(map); satellite.addTo(map);
     map.on('layererror', () => setMapDataError(true));
     return () => {
       rootsRef.current.forEach((root) => root.unmount()); rootsRef.current = [];
