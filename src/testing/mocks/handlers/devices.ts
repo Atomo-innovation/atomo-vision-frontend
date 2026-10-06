@@ -30,30 +30,22 @@ export const devicesHandlers = [
     await networkDelay();
     const device = devicesStore.getCurrent();
     return HttpResponse.json({
-      code: 200,
-      message: null,
-      data: {
-        device_id: device.device_id,
-        device_name: device.device_name,
+      local_info: {
+        hostname: device.device_name,
         ip: device.ip,
-        device_role: device.device_role,
-        status: device.status,
-        serial_no: device.serial_no,
         mac_id: device.mac_id,
+        dns_name: null,
+        serial_no: device.serial_no,
       },
-    });
-  }),
-
-  http.get(api('/status'), async () => {
-    await networkDelay();
-    return HttpResponse.json({
-      is_role_configured: true,
-      current_role: 'master',
-      is_device_configured: true,
-      is_company_configured: true,
-      is_branch_configured: true,
-      is_address_configured: true,
-      is_user_configured: true,
+      configuration_state: device.device_role === 'standalone' ? 'standalone_pending' : 'slave_pending',
+      device_role: device.device_role,
+      master_ip: null,
+      device_id: device.device_id,
+      company_id: device.company_id || null,
+      branch_id: device.branch_id || null,
+      address_id: null,
+      user_id: null,
+      is_onboarded: true,
     });
   }),
 

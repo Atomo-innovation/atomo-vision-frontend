@@ -22,4 +22,10 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.addresses.all, 'detail', id] as const,
     byBranch: (branchId: string) => [...queryKeys.addresses.all, 'by-branch', branchId] as const,
   },
+  alertRules: {
+    all: ['alert-rules'] as const,
+    lists: () => [...queryKeys.alertRules.all, 'list'] as const,
+    list: (filters: Record<string, unknown>) => [...queryKeys.alertRules.lists(), filters] as const,
+    detail: (id: string) => [...queryKeys.alertRules.all, 'detail', id] as const,
+  },
 };

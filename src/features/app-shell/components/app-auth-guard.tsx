@@ -19,7 +19,7 @@ type AppAuthGuardProps = {
 
 export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   const user = useUser();
-  const { statusData: setupStatus, isLoading: isSetupLoading, isFullyConfigured, nextStep } = useOnboardingState();
+  const { currentDevice, isLoading: isSetupLoading, isFullyConfigured, nextStep } = useOnboardingState();
 
   if (user.isLoading || isSetupLoading) {
     return (
@@ -30,8 +30,8 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   }
 
   if (user.isSuccess && !user.data) {
-    if (setupStatus) {
-      syncSetupStateFromApi(setupStatus);
+    if (currentDevice) {
+      syncSetupStateFromApi(currentDevice);
 
       // Map firstPendingStep to the correct path key
       const stepToPathKey: Record<string, keyof typeof paths.setup> = {
