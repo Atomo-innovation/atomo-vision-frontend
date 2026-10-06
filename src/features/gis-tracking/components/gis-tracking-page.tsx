@@ -9,7 +9,7 @@ const INDIA_BOUNDS = L.latLngBounds(
   [6.5, 68],
   [37.5, 97.5],
 );
-const MAX_ZOOM = 8;
+const MAX_ZOOM = 12;
 
 export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
