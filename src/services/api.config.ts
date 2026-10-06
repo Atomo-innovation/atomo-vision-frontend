@@ -25,9 +25,6 @@ export const API_URLS = {
     register: { url: '/auth/register', method: 'POST' },
     refreshToken: { url: '/auth/refresh-token', method: 'POST' },
   },
-  setup: {
-    status: { url: '/status', method: 'GET' },
-  },
   company: {
     register: { url: '/companies', method: 'POST' },
     update: { url: '/companies/{id}', method: 'PUT' },
