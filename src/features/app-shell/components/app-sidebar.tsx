@@ -1,5 +1,6 @@
 import {
   Camera,
+  MapPinned,
   Cpu,
   Home,
   Radio,
@@ -30,6 +31,11 @@ const navItems = [
     label: 'Cameras',
     to: paths.app.cameras.getHref(),
     icon: <Camera aria-hidden="true" />,
+  },
+  {
+    label: 'GIS Tracking',
+    to: paths.app.gisTracking.getHref(),
+    icon: <MapPinned aria-hidden="true" />,
   },
   {
     label: 'Face Recognition',
