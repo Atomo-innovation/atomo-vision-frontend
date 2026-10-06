@@ -25,23 +25,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install pmtiles
-        env:
-          PMTILES_VERSION: "1.31.2"
         run: |
           set -euo pipefail
+          PMTILES_IMAGE="ghcr.io/protomaps/go-pmtiles:v1.31.2"
+          echo "Pulling official PMTiles container: $PMTILES_IMAGE"
+          docker pull "$PMTILES_IMAGE"
           mkdir -p "$HOME/bin"
-          API="https://api.github.com/repos/protomaps/go-pmtiles/releases/tags/v${PMTILES_VERSION}"
-          echo "Reading PMTiles release metadata: $API"
-          ASSET_URL="$(curl --fail --location --show-error --retry 3 "$API" |
-            python3 -c "import json,sys; d=json.load(sys.stdin); a=[x for x in d["assets"] if "Linux_x86_64" in x["name"] and x["name"].endswith(".tar.gz")]; print(a[0]["browser_download_url"] if a else "")")"
-          test -n "$ASSET_URL" || { echo "Could not find Linux x86_64 PMTiles asset"; exit 1; }
-          echo "Downloading: $ASSET_URL"
-          curl --fail --location --show-error --retry 3 --retry-delay 2 \
-            --output /tmp/pmtiles.tar.gz "$ASSET_URL"
-          tar -xzf /tmp/pmtiles.tar.gz -C "$HOME/bin"
+          cat > "$HOME/bin/pmtiles" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+docker run --rm \
+  -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+  -w "$GITHUB_WORKSPACE" \
+  "$PMTILES_IMAGE" "$@"
+EOF
           chmod +x "$HOME/bin/pmtiles"
           echo "$HOME/bin" >> "$GITHUB_PATH"
-          "$HOME/bin/pmtiles" --version
+          pmtiles version
       - name: Build compact worldwide map pack
         env:
           PROTOMAPS_DATE: ${{ inputs.protomaps_date }}
