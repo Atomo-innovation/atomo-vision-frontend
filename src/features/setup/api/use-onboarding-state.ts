@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { getOnboardingState } from '../config';
+import type { CurrentDevice } from '@/features/device/api/get-current-device';
 
 /**
  * Temporary: backend setup/status and devices/current APIs are disabled on the
@@ -17,7 +18,7 @@ export const useOnboardingState = () => {
   return {
     ...onboardingState,
     statusData: undefined,
-    currentDevice: undefined,
+    currentDevice: null as CurrentDevice | null,
     isLoading: false,
     isError: false,
     error: null,
