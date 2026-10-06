@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import L from 'leaflet';
 import { MapPin, WifiOff } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
-import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
-import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-live-modal';
+import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 
 const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
 const MAX_ZOOM = 19;
@@ -15,7 +15,6 @@ export const GisTrackingPage = () => {
   const mapRef = useRef<L.Map | null>(null);
   const cameraLayerRef = useRef<L.LayerGroup | null>(null);
   const [mapError, setMapError] = useState(false);
-  const [liveModalCamera, setLiveModalCamera] = useState<AdoptedCamera | null>(null);
   const camerasQuery = useAdoptedCameras();
 
   useEffect(() => {
@@ -126,8 +125,45 @@ export const GisTrackingPage = () => {
         }),
       });
 
-      marker.on('click', () => {
-        setLiveModalCamera(camera);
+      const streamContainer = document.createElement('div');
+      streamContainer.style.width = '480px';
+      streamContainer.style.maxWidth = 'calc(100vw - 60px)';
+      streamContainer.style.height = '280px';
+      streamContainer.style.overflow = 'hidden';
+      streamContainer.style.borderRadius = '10px';
+      streamContainer.style.background = '#020617';
+
+      const streamRoot = createRoot(streamContainer);
+
+      marker.bindPopup(streamContainer, {
+        maxWidth: 520,
+        minWidth: 300,
+        closeButton: true,
+        autoPan: true,
+        className: 'atomo-camera-stream-popup',
+      });
+
+      marker.on('popupopen', () => {
+        streamRoot.render(
+          <StreamPlayer
+            camera={camera}
+            protocol="WebRTC"
+            quality="High"
+            showControls
+            showTelemetry={false}
+            showTopHud
+            showAiOverlay
+            enablePTZ
+            aspectRatio="video"
+            autoPlay
+            muted
+            className="h-full w-full"
+          />,
+        );
+      });
+
+      marker.on('popupclose', () => {
+        streamRoot.unmount();
       });
 
       marker.addTo(cameraLayer);
@@ -180,14 +216,6 @@ export const GisTrackingPage = () => {
           </div>
         ) : null}
       </section>
-
-      <CameraUILiveModal
-        camera={liveModalCamera}
-        open={Boolean(liveModalCamera)}
-        onClose={() => setLiveModalCamera(null)}
-        onSwitchCamera={setLiveModalCamera}
-        allCameras={camerasQuery.data ?? []}
-      />
 
       <p className="text-[11px] text-slate-400">
         Online map: &copy; OpenStreetMap contributors. Camera locations come
