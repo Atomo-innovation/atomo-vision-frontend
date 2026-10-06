@@ -6,7 +6,7 @@ on:
       protomaps_date:
         description: "Protomaps daily build date (YYYYMMDD)"
         required: false
-        default: "20261005"
+        default: "20260925"
       vector_max_zoom:
         description: "Worldwide vector max zoom"
         required: false
@@ -37,9 +37,9 @@ jobs:
           pmtiles --version
       - name: Build compact worldwide map pack
         env:
-          PROTOMAPS_DATE: \${{ inputs.protomaps_date }}
-          VECTOR_MAX_ZOOM: \${{ inputs.vector_max_zoom }}
-          SATELLITE_MAX_ZOOM: \${{ inputs.satellite_max_zoom }}
+          PROTOMAPS_DATE: ${{ inputs.protomaps_date }}
+          VECTOR_MAX_ZOOM: ${{ inputs.vector_max_zoom }}
+          SATELLITE_MAX_ZOOM: ${{ inputs.satellite_max_zoom }}
         run: |
           chmod +x scripts/build-offline-map-pack.sh
           ./scripts/build-offline-map-pack.sh
