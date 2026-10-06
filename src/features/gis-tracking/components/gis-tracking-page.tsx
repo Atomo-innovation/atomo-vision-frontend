@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MapPin, Video, VideoOff, X, Satellite, Map as MapIcon, WifiOff } from 'lucide-react';
+import { MapPin, Video, VideoOff, X, WifiOff } from 'lucide-react';
 import L from 'leaflet';
-import { PMTiles, leafletRasterLayer } from 'pmtiles';
 import * as protomapsL from 'protomaps-leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -11,12 +10,10 @@ import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopte
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 
 const VECTOR_PM_TILES = '/maps/world-vector.pmtiles';
-const SATELLITE_PM_TILES = '/maps/world-satellite.pmtiles';
 const DEFAULT_CENTER: L.LatLngExpression = [0, 0];
 const DEFAULT_ZOOM = 2;
-const OFFLINE_VECTOR_MAX_ZOOM = 6;
-const OFFLINE_SATELLITE_MAX_ZOOM = 5;
-type MapMode = 'hybrid' | 'osm';
+const MAP_MAX_ZOOM = 18;
+const VECTOR_DATA_MAX_ZOOM = 6;
 
 const isValidCoordinate = (camera: AdoptedCamera) =>
   typeof camera.latitude === 'number' && Number.isFinite(camera.latitude) &&
@@ -55,10 +52,8 @@ export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const vectorRef = useRef<L.Layer | null>(null);
-  const satelliteRef = useRef<L.Layer | null>(null);
   const markersRef = useRef<L.LayerGroup | null>(null);
   const rootsRef = useRef<Root[]>([]);
-  const [mapMode, setMapMode] = useState<MapMode>('hybrid');
   const [mapDataError, setMapDataError] = useState(false);
   const cameras = useMemo(() => camerasQuery.data ?? [], [camerasQuery.data]);
   const mapped = useMemo(() => cameras.filter(isValidCoordinate), [cameras]);
@@ -74,74 +69,174 @@ export const GisTrackingPage = () => {
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+
     const map = L.map(mapContainerRef.current, {
-      center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, minZoom: 1, maxZoom: OFFLINE_VECTOR_MAX_ZOOM,
-      worldCopyJump: true, zoomControl: true, attributionControl: true,
-      scrollWheelZoom: true, doubleClickZoom: true, dragging: true,
-      zoomAnimation: true, fadeAnimation: true, markerZoomAnimation: true,
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      minZoom: 1,
+      maxZoom: MAP_MAX_ZOOM,
+      worldCopyJump: true,
+      zoomControl: true,
+      attributionControl: true,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      dragging: true,
+      zoomAnimation: true,
+      fadeAnimation: true,
+      markerZoomAnimation: true,
     });
+
     L.control.scale({ imperial: false, position: 'bottomleft', maxWidth: 100 }).addTo(map);
-    const vector = protomapsL.leafletLayer({ url: VECTOR_PM_TILES, flavor: 'light', lang: 'en' });
-    const satellite = leafletRasterLayer(new PMTiles(SATELLITE_PM_TILES), { attribution: 'Satellite: EOxCloudless / Copernicus Sentinel-2', maxZoom: OFFLINE_SATELLITE_MAX_ZOOM });
-    vectorRef.current = vector as unknown as L.Layer; satelliteRef.current = satellite;
-    markersRef.current = L.layerGroup().addTo(map); mapRef.current = map;
-    (vector as unknown as L.Layer).addTo(map); satellite.addTo(map);
+
+    const vector = protomapsL.leafletLayer({
+      url: VECTOR_PM_TILES,
+      flavor: 'light',
+      lang: 'en',
+      maxDataZoom: VECTOR_DATA_MAX_ZOOM,
+      maxZoom: MAP_MAX_ZOOM,
+    });
+
+    vectorRef.current = vector as unknown as L.Layer;
+    markersRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    (vector as unknown as L.Layer).addTo(map);
+
     map.on('layererror', () => setMapDataError(true));
+
     return () => {
-      rootsRef.current.forEach((root) => root.unmount()); rootsRef.current = [];
-      map.remove(); mapRef.current = null; vectorRef.current = null; satelliteRef.current = null; markersRef.current = null;
+      rootsRef.current.forEach((root) => root.unmount());
+      rootsRef.current = [];
+      map.remove();
+      mapRef.current = null;
+      vectorRef.current = null;
+      markersRef.current = null;
     };
   }, []);
 
   useEffect(() => {
-    const map = mapRef.current; const vector = vectorRef.current; const satellite = satelliteRef.current;
-    if (!map || !vector || !satellite) return;
-    if (mapMode === 'hybrid') { if (!map.hasLayer(satellite)) satellite.addTo(map); if (!map.hasLayer(vector)) vector.addTo(map); }
-    else { if (map.hasLayer(satellite)) map.removeLayer(satellite); if (!map.hasLayer(vector)) vector.addTo(map); }
-  }, [mapMode]);
+    const map = mapRef.current;
+    if (!map) return;
 
-  useEffect(() => {
-    const map = mapRef.current; if (!map) return;
-    if (mapped.length === 1) map.flyTo(focus, Math.min(OFFLINE_VECTOR_MAX_ZOOM, 6), { duration: 1.1 });
-    else if (mapped.length > 1) map.flyToBounds(L.latLngBounds(mapped.map((c) => [c.latitude as number, c.longitude as number])), { padding: [70, 70], maxZoom: OFFLINE_VECTOR_MAX_ZOOM, duration: 1.1 });
-    else map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    if (mapped.length === 1) {
+      map.flyTo(focus, MAP_MAX_ZOOM, { duration: 1.1 });
+    } else if (mapped.length > 1) {
+      map.flyToBounds(
+        L.latLngBounds(mapped.map((c) => [c.latitude as number, c.longitude as number])),
+        { padding: [70, 70], maxZoom: 15, duration: 1.1 },
+      );
+    } else {
+      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    }
   }, [focus, mapped]);
 
   useEffect(() => {
-    const map = mapRef.current; const group = markersRef.current; if (!map || !group) return;
-    rootsRef.current.forEach((root) => root.unmount()); rootsRef.current = []; group.clearLayers();
+    const map = mapRef.current;
+    const group = markersRef.current;
+    if (!map || !group) return;
+
+    rootsRef.current.forEach((root) => root.unmount());
+    rootsRef.current = [];
+    group.clearLayers();
+
     mapped.forEach((camera) => {
-      const marker = L.marker([camera.latitude as number, camera.longitude as number], { icon: cameraIcon(camera), title: camera.name, riseOnHover: true });
+      const marker = L.marker(
+        [camera.latitude as number, camera.longitude as number],
+        { icon: cameraIcon(camera), title: camera.name, riseOnHover: true },
+      );
+
       marker.on('click', () => {
-        const container = document.createElement('div'); const root = createRoot(container); rootsRef.current.push(root);
-        const popup = L.popup({ maxWidth: 380, minWidth: 300, closeButton: false, autoPan: true, className: 'atomo-leaflet-camera-popup' }).setLatLng([camera.latitude as number, camera.longitude as number]).setContent(container).openOn(map);
-        root.render(<CameraPopup camera={camera} onClose={() => { root.unmount(); map.closePopup(popup); }} />);
+        const container = document.createElement('div');
+        const root = createRoot(container);
+        rootsRef.current.push(root);
+
+        const popup = L.popup({
+          maxWidth: 380,
+          minWidth: 300,
+          closeButton: false,
+          autoPan: true,
+          className: 'atomo-leaflet-camera-popup',
+        })
+          .setLatLng([camera.latitude as number, camera.longitude as number])
+          .setContent(container)
+          .openOn(map);
+
+        root.render(
+          <CameraPopup
+            camera={camera}
+            onClose={() => {
+              root.unmount();
+              map.closePopup(popup);
+            }}
+          />,
+        );
       });
+
       marker.addTo(group);
     });
   }, [mapped]);
 
   const unmappedCount = cameras.length - mapped.length;
+
   return (
     <div className="flex h-full min-h-[calc(100vh-2rem)] flex-col gap-5 p-4 text-slate-900 sm:p-6 lg:p-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div><div className="flex items-center gap-2"><MapPin className="size-5 text-emerald-600" /><h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1></div><p className="mt-1 text-sm text-slate-500">Leaflet-style worldwide offline camera tracking with satellite imagery, roads and place labels.</p></div>
+        <div>
+          <div className="flex items-center gap-2">
+            <MapPin className="size-5 text-emerald-600" />
+            <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">Worldwide offline camera tracking with roads, place labels and precise GPS pins.</p>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 shadow-sm"><Video className="size-3.5 text-emerald-600" />{mapped.length} mapped</span>
-          {unmappedCount > 0 ? <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-500 shadow-sm"><VideoOff className="size-3.5" />{unmappedCount} without GPS</span> : null}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 shadow-sm">
+            <Video className="size-3.5 text-emerald-600" />{mapped.length} mapped
+          </span>
+          {unmappedCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-500 shadow-sm">
+              <VideoOff className="size-3.5" />{unmappedCount} without GPS
+            </span>
+          ) : null}
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-700">Offline map pack</span>
         </div>
       </header>
+
       <section className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm">
-        {camerasQuery.isLoading ? <div className="flex h-[620px] items-center justify-center text-sm text-slate-500">Loading cameras…</div> : camerasQuery.isError ? <div className="flex h-[620px] flex-col items-center justify-center gap-2 text-center"><MapPin className="size-8 text-slate-300" /><p className="text-sm font-semibold text-slate-700">Could not load cameras</p><p className="text-xs text-slate-500">Refresh the page and try again.</p></div> : <div ref={mapContainerRef} className="h-[620px] w-full" />}
-        <div className="absolute right-4 top-4 z-[1000] flex overflow-hidden rounded-lg border border-slate-200 bg-white/95 shadow-lg backdrop-blur">
-          <button type="button" onClick={() => setMapMode('hybrid')} className={'inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold ' + (mapMode === 'hybrid' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50')}><Satellite className="size-3.5" />Satellite Hybrid</button>
-          <button type="button" onClick={() => setMapMode('osm')} className={'inline-flex items-center gap-1.5 border-l border-slate-200 px-3 py-2 text-xs font-semibold ' + (mapMode === 'osm' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50')}><MapIcon className="size-3.5" />OpenStreetMap</button>
-        </div>
-        {mapDataError ? <div className="absolute bottom-4 left-4 z-[1000] max-w-md rounded-xl border border-amber-200 bg-amber-50/95 px-4 py-3 shadow-lg"><div className="flex items-start gap-2"><WifiOff className="mt-0.5 size-4 shrink-0 text-amber-700" /><div><p className="text-xs font-semibold text-amber-900">Offline map pack is missing</p><p className="mt-1 text-[11px] leading-4 text-amber-800">Add <code>public/maps/world-vector.pmtiles</code> and <code>public/maps/world-satellite.pmtiles</code>. No live tile service is used.</p></div></div></div> : null}
-        {!camerasQuery.isLoading && !camerasQuery.isError && mapped.length === 0 ? <div className="pointer-events-none absolute inset-x-0 top-5 z-[1000] flex justify-center px-4"><div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-xs text-amber-800">No cameras have GPS coordinates yet. Add latitude and longitude from Camera Management → Edit.</div></div> : null}
+        {camerasQuery.isLoading ? (
+          <div className="flex h-[620px] items-center justify-center text-sm text-slate-500">Loading cameras…</div>
+        ) : camerasQuery.isError ? (
+          <div className="flex h-[620px] flex-col items-center justify-center gap-2 text-center">
+            <MapPin className="size-8 text-slate-300" />
+            <p className="text-sm font-semibold text-slate-700">Could not load cameras</p>
+            <p className="text-xs text-slate-500">Refresh the page and try again.</p>
+          </div>
+        ) : (
+          <div ref={mapContainerRef} className="h-[620px] w-full" />
+        )}
+
+        {mapDataError ? (
+          <div className="absolute bottom-4 left-4 z-[1000] max-w-md rounded-xl border border-amber-200 bg-amber-50/95 px-4 py-3 shadow-lg">
+            <div className="flex items-start gap-2">
+              <WifiOff className="mt-0.5 size-4 shrink-0 text-amber-700" />
+              <div>
+                <p className="text-xs font-semibold text-amber-900">Offline map pack is missing</p>
+                <p className="mt-1 text-[11px] leading-4 text-amber-800">Add <code>public/maps/world-vector.pmtiles</code>. No live tile service is used.</p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {!camerasQuery.isLoading && !camerasQuery.isError && mapped.length === 0 ? (
+          <div className="pointer-events-none absolute inset-x-0 top-5 z-[1000] flex justify-center px-4">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-xs text-amber-800">
+              No cameras have GPS coordinates yet. Add latitude and longitude from Camera Management → Edit.
+            </div>
+          </div>
+        ) : null}
       </section>
-      <p className="text-[11px] text-slate-400">Map data: © OpenStreetMap contributors. Satellite imagery: EOxCloudless / Copernicus Sentinel-2.</p>
+
+      <p className="text-[11px] text-slate-400">Map data: © OpenStreetMap contributors.</p>
     </div>
   );
 };
