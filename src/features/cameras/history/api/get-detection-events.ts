@@ -143,8 +143,12 @@ export const getDetectionEventsQueryOptions = (
   filters: DetectionEventFilters,
 ) =>
   queryOptions({
-    queryKey: ['detection-events', buildDetectionEventParams(filters)],
-    queryFn: () => getDetectionEvents(filters),
+    queryKey: [
+      'detection-events',
+      'search',
+      buildDetectionEventSearchParams(filters),
+    ],
+    queryFn: () => searchDetectionEvents(filters),
     refetchInterval: DETECTION_EVENTS_REFRESH_INTERVAL_MS,
     refetchIntervalInBackground: false,
     enabled: true,
