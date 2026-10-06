@@ -18,17 +18,7 @@ export const getSetupStatus = async (): Promise<SetupStatusResponse> => {
   // The api-client response interceptor unwraps AxiosResponse → response.data,
   // so the awaited value IS the payload. Destructuring { data } would yield undefined
   // and React Query rejects undefined query data.
-  const status = await api.get<never, SetupStatusResponse | undefined>(
-    '/status',
-  );
-  if (status === undefined) {
-    // Backend replied with an empty body (e.g. HTTP 204) — surface a real error
-    // instead of letting React Query reject undefined data.
-    throw new Error(
-      'Empty response from /status. Verify the FastAPI backend is running on port 8000.',
-    );
-  }
-  return status;
+  throw new Error('Setup status endpoint is no longer supported.');
 };
 
 export const useSetupStatus = () => {
