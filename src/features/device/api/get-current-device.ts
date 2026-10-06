@@ -8,7 +8,7 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { ApiResponse } from '@/types/api';
 
-type CurrentDevice = {
+export type CurrentDevice = {
   id: string;
   name: string;
   ip: string;
@@ -44,16 +44,13 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
   masterIp: dto.master_ip ?? null,
 });
 
+/**
+ * Temporarily disabled while the backend /devices/current response contract
+ * is being aligned with the frontend. Keep the real implementation above so
+ * it can be re-enabled without changing consumers.
+ */
 export const getCurrentDevice = async (): Promise<CurrentDevice> => {
-  const response = await api.get<never, ApiResponse<CurrentDeviceDto>>(
-    '/devices/current',
-  );
-
-  if (!response.data?.device_id) {
-    throw new Error(response.message || 'Failed to load this device');
-  }
-
-  return toCurrentDevice(response.data);
+  throw new Error('Temporarily disabled: /devices/current');
 };
 
 export const getCurrentDeviceQueryOptions = () =>
@@ -69,8 +66,10 @@ type UseCurrentDeviceOptions = {
 export const useCurrentDevice = ({
   queryConfig,
 }: UseCurrentDeviceOptions = {}) => {
-  return useQuery({
+  return useQuery<CurrentDevice | undefined>({
     ...getCurrentDeviceQueryOptions(),
     ...queryConfig,
+    // Temporary: do not call the incompatible backend endpoint.
+    enabled: false,
   });
 };
