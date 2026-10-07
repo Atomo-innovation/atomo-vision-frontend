@@ -8,13 +8,8 @@ import { api } from '@/lib/api-client';
 import { QueryConfig } from '@/lib/react-query';
 import { ApiResponse } from '@/types/api';
 
-<<<<<<< HEAD
-export type CurrentDevice = {
-  id: string;
-=======
 type CurrentDevice = {
   id: string | null;
->>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
   name: string;
   ip: string;
   dns: string;
@@ -74,15 +69,11 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
  * it can be re-enabled without changing consumers.
  */
 export const getCurrentDevice = async (): Promise<CurrentDevice> => {
-<<<<<<< HEAD
-  throw new Error('Temporarily disabled: /devices/current');
-=======
   const response = await api.get<never, CurrentDeviceDto>(
     '/devices/current',
   );
 
   return toCurrentDevice(response);
->>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
 };
 
 export const getCurrentDeviceQueryOptions = () =>

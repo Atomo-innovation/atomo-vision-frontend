@@ -1,8 +1,5 @@
 import { useMemo } from 'react';
-<<<<<<< HEAD
-=======
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
->>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
 import { getOnboardingState } from '../config';
 import type { CurrentDevice } from '@/features/device/api/get-current-device';
 
@@ -14,20 +11,6 @@ import type { CurrentDevice } from '@/features/device/api/get-current-device';
  * repeatedly redirect while those APIs are unavailable.
  */
 export const useOnboardingState = () => {
-<<<<<<< HEAD
-  const onboardingState = useMemo(
-    () => getOnboardingState(null, null),
-    [],
-  );
-
-  return {
-    ...onboardingState,
-    statusData: undefined,
-    currentDevice: null as CurrentDevice | null,
-    isLoading: false,
-    isError: false,
-    error: null,
-=======
   const { 
     data: currentDevice, 
     isLoading: isDeviceLoading,
@@ -48,6 +31,5 @@ export const useOnboardingState = () => {
     isLoading: isDeviceLoading,
     isError: isDeviceError,
     error: deviceError
->>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
   };
 };

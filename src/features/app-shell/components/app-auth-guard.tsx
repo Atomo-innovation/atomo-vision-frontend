@@ -17,10 +17,7 @@ type AppAuthGuardProps = {
 
 export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   const user = useUser();
-<<<<<<< HEAD
-=======
   const { currentDevice, isLoading: isSetupLoading, isFullyConfigured, nextStep } = useOnboardingState();
->>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
 
   if (user.isLoading) {
     return (
@@ -31,9 +28,6 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   }
 
   if (user.isSuccess && !user.data) {
-<<<<<<< HEAD
-    return <Navigate to={paths.setup.login.getHref()} replace />;
-=======
     if (currentDevice) {
       syncSetupStateFromApi(currentDevice);
 
@@ -60,7 +54,6 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
     }
     // Force start of setup wizard for testing API integrations
     return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
->>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
   }
 
   if (!user.data) {

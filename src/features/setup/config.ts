@@ -379,35 +379,8 @@ export const getSetupStepRedirect = (
   currentDevice: any,
   progress: SetupProgress = readSetupProgress(),
 ): string | null => {
-<<<<<<< HEAD
-  // Setup routing no longer depends on the deprecated /status endpoint.
-  // When API state is unavailable, derive the pending step from local wizard progress.
-  if (!statusData || !currentDevice) {
-    const orderedSteps: SetupProgressKey[] = [
-      'device-role',
-      'device',
-      'company',
-      'branch',
-      'address',
-      'user',
-    ];
-    const firstPendingStep = orderedSteps.find((key) => !progress[key]);
-    const pendingStepNum = firstPendingStep
-      ? orderedSteps.indexOf(firstPendingStep) + 1
-      : 7;
-
-    if (targetStep > pendingStepNum) {
-      if (pendingStepNum >= 7) return paths.setup.login.getHref();
-      return SETUP_STEP_PATHS[firstPendingStep as SetupProgressKey];
-    }
-    return null;
-  }
-
-  const { mode, flowType, isFullyConfigured, firstPendingStep } = getOnboardingState(statusData, currentDevice);
-=======
   const { isFullyConfigured, firstPendingStep, canJoinAsSlave } =
     getOnboardingState(currentDevice);
->>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
 
   // If fully configured (Master with all 6 required values, or registered Slave), ONLY allow login (step 7)
   if (isFullyConfigured) {
