@@ -36,6 +36,8 @@ const toCreatePayload = (data: AddCameraInput): CameraCreatePayload => {
     zone: optionalText(data.zone),
     department: optionalText(data.department),
     camera_group: optionalText(data.cameraGroup),
+    latitude: data.latitude ?? null,
+    longitude: data.longitude ?? null,
   };
 };
 

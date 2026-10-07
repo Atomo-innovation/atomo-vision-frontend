@@ -44,6 +44,8 @@ export const mapCameraDto = (dto: CameraDto): AdoptedCamera => ({
   provider: dto.camera_type || 'RTSP',
   lastSeen: formatLastSeen(dto.updated_at),
   rtspUrl: dto.rtsp_url,
+  latitude: dto.latitude,
+  longitude: dto.longitude,
   errorMessage:
     dto.camera_status?.toLowerCase() === 'disconnected'
       ? 'Camera disconnected'

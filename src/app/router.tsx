@@ -75,6 +75,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
               lazy: () => import('./routes/app/cameras').then(convert(queryClient)),
             },
             {
+              path: paths.app.gisTracking.path,
+              lazy: () => import('./routes/app/gis-tracking').then(convert(queryClient)),
+            },
+            {
               path: paths.app.faceRecognition.path,
               lazy: () => import('./routes/app/face-recognition').then(convert(queryClient)),
             },
