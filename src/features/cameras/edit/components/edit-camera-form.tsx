@@ -23,6 +23,8 @@ export type EditCameraInput = {
   zone?: string;
   department?: string;
   cameraGroup?: string;
+  latitude?: number;
+  longitude?: number;
   cameraStatus: 'online' | 'offline' | 'disconnected';
   sources: CameraSourceDraft[];
   selectedModelIds: string[];
@@ -138,6 +140,8 @@ export const EditCameraForm = ({
           zone: camera.zone || '',
           department: camera.department || '',
           cameraGroup: camera.cameraGroup || '',
+          latitude: camera.latitude ?? undefined,
+          longitude: camera.longitude ?? undefined,
           cameraStatus: toApiStatus(camera.cameraStatus || camera.status),
         },
       }}
@@ -213,6 +217,22 @@ export const EditCameraForm = ({
                   placeholder="Lobby, Gate 2…"
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
+                  <Input
+                    label="Latitude"
+                    type="number"
+                    step="any"
+                    error={formState.errors['latitude']}
+                    registration={register('latitude')}
+                    placeholder="23.0225"
+                  />
+                  <Input
+                    label="Longitude"
+                    type="number"
+                    step="any"
+                    error={formState.errors['longitude']}
+                    registration={register('longitude')}
+                    placeholder="72.5714"
+                  />
                   <Input
                     label="Zone"
                     error={formState.errors['zone']}

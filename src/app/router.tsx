@@ -64,7 +64,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
           children: [
             {
               index: true,
-              element: <Navigate to={paths.app.home.getHref()} replace />,
+              element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
             },
             {
               path: paths.app.home.path,
@@ -73,6 +73,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
             {
               path: paths.app.cameras.path,
               lazy: () => import('./routes/app/cameras').then(convert(queryClient)),
+            },
+            {
+              path: paths.app.gisTracking.path,
+              lazy: () => import('./routes/app/gis-tracking').then(convert(queryClient)),
             },
             {
               path: paths.app.faceRecognition.path,
@@ -109,11 +113,19 @@ export const createAppRouter = (queryClient: QueryClient) =>
               path: paths.app.alertRules.path,
               lazy: () => import('./routes/app/alert-rules').then(convert(queryClient)),
             },
+            {
+              path: 'attendance',
+              element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
+            },
+            {
+              path: paths.app.attendanceDashboard.path,
+              lazy: () => import('./routes/app/attendance').then(convert(queryClient)),
+            },
           ],
         },
         {
           path: '*',
-          element: <Navigate to={paths.app.home.getHref()} replace />,
+          element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
         },
       ],
     },

@@ -26,6 +26,8 @@ export type AddCameraInput = {
   zone?: string;
   department?: string;
   cameraGroup?: string;
+  latitude?: number;
+  longitude?: number;
   sources: CameraSource[];
   selectedModelIds: string[];
 };
@@ -110,6 +112,8 @@ export const AddCameraForm = ({
           zone: '',
           department: '',
           cameraGroup: '',
+          latitude: undefined,
+          longitude: undefined,
         },
       }}
     >
@@ -174,6 +178,22 @@ export const AddCameraForm = ({
                   placeholder="Lobby, Gate 2…"
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
+                  <Input
+                    label="Latitude"
+                    type="number"
+                    step="any"
+                    error={formState.errors['latitude']}
+                    registration={register('latitude')}
+                    placeholder="23.0225"
+                  />
+                  <Input
+                    label="Longitude"
+                    type="number"
+                    step="any"
+                    error={formState.errors['longitude']}
+                    registration={register('longitude')}
+                    placeholder="72.5714"
+                  />
                   <Input
                     label="Zone"
                     error={formState.errors['zone']}

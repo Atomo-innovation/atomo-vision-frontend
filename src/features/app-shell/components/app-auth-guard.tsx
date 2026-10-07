@@ -9,9 +9,9 @@ import { Navigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
+import { useUser } from '@/lib/auth';
 import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
 import { syncSetupStateFromApi } from '@/features/setup/config';
-import { useUser } from '@/lib/auth';
 
 type AppAuthGuardProps = {
   children: React.ReactNode;
@@ -21,7 +21,7 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   const user = useUser();
   const { currentDevice, isLoading: isSetupLoading, isFullyConfigured, nextStep } = useOnboardingState();
 
-  if (user.isLoading || isSetupLoading) {
+  if (user.isLoading) {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
         <Spinner size="lg" />

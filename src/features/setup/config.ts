@@ -377,6 +377,7 @@ const writeSetupProgress = (progress: SetupProgress) => {
 export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
   currentDevice: any,
+  progress: SetupProgress = readSetupProgress(),
 ): string | null => {
   const { isFullyConfigured, firstPendingStep, canJoinAsSlave } =
     getOnboardingState(currentDevice);

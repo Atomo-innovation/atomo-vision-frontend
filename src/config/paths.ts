@@ -62,6 +62,10 @@ export const paths = {
       path: 'cameras',
       getHref: () => '/app/cameras',
     },
+    gisTracking: {
+      path: 'gis-tracking',
+      getHref: () => '/app/gis-tracking',
+    },
     faceRecognition: {
       path: 'face-recognition',
       getHref: () => '/app/face-recognition',
@@ -93,6 +97,10 @@ export const paths = {
     alertRules: {
       path: 'alerts/rules',
       getHref: () => '/app/alerts/rules',
+    },
+    attendanceDashboard: {
+      path: 'attendance/dashboard',
+      getHref: () => '/app/attendance/dashboard',
     },
   },
 } as const;

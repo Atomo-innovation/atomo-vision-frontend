@@ -1,6 +1,7 @@
 /**
- * Login page — setup wizard STEP 6.
- * Sign in with the account created on the user registration step.
+ * Login page.
+ *
+ * Authentication is independent of the deprecated setup-status endpoint.
  */
 
 import { useNavigate, Navigate } from 'react-router';
@@ -11,37 +12,28 @@ import { LoginForm } from '@/features/auth/components/login-form';
 import { useUser } from '@/lib/auth';
 
 import { SetupLayout } from '@/features/setup/components/setup-layout';
-import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
-import { readSetupState, readSetupProgress } from '@/features/setup/config';
-import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
+import { readSetupState } from '@/features/setup/config';
 
 const SetupLoginRoute = () => {
   const navigate = useNavigate();
   const user = useUser();
-  const createdUser = readSetupState().user;
   const setupState = readSetupState();
-  const localRole = setupState.device?.deviceRole;
-  const isSlave = localRole === 'slave';
-  const progress = readSetupProgress();
-
-  const { mode, flowType, isFullyConfigured } = useOnboardingState();
-  const isShortFlow = flowType === 'existing-master' || mode === 'completed';
-  const isAlreadyRegistered = isFullyConfigured;
+  const isAlreadyRegistered = Boolean(setupState.user?.userId);
 
   if (user.data) {
     return <Navigate to={paths.app.home.getHref()} replace />;
   }
 
-  const content = (
+  return (
     <SetupLayout
-      currentStep={isShortFlow ? 3 : 7}
+      currentStep={7}
       title="Login"
       hideStepper={false}
     >
       <p className="mb-6 text-sm text-slate-600">
         {isAlreadyRegistered
-          ? "This device is already master, Please log in."
-          : "Sign in with your email and password to continue."}
+          ? 'This device is already registered. Please log in.'
+          : 'Sign in with your email and password to continue.'}
       </p>
 
       <LoginForm
@@ -63,7 +55,7 @@ const SetupLoginRoute = () => {
         }}
       />
 
-      {!isAlreadyRegistered && !isShortFlow && (
+      {!isAlreadyRegistered && (
         <Button
           type="button"
           variant="outline"
@@ -75,8 +67,6 @@ const SetupLoginRoute = () => {
       )}
     </SetupLayout>
   );
-
-  return <SetupStepGuard step={7}>{content}</SetupStepGuard>;
 };
 
 export default SetupLoginRoute;

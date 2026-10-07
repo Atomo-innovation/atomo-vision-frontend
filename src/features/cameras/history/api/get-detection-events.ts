@@ -151,7 +151,7 @@ export const getDetectionEventsQueryOptions = (
     queryFn: () => searchDetectionEvents(filters),
     refetchInterval: DETECTION_EVENTS_REFRESH_INTERVAL_MS,
     refetchIntervalInBackground: false,
-    enabled: false, // temporarily disabled API call
+    enabled: true,
   });
 
 type UseDetectionEventsOptions = {
