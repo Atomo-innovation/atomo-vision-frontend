@@ -10,8 +10,10 @@ import { Navigate } from 'react-router';
 import {
   getSetupStepRedirect,
   readSetupProgress,
+  syncSetupStateFromApi,
   type SetupStepNumber,
 } from '@/features/setup/config';
+import { useOnboardingState } from '../api/use-onboarding-state';
 
 type SetupStepGuardProps = {
   step: SetupStepNumber;

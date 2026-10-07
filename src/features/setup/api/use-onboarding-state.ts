@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
 import { getOnboardingState } from '../config';
-import type { CurrentDevice } from '@/features/device/api/get-current-device';
+import type { getCurrentDevice } from '@/features/device/api/get-current-device';
 
 /**
  * Temporary: backend setup/status and devices/current APIs are disabled on the
@@ -12,22 +12,22 @@ import type { CurrentDevice } from '@/features/device/api/get-current-device';
  */
 export const useOnboardingState = () => {
   const { 
-    data: currentDevice, 
+    data: getCurrentDevice, 
     isLoading: isDeviceLoading,
     isError: isDeviceError,
     error: deviceError
   } = useCurrentDevice();
 
   const onboardingState = useMemo(() => {
-    if (currentDevice === undefined) {
+    if (getCurrentDevice === undefined) {
       return getOnboardingState(null); // Return initial state
     }
-    return getOnboardingState(currentDevice);
-  }, [currentDevice]);
+    return getOnboardingState(getCurrentDevice);
+  }, [getCurrentDevice]);
 
   return {
     ...onboardingState,
-    currentDevice,
+    currentDevice: getCurrentDevice,
     isLoading: isDeviceLoading,
     isError: isDeviceError,
     error: deviceError
