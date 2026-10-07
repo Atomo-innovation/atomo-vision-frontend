@@ -38,7 +38,7 @@ export const UsersTable: React.FC<UsersTableProps> = ({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200/85 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] dark:border-white/10 dark:bg-[#182030]">
+    <div className="w-full overflow-visible rounded-xl border border-slate-200/85 bg-white shadow-[0_1px_3px_0_rgba(0,0,0,0.03)] dark:border-white/10 dark:bg-[#182030]">
       <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
         <thead className="border-b border-slate-200/85 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-[#111724]">
           <tr>

@@ -95,7 +95,7 @@ export const DesktopSidebar = ({
           className,
         )}
         animate={{
-          width: animate ? (open ? '260px' : '72px') : '260px',
+          width: animate ? (open ? '260px' : '100px') : '260px',
         }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         {...props}

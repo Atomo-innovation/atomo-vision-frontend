@@ -6,52 +6,38 @@ import { useNotifications } from '@/components/ui/notifications';
 import { useAlertRules, useDeleteAlertRule, useEnableAlertRule, useDisableAlertRule } from '../api/manage-alert-rules';
 import { AlertRulesTable } from './alert-rules-table';
 import { AddAlertRuleDialog } from './add-alert-rule-dialog';
+import { ViewAlertRuleDialog } from './view-alert-rule-dialog';
+import { DeleteAlertRuleDialog } from './delete-alert-rule-dialog';
 import { AlertRule } from '../types';
 
 export const AlertRulesPage: React.FC = () => {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<string | undefined>(undefined);
+  const [viewingRuleId, setViewingRuleId] = useState<string | undefined>(undefined);
+  const [deletingRule, setDeletingRule] = useState<AlertRule | undefined>(undefined);
   const { data, isLoading, isError, refetch } = useAlertRules();
-  
+
   const { addNotification } = useNotifications();
   const deleteAlertRule = useDeleteAlertRule();
   const enableAlertRule = useEnableAlertRule();
   const disableAlertRule = useDisableAlertRule();
 
   const handleView = (rule: AlertRule) => {
-    // For now, no separate view page
-    console.log('View rule', rule.id);
+    setViewingRuleId(rule.alert_rule_id);
   };
 
   const handleEdit = (rule: AlertRule) => {
-    setEditingRuleId(rule.id);
+    setEditingRuleId(rule.alert_rule_id);
     setIsAddDialogOpen(true);
   };
 
   const handleDelete = (rule: AlertRule) => {
-    if (window.confirm('Delete this alert rule?\n\nThis action cannot be undone.')) {
-      deleteAlertRule.mutate(rule.id, {
-        onSuccess: () => {
-          addNotification({
-            type: 'success',
-            title: 'Rule Deleted',
-            message: 'Alert rule deleted successfully.',
-          });
-        },
-        onError: () => {
-          addNotification({
-            type: 'error',
-            title: 'Delete Failed',
-            message: 'Failed to delete alert rule.',
-          });
-        }
-      });
-    }
+    setDeletingRule(rule);
   };
 
   const handleToggleStatus = (rule: AlertRule) => {
     if (rule.enabled) {
-      disableAlertRule.mutate(rule.id, {
+      disableAlertRule.mutate(rule.alert_rule_id, {
         onSuccess: () => {
           addNotification({ type: 'success', title: 'Rule Disabled', message: 'Alert rule disabled successfully.' });
         },
@@ -60,7 +46,7 @@ export const AlertRulesPage: React.FC = () => {
         }
       });
     } else {
-      enableAlertRule.mutate(rule.id, {
+      enableAlertRule.mutate(rule.alert_rule_id, {
         onSuccess: () => {
           addNotification({ type: 'success', title: 'Rule Enabled', message: 'Alert rule enabled successfully.' });
         },
@@ -76,21 +62,21 @@ export const AlertRulesPage: React.FC = () => {
       <header className="mb-6 flex shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Alert Rules
+            Watchlists and Rules
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Configure automated actions and notifications based on detected events.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button 
+          <Button
             icon={<Plus className="size-4" />}
             onClick={() => {
               setEditingRuleId(undefined);
               setIsAddDialogOpen(true);
             }}
           >
-            Create Rule
+            Create Watchlists
           </Button>
         </div>
       </header>
@@ -110,9 +96,9 @@ export const AlertRulesPage: React.FC = () => {
             </Button>
           </div>
         ) : (
-          <AlertRulesTable 
-            rules={data?.items || []} 
-            onView={handleView} 
+          <AlertRulesTable
+            rules={data?.items || []}
+            onView={handleView}
             onEdit={handleEdit}
             onDelete={handleDelete}
             onToggleStatus={handleToggleStatus}
@@ -127,6 +113,21 @@ export const AlertRulesPage: React.FC = () => {
           setEditingRuleId(undefined);
         }}
         ruleId={editingRuleId}
+      />
+
+      <ViewAlertRuleDialog
+        open={!!viewingRuleId}
+        onClose={() => setViewingRuleId(undefined)}
+        ruleId={viewingRuleId}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        onToggleStatus={handleToggleStatus}
+      />
+
+      <DeleteAlertRuleDialog
+        open={!!deletingRule}
+        onClose={() => setDeletingRule(undefined)}
+        rule={deletingRule}
       />
     </div>
   );

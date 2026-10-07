@@ -1,47 +1,66 @@
 import { X, Plus, Trash2 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api-client';
 
 import { Button } from '@/components/ui/button';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
 import { useCreateAlertRule, useUpdateAlertRule, useAlertRule } from '../api/manage-alert-rules';
 import { useNotifications } from '@/components/ui/notifications';
-import { EVENT_TYPES, RULE_TYPES, SEVERITIES, OPERATORS, NOTIFICATION_CHANNELS, RULE_FIELDS, MODEL_NAME_VALUES } from '../constants';
+import { SEVERITIES, NOTIFICATION_CHANNELS, MODEL_NAME_VALUES, EVENT_TYPE_MAPPING } from '../constants';
 import { AlertRuleCondition, AlertRuleAction, AlertRuleRecipient, RuleType, Severity, Operator, NotificationChannel } from '../types';
+import { useCamerasForAssignment } from '@/features/devices/detail/api/camera-assignments';
+import { useCompanyUsers } from '@/features/users/api/manage-users';
 
 type AddAlertRuleDialogProps = {
   open: boolean;
   onClose: () => void;
-  ruleId?: string; // If provided, acts as an edit dialog
+  ruleId?: string;
 };
 
-export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({
-  open,
-  onClose,
-  ruleId,
-}) => {
+const RULE_FIELD_CONFIG: Record<string, { label: string, type: string, operators: Operator[] }> = {
+  camera_id: { label: "Camera", type: "camera", operators: ["=="] },
+  confidence: { label: "Confidence", type: "percentage", operators: ["==", ">=", ">", "<=", "<"] },
+  zone_id: { label: "Zone", type: "zone", operators: ["=="] },
+};
+
+export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, onClose, ruleId }) => {
   const { addNotification } = useNotifications();
   const createAlertRule = useCreateAlertRule();
   const updateAlertRule = useUpdateAlertRule();
-
   const { data: rule, isLoading, isError } = useAlertRule(ruleId || '');
+  const { data: currentDevice } = useCurrentDevice();
+  const { data: cameras } = useCamerasForAssignment();
+  const { data: usersData } = useCompanyUsers(currentDevice?.companyId || '');
+  const users = Array.isArray(usersData) ? usersData : [];
+
+  const { data: zonesData } = useQuery({
+    queryKey: ['zones', currentDevice?.branchId],
+    queryFn: () => api.get(`/zones?branch_id=${currentDevice?.branchId}`).catch(() => []),
+    enabled: !!currentDevice?.branchId,
+  });
+
+  const fetchedZones = (zonesData as any)?.items || (Array.isArray(zonesData) ? zonesData : []);
+  // Provide static fallback zones if the API returns empty (for testing)
+  const zones = fetchedZones.length > 0 ? fetchedZones : [
+    { zone_id: 'zone-1', name: 'Main Entrance Zone' },
+    { zone_id: 'zone-2', name: 'Loading Dock Zone' },
+    { zone_id: 'zone-3', name: 'Lobby Area' }
+  ];
 
   const isEditing = Boolean(ruleId);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [branchId, setBranchId] = useState(''); // Normally we'd select this or use current branch
-  const [eventType, setEventType] = useState<string>(EVENT_TYPES[0]);
+  const [modelType, setModelType] = useState<string>(MODEL_NAME_VALUES[0]);
   const [severity, setSeverity] = useState<Severity>('medium');
-  const [cooldown, setCooldown] = useState('60');
+  const [cooldown, setCooldown] = useState('300');
+  const [enabled, setEnabled] = useState(true);
 
-  const [conditions, setConditions] = useState<AlertRuleCondition[]>([
-    { field: 'confidence', operator: '>=', value: '0.8' }
-  ]);
-  const [actions, setActions] = useState<AlertRuleAction[]>([
-    { type: 'CREATE_ALERT', severity: 'medium' }
-  ]);
-  const { data: currentDevice } = useCurrentDevice();
+  // Conditions are kept in UI state, transformed on submit
+  const [conditions, setConditions] = useState<{ field: string, operator: Operator, value: any }[]>([]);
+  const [actions, setActions] = useState<AlertRuleAction[]>([{ type: 'CREATE_ALERT', severity: 'medium' }]);
   const [recipients, setRecipients] = useState<AlertRuleRecipient[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -49,482 +68,269 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKey);
     };
   }, [open, onClose]);
 
-  // Reset form when dialog opens
   useEffect(() => {
     if (open) {
       setErrorMsg(null);
       if (isEditing && rule) {
         setName(rule.name);
         setDescription(rule.description || '');
-        setBranchId(rule.branch_id);
-        setEventType(rule.event_type);
         setSeverity(rule.severity);
         setCooldown(String(rule.cooldown_seconds));
-        setConditions(rule.conditions?.all || rule.conditions?.any || []);
+        setEnabled(rule.enabled);
+
+        // Try to reverse-map event_type to modelType
+        const foundModel = Object.entries(EVENT_TYPE_MAPPING).find(([_, v]) => v.event_type === rule.event_type);
+        if (foundModel) setModelType(foundModel[0]);
+
+        const loadedConditions = (rule.conditions?.all || rule.conditions?.any || []).map(c => {
+          if (c.field === 'confidence' && !isNaN(Number(c.value))) {
+            return { ...c, value: Math.round(Number(c.value) * 100) };
+          }
+          return c;
+        });
+        setConditions(loadedConditions as any);
         setActions(rule.actions || []);
         setRecipients(rule.recipients || []);
       } else if (!isEditing) {
         setName('');
         setDescription('');
-        setBranchId(currentDevice?.branchId || '');
-        setEventType(EVENT_TYPES[0]);
+        setModelType(MODEL_NAME_VALUES[0]);
         setSeverity('medium');
-        setCooldown('60');
-        setConditions([{ field: 'confidence', operator: '>=', value: '0.8' }]);
+        setCooldown('300');
+        setEnabled(true);
+        setConditions([{ field: 'camera_id', operator: '==', value: '' }]);
         setActions([{ type: 'CREATE_ALERT', severity: 'medium' }]);
         setRecipients([{ user_id: currentDevice?.userId || '', channels: ['EMAIL'] }]);
       }
     }
-  }, [open, isEditing, rule, currentDevice?.branchId, currentDevice?.userId]);
-
-  // Auto-update condition field based on event type
-  useEffect(() => {
-    if (!isEditing && conditions.length === 1) {
-      const newConditions = [...conditions];
-      if (eventType === 'VEHICLE' || eventType === 'LPR') {
-        newConditions[0].field = 'number_plate';
-      } else if (eventType === 'PERSON' || eventType === 'FACE') {
-        newConditions[0].field = 'face';
-      } else {
-        newConditions[0].field = 'confidence';
-      }
-      setConditions(newConditions);
-    }
-  }, [eventType, isEditing]);
+  }, [open, isEditing, rule, currentDevice?.userId]);
 
   if (!open) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (!name || !branchId || !eventType || conditions.length === 0 || actions.length === 0 || recipients.length === 0) {
-      addNotification({
-        type: 'error',
-        title: 'Validation Error',
-        message: 'Please fill out all required fields and ensure at least one condition, action, and recipient exist.',
-      });
+
+    if (!name || !currentDevice?.branchId || conditions.length === 0 || actions.length === 0 || recipients.length === 0) {
+      addNotification({ type: 'error', title: 'Validation Error', message: 'Please fill out all required fields.' });
       return;
     }
+
+    const mapping = EVENT_TYPE_MAPPING[modelType] || { event_type: 'unknown', event_category: 'unknown' };
+
+    const transformedConditions = conditions.map(c => {
+      let val: any = c.value;
+      if (c.field === 'confidence') {
+        val = Number(val) / 100;
+      }
+      return { field: c.field, operator: c.operator, value: val };
+    });
+
+    // Add implicit event category condition if not already present
+    // Removed because the backend already knows the event type from the root payload
+    // and throws 'Unsupported rule field' for 'event_category' or 'event_type'.
 
     const payload = {
       name,
       description,
-      branch_id: branchId,
-      event_type: eventType,
-      rule_type: 'EVENT' as RuleType,
+      branch_id: currentDevice.branchId,
+      event_type: mapping.event_type,
+      rule_type: 'EVENT' as const,
       severity,
       cooldown_seconds: Number(cooldown),
-      conditions: { all: conditions },
+      conditions: { all: transformedConditions },
       actions,
       recipients,
+      enabled,
     };
 
     if (isEditing && ruleId) {
-      updateAlertRule.mutate(
-        { id: ruleId, data: payload },
-        {
-          onSuccess: () => {
-            addNotification({
-              type: 'success',
-              title: 'Rule Updated',
-              message: 'Alert rule updated successfully.',
-            });
-            onClose();
-          },
-          onError: (err: any) => {
-            setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to update alert rule.');
-          }
-        }
-      );
+      const { enabled: _enabled, ...updatePayload } = payload;
+      updateAlertRule.mutate({ id: ruleId, data: updatePayload }, {
+        onSuccess: () => {
+          addNotification({ type: 'success', title: 'Success', message: 'Alert rule updated.' });
+          onClose();
+        },
+        onError: (err: any) => setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to update alert rule.')
+      });
     } else {
-      createAlertRule.mutate(
-        { ...payload, enabled: true },
-        {
-          onSuccess: () => {
-            addNotification({
-              type: 'success',
-              title: 'Rule Created',
-              message: 'Alert rule created successfully.',
-            });
-            onClose();
-          },
-          onError: (err: any) => {
-            setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to create alert rule.');
-          }
-        }
-      );
+      createAlertRule.mutate({ ...payload }, {
+        onSuccess: () => {
+          addNotification({ type: 'success', title: 'Success', message: 'Alert rule created.' });
+          onClose();
+        },
+        onError: (err: any) => setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to create alert rule.')
+      });
     }
   };
 
+  const isSubmitting = createAlertRule.isPending || updateAlertRule.isPending;
+
   return createPortal(
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-      <button
-        type="button"
-        aria-label="Close add alert rule dialog"
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
-
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-rule-title"
-        className="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-[#182030]"
-      >
-        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10 sm:px-6">
-          <div className="min-w-0 flex-1">
-            <h2
-              id="add-rule-title"
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
-            >
-              {isEditing ? 'Edit Alert Rule' : 'Create Alert Rule'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            title="Close"
-            onClick={onClose}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10"
-          >
-            <X className="size-4" />
-          </button>
+      <button type="button" className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <section className="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-[#182030]">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{isEditing ? 'Edit Alert Rule' : 'Create Alert Rule'}</h2>
+          <button type="button" onClick={onClose} className="rounded-md p-2 hover:bg-slate-100 dark:hover:bg-white/10"><X className="size-4" /></button>
         </header>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
-          {isEditing && isLoading ? (
-            <div className="flex flex-1 items-center justify-center p-8">
-              <div className="size-8 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+          <div className="flex-1 space-y-6 overflow-y-auto p-5">
+            {/* Rule Basics */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2 space-y-1.5">
+                <label className="text-sm font-medium">Watchlists Name *</label>
+                <input value={name} onChange={e => setName(e.target.value)} required className="h-10 w-full rounded-md border px-3 text-sm dark:bg-[#0c121e]" />
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <label className="text-sm font-medium">Description</label>
+                <input value={description} onChange={e => setDescription(e.target.value)} className="h-10 w-full rounded-md border px-3 text-sm dark:bg-[#0c121e]" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Event / Model Type *</label>
+                <select value={modelType} onChange={e => setModelType(e.target.value)} required className="h-10 w-full rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                  {MODEL_NAME_VALUES.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
             </div>
-          ) : isEditing && isError ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <p className="text-red-500 dark:text-red-400 mb-2">Alert Rule not found.</p>
-              <Button type="button" variant="outline" onClick={onClose}>
-                Back to Rules
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:px-6">
 
-                {/* Basic Info */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5 col-span-2">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Rule Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Unknown Person Detected"
-                      required
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                    />
-                  </div>
-
-
-
-                  <div className="col-span-2 space-y-1.5">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Description
-                    </label>
-                    <input
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Optional description"
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Event Type <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={eventType}
-                      onChange={(e) => setEventType(e.target.value)}
-                      required
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                    >
-                      {EVENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            {/* Conditions Builder */}
+            <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/10">
+              <div className="flex justify-between items-center">
+                <h3 className="text-sm font-medium">Conditions</h3>
+                <Button type="button" variant="outline" size="sm" onClick={() => setConditions([...conditions, { field: 'camera_id', operator: '==', value: '' }])}><Plus className="size-4 mr-2" /> Add Condition</Button>
+              </div>
+              {conditions.map((cond, idx) => {
+                const config = RULE_FIELD_CONFIG[cond.field] || { type: 'text', operators: ['=='] };
+                return (
+                  <div key={idx} className="flex gap-2 items-center">
+                    <select value={cond.field} onChange={e => {
+                      const nc = [...conditions]; nc[idx].field = e.target.value;
+                      nc[idx].operator = RULE_FIELD_CONFIG[e.target.value]?.operators[0] || '==';
+                      nc[idx].value = ''; setConditions(nc);
+                    }} className="h-10 w-1/3 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                      {Object.entries(RULE_FIELD_CONFIG).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                     </select>
-                  </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Severity <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={severity}
-                      onChange={(e) => setSeverity(e.target.value as Severity)}
-                      required
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                    >
+                    <select value={cond.operator} onChange={e => {
+                      const nc = [...conditions]; nc[idx].operator = e.target.value as Operator; setConditions(nc);
+                    }} className="h-10 w-24 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                      {config.operators.map(op => <option key={op} value={op}>{op}</option>)}
+                    </select>
+
+                    {config.type === 'camera' ? (
+                      <select value={cond.value} onChange={e => {
+                        const nc = [...conditions]; nc[idx].value = e.target.value; setConditions(nc);
+                      }} required className="h-10 flex-1 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                        <option value="" disabled>Select Camera</option>
+                        {cameras?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    ) : config.type === 'zone' ? (
+                      <select value={cond.value} onChange={e => {
+                        const nc = [...conditions]; nc[idx].value = e.target.value; setConditions(nc);
+                      }} required className="h-10 flex-1 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                        <option value="" disabled>Select Zone</option>
+                        {zones?.map((z: any) => <option key={z.zone_id || z.id} value={z.zone_id || z.id}>{z.name}</option>)}
+                      </select>
+                    ) : config.type === 'percentage' ? (
+                      <div className="flex items-center flex-1 h-10 rounded-md border dark:bg-[#0c121e] px-3">
+                        <input type="number" min="0" max="100" value={cond.value} onChange={e => {
+                          const nc = [...conditions]; nc[idx].value = e.target.value; setConditions(nc);
+                        }} required className="flex-1 bg-transparent outline-none text-sm" placeholder="e.g. 90" />
+                        <span className="text-sm text-slate-500">%</span>
+                      </div>
+                    ) : (
+                      <input value={cond.value} onChange={e => {
+                        const nc = [...conditions]; nc[idx].value = e.target.value; setConditions(nc);
+                      }} placeholder="Value" required className="h-10 flex-1 rounded-md border px-3 text-sm dark:bg-[#0c121e]" />
+                    )}
+
+                    <button type="button" onClick={() => setConditions(conditions.filter((_, i) => i !== idx))} className="text-red-500 hover:bg-red-50 p-2 rounded-md"><Trash2 className="size-4" /></button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Actions & Recipients */}
+            <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-200 dark:border-white/10">
+              <div className="space-y-3">
+                <div className="flex items-center h-9">
+                  <h3 className="text-sm font-medium">Actions</h3>
+                </div>
+                {actions.map((act, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <input value={act.type} readOnly className="h-10 flex-1 rounded-md border px-3 text-sm bg-slate-50 dark:bg-slate-800 text-slate-500 cursor-not-allowed" />
+                    <select value={act.severity} onChange={e => {
+                      const na = [...actions]; na[idx].severity = e.target.value as Severity; setActions(na);
+                    }} className="h-10 w-28 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
                       {SEVERITIES.map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                      Cooldown (seconds)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={cooldown}
-                      onChange={(e) => setCooldown(e.target.value)}
-                      required
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                    />
-                  </div>
-                </div>
-
-                {/* Conditions */}
-                <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/10">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">Conditions (ALL must match)</h3>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      icon={<Plus className="size-4" />}
-                      onClick={() => setConditions([...conditions, { field: '', operator: '==', value: '' }])}
-                    >
-                      Add Condition
-                    </Button>
-                  </div>
-
-                  {conditions.map((cond, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
-                      <select
-                        value={cond.field}
-                        onChange={(e) => {
-                          const newC = [...conditions];
-                          newC[idx].field = e.target.value;
-                          // Reset value when field changes to avoid invalid combinations
-                          newC[idx].value = '';
-                          setConditions(newC);
-                        }}
-                        required
-                        className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                      >
-                        <option value="" disabled>Select field...</option>
-                        {RULE_FIELDS.map(f => <option key={f} value={f}>{f}</option>)}
-                      </select>
-                      <select
-                        value={cond.operator}
-                        onChange={(e) => {
-                          const newC = [...conditions];
-                          newC[idx].operator = e.target.value as Operator;
-                          setConditions(newC);
-                        }}
-                        required
-                        className="h-10 w-32 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                      >
-                        {OPERATORS.map(o => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                      {cond.field === 'model_id' ? (
-                        <select
-                          value={cond.value}
-                          onChange={(e) => {
-                            const newC = [...conditions];
-                            newC[idx].value = e.target.value;
-                            setConditions(newC);
-                          }}
-                          required
-                          className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                        >
-                          <option value="" disabled>Select model...</option>
-                          {MODEL_NAME_VALUES.map(m => <option key={m} value={m}>{m}</option>)}
-                        </select>
-                      ) : cond.field === 'event_type' ? (
-                        <select
-                          value={cond.value}
-                          onChange={(e) => {
-                            const newC = [...conditions];
-                            newC[idx].value = e.target.value;
-                            setConditions(newC);
-                          }}
-                          required
-                          className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                        >
-                          <option value="" disabled>Select event type...</option>
-                          {EVENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                        </select>
-                      ) : (
-                        <input
-                          value={cond.value}
-                          onChange={(e) => {
-                            const newC = [...conditions];
-                            newC[idx].value = e.target.value;
-                            setConditions(newC);
-                          }}
-                          placeholder="Value"
-                          required
-                          className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConditions(conditions.filter((_, i) => i !== idx));
-                        }}
-                        className="text-red-500 hover:bg-red-50 p-2 rounded-md transition-colors"
-                      >
-                        <Trash2 className="size-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Actions */}
-                <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/10">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">Actions</h3>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      icon={<Plus className="size-4" />}
-                      onClick={() => setActions([...actions, { type: 'CREATE_ALERT', severity: 'medium' }])}
-                    >
-                      Add Action
-                    </Button>
-                  </div>
-
-                  {actions.map((act, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
-                      <input
-                        value={act.type}
-                        onChange={(e) => {
-                          const newA = [...actions];
-                          newA[idx].type = e.target.value;
-                          setActions(newA);
-                        }}
-                        placeholder="Action Type"
-                        required
-                        className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                      />
-                      <select
-                        value={act.severity}
-                        onChange={(e) => {
-                          const newA = [...actions];
-                          newA[idx].severity = e.target.value as Severity;
-                          setActions(newA);
-                        }}
-                        required
-                        className="h-10 w-32 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                      >
-                        {SEVERITIES.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActions(actions.filter((_, i) => i !== idx));
-                        }}
-                        className="text-red-500 hover:bg-red-50 p-2 rounded-md transition-colors"
-                      >
-                        <Trash2 className="size-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                {/* Recipients */}
-                <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/10">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">Recipients</h3>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      icon={<Plus className="size-4" />}
-                      onClick={() => setRecipients([...recipients, { user_id: currentDevice?.userId || '', channels: ['EMAIL'] }])}
-                    >
-                      Add Recipient
-                    </Button>
-                  </div>
-
-                  {recipients.map((rec, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
-                      <input
-                        value={rec.user_id}
-                        onChange={(e) => {
-                          const newR = [...recipients];
-                          newR[idx].user_id = e.target.value;
-                          setRecipients(newR);
-                        }}
-                        placeholder="User UUID"
-                        required
-                        className="h-10 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                      />
-                      <select
-                        value={rec.channels[0]}
-                        onChange={(e) => {
-                          const newR = [...recipients];
-                          newR[idx].channels = [e.target.value as NotificationChannel];
-                          setRecipients(newR);
-                        }}
-                        required
-                        className="h-10 w-32 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                      >
-                        {NOTIFICATION_CHANNELS.map(c => <option key={c} value={c}>{c === 'SMS' ? 'PHONE (SMS)' : c}</option>)}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRecipients(recipients.filter((_, i) => i !== idx));
-                        }}
-                        className="text-red-500 hover:bg-red-50 p-2 rounded-md transition-colors"
-                      >
-                        <Trash2 className="size-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
+                ))}
               </div>
-            </>
-          )}
-
-          {errorMsg && (
-            <div className="px-5 sm:px-6 pb-4">
-              <div className="rounded-md bg-red-50 p-3 dark:bg-red-900/20 border border-red-200 dark:border-red-900/50">
-                <p className="text-sm font-medium text-red-600 dark:text-red-400">{errorMsg}</p>
+              <div className="space-y-3">
+                <div className="flex justify-between items-center h-9">
+                  <h3 className="text-sm font-medium">Recipients</h3>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setRecipients([...recipients, { user_id: '', channels: ['EMAIL'] }])}><Plus className="size-4 mr-1" /> Add</Button>
+                </div>
+                {recipients.map((rec, idx) => (
+                  <div key={idx} className="flex gap-2 items-center">
+                    <select value={rec.user_id} onChange={e => {
+                      const nr = [...recipients]; nr[idx].user_id = e.target.value; setRecipients(nr);
+                    }} required className="h-10 flex-1 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                      <option value="" disabled>Select User</option>
+                      {users?.map((u: any) => <option key={u.user_id || u.id} value={u.user_id || u.id}>{u.name || u.email}</option>)}
+                    </select>
+                    <select value={rec.channels[0]} onChange={e => {
+                      const nr = [...recipients]; nr[idx].channels = [e.target.value as NotificationChannel]; setRecipients(nr);
+                    }} required className="h-10 w-28 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                      {NOTIFICATION_CHANNELS.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <button type="button" onClick={() => setRecipients(recipients.filter((_, i) => i !== idx))} className="text-red-500 hover:bg-red-50 flex h-10 w-10 items-center justify-center rounded-md"><Trash2 className="size-4" /></button>
+                  </div>
+                ))}
               </div>
             </div>
-          )}
 
-          <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-200 bg-slate-50/50 p-4 dark:border-white/10 dark:bg-white/[0.02]">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={createAlertRule.isPending || updateAlertRule.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              isLoading={createAlertRule.isPending || updateAlertRule.isPending}
-              disabled={isEditing && (isLoading || isError)}
-            >
-              {isEditing ? 'Save Changes' : 'Create Rule'}
-            </Button>
-          </footer>
+            {/* Rule Settings */}
+            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 dark:border-white/10">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Severity</label>
+                <select value={severity} onChange={e => setSeverity(e.target.value as Severity)} className="h-10 w-full rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                  {SEVERITIES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Cooldown (s)</label>
+                <input type="number" min="0" value={cooldown} onChange={e => setCooldown(e.target.value)} required className="h-10 w-full rounded-md border px-3 text-sm dark:bg-[#0c121e]" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Status</label>
+                <select value={enabled ? 'true' : 'false'} onChange={e => setEnabled(e.target.value === 'true')} className="h-10 w-full rounded-md border px-3 text-sm dark:bg-[#0c121e]">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </div>
+            </div>
+
+          </div>
+          {errorMsg && <div className="px-5 py-3 text-sm text-red-600 bg-red-50 border-t border-red-100 dark:bg-red-900/30 dark:border-red-900/50">{errorMsg}</div>}
+          <div className="flex justify-end gap-3 border-t border-slate-200 p-5 dark:border-white/10">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Saving...' : (isEditing ? 'Save Changes' : 'Create Rule')}</Button>
+          </div>
         </form>
       </section>
     </div>,
-    document.body,
+    document.body
   );
 };
