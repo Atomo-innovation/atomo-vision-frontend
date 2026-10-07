@@ -11,6 +11,9 @@ import {
   User as UserIcon,
   Users,
   ShieldAlert,
+  Bell,
+  CalendarDays,
+  Menu,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import React, { useState } from 'react';
@@ -23,9 +26,14 @@ import { useLogout, useUser } from '@/lib/auth';
 
 const navItems = [
   {
-    label: 'Home',
-    to: paths.app.home.getHref(),
+    label: 'Dashboard',
+    to: paths.app.attendanceDashboard.getHref(),
     icon: <Home aria-hidden="true" />,
+  },
+  {
+    label: 'Live Surveillance',
+    to: paths.app.home.getHref(),
+    icon: <Radio aria-hidden="true" />,
   },
   {
     label: 'Cameras',
@@ -58,6 +66,11 @@ const navItems = [
     icon: <ShieldAlert aria-hidden="true" />,
   },
   {
+    label: 'Alert Rules',
+    to: paths.app.alertRules.getHref(),
+    icon: <Bell aria-hidden="true" />,
+  },
+  {
     label: 'Settings',
     to: paths.app.settings.getHref(),
     icon: <Settings aria-hidden="true" />,
@@ -72,12 +85,21 @@ export const AppSidebar: React.FC = () => {
       <SidebarBody className="justify-between gap-10 border-r border-slate-200/80 bg-white shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-brand-dark-card md:px-3">
         <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
           {/* Brand Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between px-1">
-            <div className="flex items-center space-x-2">
-              <AtomoLogo
-                aria-label="Atomo Vision Logo"
-                className="text-slate-900 dark:text-white"
-              />
+          <div className="flex h-16 shrink-0 items-center justify-between px-2">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setOpen(!open)}
+                aria-label="Toggle Sidebar"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors dark:text-slate-400 dark:hover:bg-white/10"
+              >
+                <Menu className="size-5" />
+              </button>
+              {open && (
+                <AtomoLogo
+                  aria-label="Atomo Vision Logo"
+                  className="text-slate-900 dark:text-white"
+                />
+              )}
             </div>
             {open && (
               <motion.span

@@ -193,10 +193,9 @@ export type OnboardingState = {
 };
 
 export const getOnboardingState = (
-  statusData: any,
   currentDevice: any,
 ): OnboardingState => {
-  if (!statusData || !currentDevice) {
+  if (!currentDevice) {
     return {
       hasExistingMaster: false,
       canJoinAsSlave: false,
@@ -209,94 +208,131 @@ export const getOnboardingState = (
     };
   }
 
-  const isRoleConfigured = statusData.is_role_configured;
-  const isDeviceConfigured = statusData.is_device_configured;
-  const isCompanyConfigured = statusData.is_company_configured;
-  const isBranchConfigured = statusData.is_branch_configured;
-  const isAddressConfigured = statusData.is_address_configured;
-  const isUserConfigured = statusData.is_user_configured;
+  const masterIp = currentDevice.masterIp ? String(currentDevice.masterIp).trim() : null;
+  const localIp = currentDevice.ip ? String(currentDevice.ip).trim() : null;
+  const hasMasterIp = !!masterIp;
+
+  // 1. IP Comparison (Master / Slave logic)
+  // local_info.ip === master_ip -> SAME IP -> MASTER
+  // local_info.ip !== master_ip -> DIFFERENT IP -> SLAVE candidate
+  const isSameIp = hasMasterIp && !!localIp && localIp === masterIp;
+  const isDeviceRoleMaster = currentDevice.deviceRole === 'master';
   
+  const isCurrentDeviceMaster = hasMasterIp ? isSameIp : isDeviceRoleMaster;
+
+  const deviceId = currentDevice.id;
+  const companyId = currentDevice.companyId;
+  const branchId = currentDevice.branchId;
+  const addressId = currentDevice.addressId;
+  const userId = currentDevice.userId;
   const deviceRole = currentDevice.deviceRole;
-  const isActuallyNoRole = !deviceRole || deviceRole === 'standalone' || (deviceRole === 'slave' && !isDeviceConfigured);
-  const masterIp = currentDevice.masterIp;
 
-  const isCurrentDeviceMaster = deviceRole === 'master' && !!masterIp;
-  const isStatusMaster = statusData.current_role === 'master';
-  
-  // A master is considered available when device_role === "master" && master_ip !== null
-  // Also consider status API current_role === "master"
-  const masterExistsOnNetwork = !!masterIp || isStatusMaster;
-  
-  const hasExistingMaster = isCurrentDeviceMaster || masterExistsOnNetwork;
-  
-  // Can join as slave if a master exists on the network and this device has no role
-  const canJoinAsSlave = masterExistsOnNetwork && isActuallyNoRole;
+  // 2. Master completion condition:
+  // All six required values must be present: master_ip, device_id, company_id, branch_id, address_id, user_id
+  const isMasterFullyConfigured =
+    hasMasterIp &&
+    !!deviceId &&
+    !!companyId &&
+    !!branchId &&
+    !!addressId &&
+    !!userId;
 
-  let firstPendingStep: SetupProgressKey | 'login' | 'complete';
-  if (!isRoleConfigured || isActuallyNoRole) {
-    firstPendingStep = 'device-role';
-  } else if (!isDeviceConfigured) {
-    firstPendingStep = 'device';
-  } else if (!isCompanyConfigured) {
-    firstPendingStep = 'company';
-  } else if (!isBranchConfigured) {
-    firstPendingStep = 'branch';
-  } else if (!isAddressConfigured) {
-    firstPendingStep = 'address';
-  } else if (!isUserConfigured) {
-    firstPendingStep = 'user';
+  let isFullyConfigured = false;
+  let canJoinAsSlave = false;
+  let firstPendingStep: SetupProgressKey | 'login' | 'complete' = 'device-role';
+
+  if (hasMasterIp) {
+    if (isCurrentDeviceMaster) {
+      // SAME IP → MASTER
+      if (isMasterFullyConfigured) {
+        isFullyConfigured = true;
+        firstPendingStep = 'complete';
+      } else {
+        isFullyConfigured = false;
+        // Resume missing onboarding step in sequence
+        if (!deviceId) {
+          firstPendingStep = 'device-role';
+        } else if (!companyId) {
+          firstPendingStep = 'company';
+        } else if (!branchId) {
+          firstPendingStep = 'branch';
+        } else if (!addressId) {
+          firstPendingStep = 'address';
+        } else if (!userId) {
+          firstPendingStep = 'user';
+        } else {
+          firstPendingStep = 'complete';
+          isFullyConfigured = true;
+        }
+      }
+    } else {
+      // DIFFERENT IP → SLAVE
+      const isSlaveRegistered =
+        !!deviceId &&
+        (deviceRole === 'slave' ||
+          currentDevice.configurationState === 'slave_ready' ||
+          currentDevice.isOnboarded);
+
+      if (isSlaveRegistered) {
+        isFullyConfigured = true;
+        firstPendingStep = 'complete';
+      } else {
+        isFullyConfigured = false;
+        canJoinAsSlave = true;
+        firstPendingStep = 'device-role';
+      }
+    }
   } else {
-    firstPendingStep = 'complete';
+    // NO master_ip present
+    if (isDeviceRoleMaster) {
+      if (isMasterFullyConfigured) {
+        isFullyConfigured = true;
+        firstPendingStep = 'complete';
+      } else {
+        if (!deviceId) {
+          firstPendingStep = 'device-role';
+        } else if (!companyId) {
+          firstPendingStep = 'company';
+        } else if (!branchId) {
+          firstPendingStep = 'branch';
+        } else if (!addressId) {
+          firstPendingStep = 'address';
+        } else if (!userId) {
+          firstPendingStep = 'user';
+        } else {
+          firstPendingStep = 'complete';
+          isFullyConfigured = true;
+        }
+      }
+    } else {
+      firstPendingStep = 'device-role';
+    }
   }
 
-  const isFullyConfigured = firstPendingStep === 'complete';
+  const hasExistingMaster = hasMasterIp || isDeviceRoleMaster;
 
   let flowType: OnboardingFlowType = 'full';
-  
   if (canJoinAsSlave) {
     flowType = 'existing-master';
   } else if (isCurrentDeviceMaster) {
-    if (isFullyConfigured) {
-      flowType = 'existing-master'; // Shows "Join as Master" -> Login
-    } else {
-      flowType = 'resume';
-    }
-  } else if (!hasExistingMaster && isActuallyNoRole) {
+    flowType = isFullyConfigured ? 'existing-master' : 'resume';
+  } else if (!hasExistingMaster) {
     flowType = 'full';
   } else {
     flowType = 'resume';
   }
 
-  // Calculate legacy mode
   let mode: OnboardingMode = 'initial';
   if (isCurrentDeviceMaster) {
     mode = isFullyConfigured ? 'completed' : 'master';
-  } else if (masterExistsOnNetwork) {
-    if (deviceRole === 'slave' || deviceRole === 'client') {
-      mode = isFullyConfigured ? 'completed' : 'slave';
-    } else {
-      mode = 'slave';
-    }
+  } else if (hasMasterIp) {
+    mode = isFullyConfigured ? 'completed' : 'slave';
   } else {
     mode = 'initial';
   }
 
-  // Special override for slave flow next steps
-  let nextStep: SetupProgressKey | 'login' = firstPendingStep === 'complete' ? 'login' : firstPendingStep;
-  
-  if (mode === 'slave' && !isFullyConfigured) {
-    if (deviceRole !== 'slave' && deviceRole !== 'client') {
-      nextStep = 'device-role'; // Needs to click 'Join as Slave'
-    } else if (!isDeviceConfigured) {
-      nextStep = 'login'; // Go straight to login for slaves
-    } else {
-      nextStep = 'login';
-    }
-  }
-
-  if (mode === 'completed') {
-    nextStep = 'login';
-  }
+  const nextStep: SetupProgressKey | 'login' =
+    firstPendingStep === 'complete' ? 'login' : (firstPendingStep as SetupProgressKey);
 
   return {
     hasExistingMaster,
@@ -340,10 +376,10 @@ const writeSetupProgress = (progress: SetupProgress) => {
 /** First setup step the user must complete before accessing `targetStep`. */
 export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
-  statusData: any,
   currentDevice: any,
   progress: SetupProgress = readSetupProgress(),
 ): string | null => {
+<<<<<<< HEAD
   // Setup routing no longer depends on the deprecated /status endpoint.
   // When API state is unavailable, derive the pending step from local wizard progress.
   if (!statusData || !currentDevice) {
@@ -368,50 +404,48 @@ export const getSetupStepRedirect = (
   }
 
   const { mode, flowType, isFullyConfigured, firstPendingStep } = getOnboardingState(statusData, currentDevice);
+=======
+  const { isFullyConfigured, firstPendingStep, canJoinAsSlave } =
+    getOnboardingState(currentDevice);
+>>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
 
-  // Map steps to numbers to determine order
+  // If fully configured (Master with all 6 required values, or registered Slave), ONLY allow login (step 7)
+  if (isFullyConfigured) {
+    if (targetStep !== 7) {
+      return paths.setup.login.getHref();
+    }
+    return null;
+  }
+
+  // If candidate Slave, block Master onboarding steps (3..6) and keep on device-role (step 1)
+  if (canJoinAsSlave) {
+    if (targetStep !== 1) {
+      return paths.setup.deviceRole.getHref();
+    }
+    return null;
+  }
+
+  // Map pending step keys to step numbers
   const stepMapping: Record<SetupProgressKey | 'login' | 'complete', number> = {
     'device-role': 1,
-    'device': 2,
-    'company': 3,
-    'branch': 4,
-    'address': 5,
-    'user': 6,
-    'login': 7,
-    'complete': 8
+    device: 2,
+    company: 3,
+    branch: 4,
+    address: 5,
+    user: 6,
+    login: 7,
+    complete: 7,
   };
 
   const pendingStepNum = stepMapping[firstPendingStep] || 1;
 
-  // If the flow is already completed, they should only access the login step.
-  if (isFullyConfigured && targetStep !== 7) {
-    return paths.setup.login.getHref();
-  }
-
-  // Prevent users from accessing invalid steps for slave flow (company, address, branch, user)
-  if (flowType === 'existing-master') {
-    if (targetStep > 2 && targetStep < 7) {
-      return firstPendingStep === 'complete' ? paths.setup.login.getHref() : (SETUP_STEP_PATHS[firstPendingStep as SetupProgressKey] || paths.setup.login.getHref());
-    }
-  }
-
-  // If the user tries to access a step beyond what they are allowed
+  // Prevent accessing steps beyond the first pending required step
   if (targetStep > pendingStepNum) {
-    if (firstPendingStep === 'login' || firstPendingStep === 'complete') return paths.setup.login.getHref();
-    return SETUP_STEP_PATHS[firstPendingStep as SetupProgressKey];
+    if (firstPendingStep === 'login' || firstPendingStep === 'complete') {
+      return paths.setup.login.getHref();
+    }
+    return SETUP_STEP_PATHS[firstPendingStep as SetupProgressKey] || paths.setup.deviceRole.getHref();
   }
-
-  // Also prevent users from going backwards if the backend says they're already past it,
-  // but only if flowType is 'resume' or 'existing-master' and the step is fully complete in backend.
-  // Actually, usually users can go back. The prompt says "Never restart onboarding from the beginning when backend configuration already exists. Always derive the correct flow and first step...". 
-  // If they land on `/setup/device-role` (step 1) but pending is `company` (step 3), we should redirect them to `company`.
-  // Wait, if we redirect them to `company` whenever `targetStep < pendingStepNum`, they can never go back to edit `device-role`!
-  // But the prompt says "Do not make the user repeat... Navigate/show Address -> Branch -> Login".
-  // Let's strictly redirect to firstPendingStep if they try to go to an earlier step, EXCEPT if they are explicitly clicking a navigation link.
-  // Wait, the guard runs on every render. If we block backwards navigation, they can't go back.
-  // Let's just follow the prompt: "When onboarding starts, do not always navigate to the first step. First resolve the onboarding state. Then navigate to the correct step."
-  // Typically, this is handled by the root `/setup` route which redirects to `firstPendingStep`.
-  // Let's only enforce `targetStep > pendingStepNum`. 
 
   return null;
 };
@@ -467,62 +501,64 @@ export const clearSetupState = () => {
   sessionStorage.removeItem(SETUP_PROGRESS_KEY);
 };
 
-export const syncSetupStateFromApi = (apiStatus: any) => {
+export const syncSetupStateFromApi = (currentDevice: any) => {
   const current = readSetupState();
   const progress = readSetupProgress();
 
-  if (apiStatus.is_role_configured) {
+  const isRoleConfigured = currentDevice.configurationState !== 'unconfigured' && currentDevice.deviceRole !== null;
+
+  if (isRoleConfigured) {
     current.deviceRole = { roleSelected: true };
     progress['device-role'] = true;
-    if (apiStatus.current_role) {
+    if (currentDevice.deviceRole) {
       current.device = {
         ...current.device,
-        deviceRole: apiStatus.current_role as any,
+        deviceRole: currentDevice.deviceRole as any,
       } as any;
     }
   }
-  if (apiStatus.is_device_configured) {
+  if (currentDevice.id) {
     current.device = {
       ...current.device,
       deviceId: current.device?.deviceId && current.device.deviceId !== 'synced-from-api'
         ? current.device.deviceId
-        : apiStatus.device_id || 'synced-from-api',
+        : currentDevice.id || 'synced-from-api',
     } as any;
     progress['device'] = true;
   }
-  if (apiStatus.is_company_configured) {
+  if (currentDevice.companyId) {
     current.company = {
       ...current.company,
       companyId: current.company?.companyId && current.company.companyId !== 'synced-from-api'
         ? current.company.companyId
-        : apiStatus.company_id || 'synced-from-api',
+        : currentDevice.companyId || 'synced-from-api',
     } as any;
     progress['company'] = true;
   }
-  if (apiStatus.is_branch_configured) {
+  if (currentDevice.branchId) {
     current.companyBranch = {
       ...current.companyBranch,
       branchId: current.companyBranch?.branchId && current.companyBranch.branchId !== 'synced-from-api'
         ? current.companyBranch.branchId
-        : apiStatus.branch_id || 'synced-from-api',
+        : currentDevice.branchId || 'synced-from-api',
     } as any;
     progress['branch'] = true;
   }
-  if (apiStatus.is_address_configured) {
+  if (currentDevice.addressId) {
     current.companyAddress = {
       ...current.companyAddress,
       addressId: current.companyAddress?.addressId && current.companyAddress.addressId !== 'synced-from-api'
         ? current.companyAddress.addressId
-        : apiStatus.address_id || 'synced-from-api',
+        : currentDevice.addressId || 'synced-from-api',
     } as any;
     progress['address'] = true;
   }
-  if (apiStatus.is_user_configured) {
+  if (currentDevice.userId) {
     current.user = {
       ...current.user,
       userId: current.user?.userId && current.user.userId !== 'synced-from-api'
         ? current.user.userId
-        : apiStatus.user_id || 'synced-from-api',
+        : currentDevice.userId || 'synced-from-api',
     } as any;
     progress['user'] = true;
   }

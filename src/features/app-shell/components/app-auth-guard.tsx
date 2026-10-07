@@ -17,6 +17,10 @@ type AppAuthGuardProps = {
 
 export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   const user = useUser();
+<<<<<<< HEAD
+=======
+  const { currentDevice, isLoading: isSetupLoading, isFullyConfigured, nextStep } = useOnboardingState();
+>>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
 
   if (user.isLoading) {
     return (
@@ -27,7 +31,36 @@ export const AppAuthGuard = ({ children }: AppAuthGuardProps) => {
   }
 
   if (user.isSuccess && !user.data) {
+<<<<<<< HEAD
     return <Navigate to={paths.setup.login.getHref()} replace />;
+=======
+    if (currentDevice) {
+      syncSetupStateFromApi(currentDevice);
+
+      // Map firstPendingStep to the correct path key
+      const stepToPathKey: Record<string, keyof typeof paths.setup> = {
+        'device-role': 'deviceRole',
+        'device': 'device',
+        'company': 'company',
+        'branch': 'companyBranch',
+        'address': 'companyAddress',
+        'user': 'user',
+        'login': 'login',
+        'complete': 'login'
+      };
+
+      const pathKey = stepToPathKey[nextStep] || 'deviceRole';
+
+      // If we are a slave device, we don't need company/branch/user
+      if (!isFullyConfigured) {
+        // @ts-ignore - indexing paths.setup dynamically
+        return <Navigate to={paths.setup[pathKey].getHref()} replace />;
+      }
+      return <Navigate to={paths.setup.login.getHref()} replace />;
+    }
+    // Force start of setup wizard for testing API integrations
+    return <Navigate to={paths.setup.deviceRole.getHref()} replace />;
+>>>>>>> 30fc5b2e92dee625f7f6bca7849125d47a94bad8
   }
 
   if (!user.data) {

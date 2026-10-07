@@ -94,5 +94,13 @@ export const paths = {
       path: 'models',
       getHref: () => '/app/models',
     },
+    alertRules: {
+      path: 'alerts/rules',
+      getHref: () => '/app/alerts/rules',
+    },
+    attendanceDashboard: {
+      path: 'attendance/dashboard',
+      getHref: () => '/app/attendance/dashboard',
+    },
   },
 } as const;

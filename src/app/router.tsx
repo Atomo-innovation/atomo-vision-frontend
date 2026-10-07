@@ -64,7 +64,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
           children: [
             {
               index: true,
-              element: <Navigate to={paths.app.home.getHref()} replace />,
+              element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
             },
             {
               path: paths.app.home.path,
@@ -109,13 +109,23 @@ export const createAppRouter = (queryClient: QueryClient) =>
               path: paths.app.models.path,
               lazy: () => import('./routes/app/models').then(convert(queryClient)),
             },
+            {
+              path: paths.app.alertRules.path,
+              lazy: () => import('./routes/app/alert-rules').then(convert(queryClient)),
+            },
+            {
+              path: 'attendance',
+              element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
+            },
+            {
+              path: paths.app.attendanceDashboard.path,
+              lazy: () => import('./routes/app/attendance').then(convert(queryClient)),
+            },
           ],
         },
         {
           path: '*',
-          // TEMPORARY: bypass the setup wizard until the backend setup/status
-          // and devices/current API contracts are aligned with the frontend.
-          element: <Navigate to={paths.setup.login.getHref()} replace />,
+          element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
         },
       ],
     },

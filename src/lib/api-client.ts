@@ -127,8 +127,10 @@ api.interceptors.response.use(
       method === 'GET' &&
       requestUrl.includes('/health/latest') &&
       error.response?.status === 404;
+    const isGet404 = method === 'GET' && error.response?.status === 404;
+    const isValidationError = error.response?.status === 422;
 
-    if (!isSilentAuthCheck && !isSilentHealthMiss) {
+    if (!isSilentAuthCheck && !isSilentHealthMiss && !isGet404 && !isValidationError) {
       const status = error.response?.status;
       const responseData = error.response?.data;
       const responseText =

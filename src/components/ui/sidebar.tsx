@@ -98,8 +98,6 @@ export const DesktopSidebar = ({
           width: animate ? (open ? '260px' : '72px') : '260px',
         }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
         {...props}
       >
         {children}
