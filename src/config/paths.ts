@@ -102,5 +102,9 @@ export const paths = {
       path: 'attendance/dashboard',
       getHref: () => '/app/attendance/dashboard',
     },
+    incidents: {
+      path: 'incidents',
+      getHref: () => '/app/incidents',
+    },
   },
 } as const;

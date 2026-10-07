@@ -25,7 +25,7 @@ export interface AlertRuleRecipient {
 }
 
 export interface AlertRule {
-  id: string;
+  alert_rule_id: string;
   name: string;
   description?: string;
   branch_id: string;
@@ -39,6 +39,7 @@ export interface AlertRule {
   enabled: boolean;
   created_at?: string;
   updated_at?: string;
+  version?: number;
 }
 
 export interface CreateAlertRuleRequest {

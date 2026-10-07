@@ -7,11 +7,13 @@ import { cn } from '@/utils/cn';
 import { Spinner } from '../spinner';
 
 const buttonVariants = cva(
-  'inline-flex cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-xl text-xs font-semibold tracking-tight transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-spring focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
+  'inline-flex cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-full text-xs font-semibold tracking-tight transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-spring focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100',
   {
     variants: {
       variant: {
         default:
+          'border border-[#1b55f5] bg-[#1b55f5] text-white shadow-[0_1px_2px_0_rgba(27,85,245,0.2),inset_0_1px_0_0_rgba(255,255,255,0.2)] hover:bg-[#1545c9] hover:shadow-[0_2px_8px_0_rgba(27,85,245,0.35)] active:bg-[#0f36a5]',
+        dark:
           'border border-slate-900 bg-slate-900 text-white shadow-[0_1px_2px_0_rgba(0,0,0,0.08),inset_0_1px_0_0_rgba(255,255,255,0.16)] hover:bg-slate-800 hover:shadow-[0_2px_6px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.2)] active:bg-slate-950 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-900',
         brand:
           'border border-[#1b55f5] bg-[#1b55f5] text-white shadow-[0_1px_2px_0_rgba(27,85,245,0.2),inset_0_1px_0_0_rgba(255,255,255,0.2)] hover:bg-[#1545c9] hover:shadow-[0_2px_8px_0_rgba(27,85,245,0.35)] active:bg-[#0f36a5]',
@@ -29,12 +31,12 @@ const buttonVariants = cva(
           'border border-emerald-600 bg-emerald-600 text-white shadow-[0_1px_2px_0_rgba(0,0,0,0.08),inset_0_1px_0_0_rgba(255,255,255,0.2)] hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] active:bg-emerald-700',
       },
       size: {
-        default: 'h-9 px-4 py-2 text-xs',
-        sm: 'hit-target h-8 rounded-lg px-3 text-xs',
-        xs: 'hit-target h-7 rounded-lg px-2.5 text-xs',
-        lg: 'h-11 rounded-2xl px-6 text-sm',
-        icon: 'hit-target size-9 rounded-xl',
-        'icon-sm': 'hit-target size-7 rounded-lg',
+        default: 'h-9 px-4 py-2 text-xs rounded-full',
+        sm: 'hit-target h-8 rounded-full px-3 text-xs',
+        xs: 'hit-target h-7 rounded-full px-2.5 text-xs',
+        lg: 'h-11 rounded-full px-6 text-sm',
+        icon: 'hit-target size-9 rounded-full',
+        'icon-sm': 'hit-target size-7 rounded-full',
       },
     },
     defaultVariants: {
@@ -79,7 +81,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             {icon}
           </span>
         )}
-        <span>{children}</span>
+        <span className='flex'>{children}</span>
       </Comp>
     );
   },

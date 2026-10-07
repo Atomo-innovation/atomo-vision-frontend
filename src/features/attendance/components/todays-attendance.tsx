@@ -2,10 +2,11 @@ import React from 'react';
 import type { TodaysAttendance as TodaysAttendanceType } from '../types';
 
 export const TodaysAttendance: React.FC<{ data: TodaysAttendanceType }> = ({ data }) => {
+  const safeData = data || { title: "Today's Attendance", employees: [] };
   return (
     <div className="flex h-full flex-col rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
       <div className="mb-6 flex items-center justify-between">
-        <h3 className="text-lg font-bold text-slate-900 dark:text-white">{data.title}</h3>
+        <h3 className="text-lg font-bold text-slate-900 dark:text-white">{safeData.title}</h3>
         <button className="text-xs font-semibold text-brand-blue hover:underline dark:text-blue-400">
           View All
         </button>
@@ -22,9 +23,9 @@ export const TodaysAttendance: React.FC<{ data: TodaysAttendanceType }> = ({ dat
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-            {data.employees.length === 0 ? (
+            {(!safeData.employees || safeData.employees.length === 0) ? (
                <tr><td colSpan={4} className="py-4 text-center text-slate-500">No records found for today</td></tr>
-            ) : data.employees.map((record, idx) => (
+            ) : safeData.employees.map((record, idx) => (
               <tr key={idx}>
                 <td className="py-3 pr-4">
                   <div className="flex items-center gap-3">

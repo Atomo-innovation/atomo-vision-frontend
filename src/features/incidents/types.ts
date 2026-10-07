@@ -1,0 +1,28 @@
+export type Incident = {
+  incident_id: string;
+  company_id: string;
+  branch_id: string;
+  alert_rule_id: string;
+  camera_id: string;
+  zone_id: string;
+  event_type: string;
+  tracking_id: string;
+  correlation_key: string;
+  title: string;
+  description: string | null;
+  severity: string;
+  priority: number | null;
+  status: string;
+  event_count: number;
+  started_at: string;
+  last_event_at: string;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  closed_at: string | null;
+  closed_by: string | null;
+  metadata: any;
+  created_at: string;
+  updated_at: string;
+};

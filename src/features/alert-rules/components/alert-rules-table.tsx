@@ -1,4 +1,4 @@
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal, Eye, Pencil, Power, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -19,11 +19,6 @@ export const AlertRulesTable: React.FC<AlertRulesTableProps> = ({
   onDelete,
   onToggleStatus,
 }) => {
-  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
-
-  const toggleDropdown = (id: string) => {
-    setOpenDropdownId((prev) => (prev === id ? null : id));
-  };
 
   if (rules.length === 0) {
     return (
@@ -41,7 +36,7 @@ export const AlertRulesTable: React.FC<AlertRulesTableProps> = ({
         <thead className="border-b border-slate-200/85 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-[#111724]">
           <tr>
             <th scope="col" className="px-5 py-4">
-              Rule Name
+              Watchlists Name
             </th>
             <th scope="col" className="px-5 py-4">
               Event Type
@@ -58,10 +53,10 @@ export const AlertRulesTable: React.FC<AlertRulesTableProps> = ({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-          {rules.map((rule) => {
+          {rules.map((rule, index) => {
             return (
               <tr
-                key={rule.id}
+                key={rule.alert_rule_id || `rule-${index}`}
                 className="transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.02]"
               >
                 <td className="px-5 py-4">
@@ -85,84 +80,73 @@ export const AlertRulesTable: React.FC<AlertRulesTableProps> = ({
                 </td>
                 <td className="px-5 py-4">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
-                      rule.severity === 'critical' || rule.severity === 'high'
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${rule.severity === 'critical' || rule.severity === 'high'
                         ? 'border-red-200/80 bg-red-50 text-red-700 dark:border-red-800/40 dark:bg-red-950/40 dark:text-red-300'
                         : rule.severity === 'medium'
-                        ? 'border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/40 dark:text-amber-300'
-                        : 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300'
-                    }`}
+                          ? 'border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/40 dark:text-amber-300'
+                          : 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300'
+                      }`}
                   >
                     {rule.severity}
                   </span>
                 </td>
                 <td className="px-5 py-4">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                      rule.enabled
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${rule.enabled
                         ? 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300'
                         : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-white/10 dark:text-slate-400'
-                    }`}
+                      }`}
                   >
                     {rule.enabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </td>
                 <td className="px-5 py-4 text-right">
-                  <div className="relative inline-block text-left">
+                  <div className="flex items-center justify-end gap-2">
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className="size-8 p-0"
-                      onClick={() => toggleDropdown(rule.id)}
+                      className="size-8 p-0 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+                      onClick={() => onView(rule)}
+                      title="View Details"
                     >
-                      <MoreHorizontal className="size-4" />
-                      <span className="sr-only">Open options</span>
+                      <Eye className="size-4" />
+                      <span className="sr-only">View Details</span>
                     </Button>
-
-                    {openDropdownId === rule.id && (
-                      <div className="absolute right-0 z-50 mt-2 w-48 origin-top-right rounded-md border border-slate-200 bg-white py-1 shadow-lg ring-1 ring-black/5 dark:border-white/10 dark:bg-[#182030]">
-                        <button
-                          type="button"
-                          className="block w-full px-4 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
-                          onClick={() => {
-                            setOpenDropdownId(null);
-                            onView(rule);
-                          }}
-                        >
-                          View Details
-                        </button>
-                        <button
-                          type="button"
-                          className="block w-full px-4 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
-                          onClick={() => {
-                            setOpenDropdownId(null);
-                            onEdit(rule);
-                          }}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="block w-full px-4 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
-                          onClick={() => {
-                            setOpenDropdownId(null);
-                            onToggleStatus(rule);
-                          }}
-                        >
-                          {rule.enabled ? 'Disable' : 'Enable'}
-                        </button>
-                        <button
-                          type="button"
-                          className="block w-full px-4 py-2 text-left text-sm text-red-600 transition-colors hover:bg-slate-100 dark:text-red-400 dark:hover:bg-white/5"
-                          onClick={() => {
-                            setOpenDropdownId(null);
-                            onDelete(rule);
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="size-8 p-0 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+                      onClick={() => onEdit(rule)}
+                      title="Edit"
+                    >
+                      <Pencil className="size-4" />
+                      <span className="sr-only">Edit</span>
+                    </Button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={rule.enabled}
+                      onClick={() => onToggleStatus(rule)}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${rule.enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
+                        }`}
+                      title={rule.enabled ? 'Disable' : 'Enable'}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${rule.enabled ? 'translate-x-2' : '-translate-x-2'
+                          }`}
+                      />
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="size-8 p-0 text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                      onClick={() => onDelete(rule)}
+                      title="Delete"
+                    >
+                      <Trash2 className="size-4" />
+                      <span className="sr-only">Delete</span>
+                    </Button>
                   </div>
                 </td>
               </tr>
@@ -170,15 +154,7 @@ export const AlertRulesTable: React.FC<AlertRulesTableProps> = ({
           })}
         </tbody>
       </table>
-      {openDropdownId && (
-        <button
-          type="button"
-          tabIndex={-1}
-          className="fixed inset-0 z-40 size-full cursor-default bg-transparent"
-          onClick={() => setOpenDropdownId(null)}
-          aria-label="Close dropdown"
-        />
-      )}
+
     </div>
   );
 };

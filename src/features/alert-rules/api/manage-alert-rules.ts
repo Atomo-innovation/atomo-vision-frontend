@@ -30,7 +30,9 @@ export const getAlertRule = async (id: string): Promise<AlertRule> => {
 export const createAlertRule = async (
   data: CreateAlertRuleRequest,
 ): Promise<AlertRule> => {
-  return api.post('/alert-rules', data);
+  return api.post('/alert-rules', data, {
+    headers: { 'X-Mute-Error-Toast': 'true' },
+  });
 };
 
 export const useAlertRules = (filters: AlertRuleFilters = {}) => {
@@ -71,7 +73,9 @@ export const updateAlertRule = async ({
   id: string;
   data: UpdateAlertRuleRequest;
 }): Promise<AlertRule> => {
-  return api.patch(`/alert-rules/${id}`, data);
+  return api.patch(`/alert-rules/${id}`, data, {
+    headers: { 'X-Mute-Error-Toast': 'true' },
+  });
 };
 
 export const useUpdateAlertRule = () => {

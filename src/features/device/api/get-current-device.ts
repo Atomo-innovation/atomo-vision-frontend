@@ -63,11 +63,6 @@ const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
   isOnboarded: !!dto.is_onboarded,
 });
 
-/**
- * Temporarily disabled while the backend /devices/current response contract
- * is being aligned with the frontend. Keep the real implementation above so
- * it can be re-enabled without changing consumers.
- */
 export const getCurrentDevice = async (): Promise<CurrentDevice> => {
   const response = await api.get<never, CurrentDeviceDto>(
     '/devices/current',
@@ -92,7 +87,5 @@ export const useCurrentDevice = ({
   return useQuery({
     ...getCurrentDeviceQueryOptions(),
     ...queryConfig,
-    // Temporary: do not call the incompatible backend endpoint.
-    enabled: false,
   });
 };

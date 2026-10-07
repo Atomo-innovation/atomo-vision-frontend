@@ -2,9 +2,10 @@ import React from 'react';
 import type { AttendanceOverview as AttendanceOverviewType } from '../types';
 
 export const AttendanceOverview: React.FC<{ data: AttendanceOverviewType }> = ({ data }) => {
-  const maxPresent = Math.max(...data.data.map((d) => d.present)) || 1;
-  const maxAbsent = Math.max(...data.data.map((d) => d.absent)) || 1;
-  const maxLate = Math.max(...data.data.map((d) => d.late)) || 1;
+  if (!data) return null;
+  const maxPresent = Math.max(...(data.data || []).map((d) => d.present)) || 1;
+  const maxAbsent = Math.max(...(data.data || []).map((d) => d.absent)) || 1;
+  const maxLate = Math.max(...(data.data || []).map((d) => d.late)) || 1;
   const maxValue = Math.max(maxPresent, maxAbsent, maxLate) || 400;
 
   return (
@@ -51,7 +52,7 @@ export const AttendanceOverview: React.FC<{ data: AttendanceOverviewType }> = ({
 
         {/* Bars Container */}
         <div className="absolute inset-0 ml-12 flex items-end justify-between px-2 pb-5">
-          {data.data.map((point, idx) => {
+          {(data.data || []).map((point, idx) => {
             const presentH = (point.present / maxValue) * 100;
             const absentH = (point.absent / maxValue) * 100;
             const lateH = (point.late / maxValue) * 100;

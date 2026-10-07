@@ -179,10 +179,10 @@ export const DeviceDetailPage = ({
                 className={cn(
                   'rounded-md px-2 py-0.5 text-xs font-medium',
                   device.status === 'Active' &&
-                    'bg-emerald-50 text-emerald-700',
+                  'bg-emerald-50 text-emerald-700',
                   device.status === 'Inactive' && 'bg-slate-100 text-slate-600',
                   device.status === 'Maintenance' &&
-                    'bg-amber-50 text-amber-700',
+                  'bg-amber-50 text-amber-700',
                   device.status === 'offline' && 'bg-red-50 text-red-700',
                 )}
               >

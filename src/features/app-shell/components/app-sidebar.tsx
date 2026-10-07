@@ -36,14 +36,24 @@ const navItems = [
     icon: <Radio aria-hidden="true" />,
   },
   {
-    label: 'Cameras',
-    to: paths.app.cameras.getHref(),
-    icon: <Camera aria-hidden="true" />,
-  },
-  {
     label: 'GIS Tracking',
     to: paths.app.gisTracking.getHref(),
     icon: <MapPinned aria-hidden="true" />,
+  },
+  {
+    label: 'Watchlists',
+    to: paths.app.alertRules.getHref(),
+    icon: <Bell aria-hidden="true" />,
+  },
+  {
+    label: 'Incidents',
+    to: paths.app.incidents.getHref(),
+    icon: <ShieldAlert aria-hidden="true" />,
+  },
+  {
+    label: 'Cameras',
+    to: paths.app.cameras.getHref(),
+    icon: <Camera aria-hidden="true" />,
   },
   {
     label: 'Face Recognition',
@@ -66,11 +76,6 @@ const navItems = [
     icon: <ShieldAlert aria-hidden="true" />,
   },
   {
-    label: 'Alert Rules',
-    to: paths.app.alertRules.getHref(),
-    icon: <Bell aria-hidden="true" />,
-  },
-  {
     label: 'Settings',
     to: paths.app.settings.getHref(),
     icon: <Settings aria-hidden="true" />,
@@ -85,7 +90,7 @@ export const AppSidebar: React.FC = () => {
       <SidebarBody className="justify-between gap-10 border-r border-slate-200/80 bg-white shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-brand-dark-card md:px-3">
         <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
           {/* Brand Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between px-2">
+          <div className="flex h-12 shrink-0 items-center justify-between px-2">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setOpen(!open)}
@@ -117,16 +122,8 @@ export const AppSidebar: React.FC = () => {
           </div>
 
           {/* Main Navigation Links */}
-          <div className="mt-6 flex flex-col gap-1.5 px-0.5">
-            {open && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="mb-1.5 px-3 text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500"
-              >
-                Console Navigation
-              </motion.div>
-            )}
+          <div className="mt-3 flex flex-col gap-1.5 px-0.5">
+
             {navItems.map((item) => (
               <SidebarLink
                 key={item.to}

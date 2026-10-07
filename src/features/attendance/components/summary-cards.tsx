@@ -12,10 +12,10 @@ const iconMap: Record<string, React.ElementType> = {
 
 export const SummaryCards: React.FC<{ summary: AttendanceSummary }> = ({ summary }) => {
   const cards = [
-    summary.present_today,
-    summary.absent_today,
-    summary.late_arrivals,
-  ].filter(Boolean); // Filter out any undefined cards just in case
+    summary.present_today || { title: 'Present Today', value: 0, percentage: 0, color: '#10B981', icon: 'users' },
+    summary.absent_today || { title: 'Absent Today', value: 0, percentage: 0, color: '#EF4444', icon: 'calendar-x' },
+    summary.late_arrivals || { title: 'Late Arrivals', value: 0, percentage: 0, color: '#F59E0B', icon: 'clock' },
+  ];
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

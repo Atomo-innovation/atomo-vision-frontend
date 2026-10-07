@@ -2,6 +2,7 @@ import React from 'react';
 import type { AttendanceStatus as AttendanceStatusType } from '../types';
 
 export const AttendanceStatus: React.FC<{ data: AttendanceStatusType }> = ({ data }) => {
+  if (!data) return null;
   const radius = 65;
   const strokeWidth = 24;
   const circumference = 2 * Math.PI * radius;
@@ -17,7 +18,7 @@ export const AttendanceStatus: React.FC<{ data: AttendanceStatusType }> = ({ dat
           {data.total_employees === 0 ? (
             <circle cx="90" cy="90" r={radius} fill="none" stroke="#e2e8f0" strokeWidth={strokeWidth} className="dark:stroke-slate-800" />
           ) : (
-            data.statuses.filter((s) => s.status !== 'on_leave').map((status) => {
+            (data.statuses || []).filter((s) => s.status !== 'on_leave').map((status) => {
               const strokeDasharray = `${(status.percentage / 100) * circumference} ${circumference}`;
               const strokeDashoffset = -((currentAngle / 100) * circumference);
               currentAngle += status.percentage;
@@ -42,7 +43,7 @@ export const AttendanceStatus: React.FC<{ data: AttendanceStatusType }> = ({ dat
       </div>
 
       <div className="mt-8 flex flex-col gap-3">
-        {data.statuses.filter(s => s.status !== 'on_leave').map((status) => (
+        {(data.statuses || []).filter(s => s.status !== 'on_leave').map((status) => (
           <div key={status.status} className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="size-3 rounded-full" style={{ backgroundColor: status.color }} />
