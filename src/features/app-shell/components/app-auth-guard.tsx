@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { paths } from '@/config/paths';
 import { useUser } from '@/lib/auth';
+import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
+import { syncSetupStateFromApi } from '@/features/setup/config';
 
 type AppAuthGuardProps = {
   children: React.ReactNode;
