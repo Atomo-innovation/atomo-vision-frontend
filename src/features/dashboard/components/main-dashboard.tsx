@@ -32,10 +32,15 @@ const getTodayKnownFaceCount = async (): Promise<number> => {
     event_type: 'face_recognized',
     created_from: getLocalDayStart(),
     page: 1,
-    page_size: 1,
+    page_size: 500,
   });
 
-  return Number.isFinite(result.total) ? result.total : 0;
+  return result.items.filter((event) => {
+    const detections = event.result?.detections;
+    return Array.isArray(detections) && detections.some(
+      (detection) => detection.known === true,
+    );
+  }).length;
 };
 
 export const MainDashboard: React.FC = () => {
