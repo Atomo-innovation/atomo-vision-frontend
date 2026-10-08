@@ -250,6 +250,8 @@ export const GisTrackingPage = () => {
 
       const marker = L.circleMarker([latitude, longitude], {
         radius: 8,
+        color: '#1d4ed8',
+        fillColor: '#3b82f6',
         weight: 2,
         fillOpacity: 0.9,
       });
