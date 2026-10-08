@@ -24,6 +24,7 @@ export const GisTrackingPage = () => {
   const [plateSearchLoading, setPlateSearchLoading] = useState(false);
   const [plateRefreshTick, setPlateRefreshTick] = useState(0);
   const [plateSuggestion, setPlateSuggestion] = useState('');
+  const [selectedPlateDetectionId, setSelectedPlateDetectionId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -273,13 +274,50 @@ export const GisTrackingPage = () => {
     };
 
     const getPlateValue = (event: DetectionEventDto): string => {
-      const value =
-        event.object_identifier ??
-        event.attributes?.plate_number ??
-        event.attributes?.license_plate ??
-        event.attributes?.plate_text ??
-        event.result?.detections?.[0]?.object_identifier;
-      return normalizePlate(value);
+      const candidates: unknown[] = [
+        event.object_identifier,
+        event.attributes?.plate_number,
+        event.attributes?.license_plate,
+        event.attributes?.plate_text,
+        event.attributes?.number_plate,
+        event.attributes?.licensePlate,
+        event.result?.detections?.[0]?.object_identifier,
+        event.result?.detections?.[0]?.name,
+        event.searchable_text,
+      ];
+
+      for (const candidate of candidates) {
+        if (typeof candidate === 'string') {
+          const normalized = normalizePlate(candidate);
+          // Prefer a complete Indian-style plate token when searchable_text
+          // contains additional words around the plate.
+          const plateToken = candidate.match(/[A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{3,4}/i);
+          if (plateToken) return normalizePlate(plateToken[0]);
+          if (normalized) return normalized;
+        }
+      }
+
+      return '';
+    };
+
+    const eventMatchesPlate = (event: DetectionEventDto, search: string): boolean => {
+      if (!search) return true;
+
+      const searchableValues = [
+        event.object_identifier,
+        event.attributes?.plate_number,
+        event.attributes?.license_plate,
+        event.attributes?.plate_text,
+        event.attributes?.number_plate,
+        event.attributes?.licensePlate,
+        event.searchable_text,
+        event.result?.detections?.[0]?.object_identifier,
+        event.result?.detections?.[0]?.name,
+      ];
+
+      return searchableValues.some(
+        (value) => typeof value === 'string' && normalizePlate(value).includes(search),
+      ) || getPlateValue(event) === search;
     };
 
     const plateDistance = (a: string, b: string): number => {
@@ -325,7 +363,7 @@ export const GisTrackingPage = () => {
         }
 
         const exactMatches = search
-          ? allItems.filter((event) => getPlateValue(event) === search)
+          ? allItems.filter((event) => eventMatchesPlate(event, search))
           : allItems;
 
         // If OCR/event data contains a common character-order typo, do not
@@ -344,13 +382,14 @@ export const GisTrackingPage = () => {
 
           if (closest && closest.distance <= 2) {
             suggestion = closest.plate;
-            matchingItems = allItems.filter((event) => getPlateValue(event) === closest.plate);
+            matchingItems = allItems.filter((event) => getPlateValue(event) === closest.plate || eventMatchesPlate(event, closest.plate));
           }
         }
 
         if (!cancelled) {
           setPlateDetections(matchingItems);
           setPlateSuggestion(suggestion);
+          setSelectedPlateDetectionId(null);
         }
       } catch {
         if (!cancelled) setPlateDetections([]);
@@ -362,6 +401,19 @@ export const GisTrackingPage = () => {
     const debounce = window.setTimeout(() => { void loadPlateDetections(); }, 250);
     return () => { cancelled = true; window.clearTimeout(debounce); };
   }, [plateSearch, plateRefreshTick]);
+
+  useEffect(() => {
+    if (!selectedPlateDetectionId) return;
+    const selected = plateDetections.find((event) => event.event_id === selectedPlateDetectionId);
+    const map = mapRef.current;
+    if (!selected || !map) return;
+
+    const latitude = Number(selected.latitude);
+    const longitude = Number(selected.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+
+    map.setView([latitude, longitude], Math.max(map.getZoom(), 16), { animate: true });
+  }, [selectedPlateDetectionId, plateDetections]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setPlateRefreshTick((value) => value + 1), 5000);
@@ -422,12 +474,94 @@ export const GisTrackingPage = () => {
         ) : null}
       </section>
 
+      {plateSearch.trim() ? (
+        <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Detected locations</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {plateDetections.length} detection{plateDetections.length === 1 ? '' : 's'} for {plateSuggestion || plateSearch.toUpperCase()}
+              </p>
+            </div>
+          </div>
+
+          {plateDetections.length > 0 ? (
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              {plateDetections.map((event, index) => {
+                const latitude = Number(event.latitude);
+                const longitude = Number(event.longitude);
+                const plate =
+                  getPlateDisplayValue(event) || plateSuggestion || plateSearch.toUpperCase();
+                const selected = event.event_id === selectedPlateDetectionId;
+
+                return (
+                  <button
+                    key={event.event_id || index}
+                    type="button"
+                    onClick={() => setSelectedPlateDetectionId(event.event_id)}
+                    className={
+                      'flex w-full items-center gap-3 px-4 py-3 text-left transition ' +
+                      (selected ? 'bg-blue-50 ring-1 ring-inset ring-blue-200' : 'hover:bg-slate-50')
+                    }
+                  >
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-slate-900">{plate}</span>
+                      <span className="block text-xs text-slate-500">
+                        {event.occurred_at ? new Date(event.occurred_at).toLocaleString() : 'Unknown time'}
+                        {event.camera_name ? ' • ' + event.camera_name : ''}
+                      </span>
+                      <span className="block text-[11px] text-slate-400">
+                        GPS: {Number.isFinite(latitude) ? latitude.toFixed(6) : '—'}, {Number.isFinite(longitude) ? longitude.toFixed(6) : '—'}
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[11px] font-medium text-white">
+                      Show on map
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="px-4 py-8 text-center text-sm text-slate-500">
+              No detected locations found for {plateSearch.toUpperCase()}.
+            </div>
+          )}
+        </section>
+      ) : null}
+
       <p className="text-[11px] text-slate-400">
         Online map: &copy; OpenStreetMap contributors. Vehicle dots are created only
         from number-plate detections that contain latitude and longitude.
       </p>
     </div>
   );
+};
+
+const getPlateDisplayValue = (event: DetectionEventDto): string => {
+  const candidates = [
+    event.object_identifier,
+    event.attributes?.plate_number,
+    event.attributes?.license_plate,
+    event.attributes?.plate_text,
+    event.attributes?.number_plate,
+    event.attributes?.licensePlate,
+    event.result?.detections?.[0]?.object_identifier,
+    event.result?.detections?.[0]?.name,
+  ];
+
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) return value.trim().toUpperCase();
+  }
+
+  if (typeof event.searchable_text === 'string') {
+    const plateToken = event.searchable_text.match(/[A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{3,4}/i);
+    if (plateToken) return plateToken[0].toUpperCase();
+  }
+
+  return '';
 };
 
 const escapeHtml = (value: string): string =>
