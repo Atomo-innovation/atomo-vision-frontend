@@ -1364,6 +1364,10 @@ class DetectionWebSocketService {
     const keys = Array.from(
       new Set(
         [
+          // Every live detection feed also reaches the shared listener. The
+          // overlay then applies the canonical camera_id check, preventing
+          // camera A's bbox from ever being rendered on camera B.
+          '*',
           camera_id,
           normalizedId,
           topic,
