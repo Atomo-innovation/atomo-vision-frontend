@@ -271,7 +271,7 @@ interface TrackedBox {
 /** Responsive LERP factor (0.35 gives smooth 60fps tracking without lag) */
 const LERP_SPEED = 0.35;
 /** Time after last detection before a box is pruned (1.5 seconds) */
-const TRACK_EXPIRY_MS = 1500;
+const TRACK_EXPIRY_MS = 1800;
 /** Fade-out window (400ms) */
 const FADE_WINDOW_MS = 400;
 
@@ -795,7 +795,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           latestEventRef.current = event;
 
           const nowMs = Date.now();
-          const BUFFER_MS = 500;
+          const BUFFER_MS = 1500;
           const buffer = bufferedDetectionsRef.current;
 
           // Remove model detections that have not been refreshed recently.
