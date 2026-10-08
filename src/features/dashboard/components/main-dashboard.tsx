@@ -5,7 +5,6 @@ import { Camera, Car, ShieldAlert, Activity, AlertTriangle } from 'lucide-react'
 import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
 import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
-import { useFaceEvents } from '@/features/face-recognition/api/get-face-events';
 
 const DASHBOARD_REFRESH_MS = 3000;
 
@@ -20,6 +19,17 @@ const getLocalDayStart = (): string => {
 const getTodayNumberPlateCount = async (): Promise<number> => {
   const result = await getDetectionEvents({
     event_type: 'number_plate_detected',
+    created_from: getLocalDayStart(),
+    page: 1,
+    page_size: 1,
+  });
+
+  return Number.isFinite(result.total) ? result.total : 0;
+};
+
+const getTodayKnownFaceCount = async (): Promise<number> => {
+  const result = await getDetectionEvents({
+    event_type: 'face_recognized',
     created_from: getLocalDayStart(),
     page: 1,
     page_size: 1,
@@ -43,8 +53,6 @@ export const MainDashboard: React.FC = () => {
     refetchIntervalInBackground: false,
   });
 
-  const faceEventsQuery = useFaceEvents();
-
   const cameras = camerasQuery.data ?? [];
   const totalCameras = cameras.length;
   const onlineCameras = cameras.filter(
@@ -52,9 +60,14 @@ export const MainDashboard: React.FC = () => {
   ).length;
   const offlineCameras = Math.max(0, totalCameras - onlineCameras);
 
-  const knownFaceRecognizedCount = (faceEventsQuery.data ?? []).filter(
-    (event) => event.known === true,
-  ).length;
+  const knownFaceCountQuery = useQuery({
+    queryKey: ['dashboard', 'known-face-recognition-count'],
+    queryFn: getTodayKnownFaceCount,
+    refetchInterval: DASHBOARD_REFRESH_MS,
+    refetchIntervalInBackground: false,
+  });
+
+  const knownFaceRecognizedCount = knownFaceCountQuery.data ?? 0;
 
   const numberPlateDetectionCount = numberPlateCountQuery.data ?? 0;
 
