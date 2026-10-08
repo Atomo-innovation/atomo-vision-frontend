@@ -20,6 +20,7 @@ export const GisTrackingPage = () => {
   const [mapError, setMapError] = useState(false);
   const camerasQuery = useAdoptedCameras();
   const [plateDetections, setPlateDetections] = useState<DetectionEventDto[]>([]);
+  const [allPlateDetections, setAllPlateDetections] = useState<DetectionEventDto[]>([]);
   const [plateSearch, setPlateSearch] = useState('');
   const [plateSearchLoading, setPlateSearchLoading] = useState(false);
   const [plateRefreshTick, setPlateRefreshTick] = useState(0);
@@ -277,6 +278,40 @@ export const GisTrackingPage = () => {
   useEffect(() => {
     let cancelled = false;
 
+    const loadAllPlateDetections = async () => {
+      try {
+        const allItems: DetectionEventDto[] = [];
+        const pageSize = 100;
+        let page = 1;
+
+        while (page <= 50) {
+          const response = await getDetectionEvents({
+            event_type: 'number_plate_detected',
+            page,
+            page_size: pageSize,
+            sort_by: 'created_at',
+            sort_order: 'desc',
+          });
+
+          allItems.push(...response.items);
+          if (response.items.length < pageSize) break;
+          page += 1;
+        }
+
+        if (!cancelled) setAllPlateDetections(allItems);
+      } catch {
+        if (!cancelled) setAllPlateDetections([]);
+      }
+    };
+
+    void loadAllPlateDetections();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [plateRefreshTick]);
+
+  useEffect(() => {
     const normalizePlate = (value: unknown): string => {
       if (typeof value !== 'string') return '';
       return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -298,8 +333,6 @@ export const GisTrackingPage = () => {
       for (const candidate of candidates) {
         if (typeof candidate === 'string') {
           const normalized = normalizePlate(candidate);
-          // Prefer a complete Indian-style plate token when searchable_text
-          // contains additional words around the plate.
           const plateToken = candidate.match(/[A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{3,4}/i);
           if (plateToken) return normalizePlate(plateToken[0]);
           if (normalized) return normalized;
@@ -345,71 +378,43 @@ export const GisTrackingPage = () => {
       return prev[b.length];
     };
 
-    const loadPlateDetections = async () => {
-      const search = normalizePlate(plateSearch);
-      setPlateSearchLoading(Boolean(search));
+    const search = normalizePlate(plateSearch);
 
-      try {
-        const allItems: DetectionEventDto[] = [];
-        const pageSize = 100;
-        let page = 1;
+    if (!search) {
+      setPlateDetections(allPlateDetections);
+      setPlateSuggestion('');
+      setSelectedPlateDetectionId(null);
+      setPlateSearchLoading(false);
+      return;
+    }
 
-        // Use the normal detection-events endpoint because it carries the
-        // latitude/longitude fields needed to draw GIS markers. Filter the
-        // recognized plate locally after retrieving the GPS-bearing records.
-        while (page <= 50) {
-          const response = await getDetectionEvents({
-            event_type: 'number_plate_detected',
-            page,
-            page_size: pageSize,
-            sort_by: 'created_at',
-            sort_order: 'desc',
-          });
+    setPlateSearchLoading(allPlateDetections.length === 0);
 
-          allItems.push(...response.items);
-          if (response.items.length < pageSize) break;
-          page += 1;
-        }
+    const exactMatches = allPlateDetections.filter((event) => eventMatchesPlate(event, search));
+    let matchingItems = exactMatches;
+    let suggestion = '';
 
-        const exactMatches = search
-          ? allItems.filter((event) => eventMatchesPlate(event, search))
-          : allItems;
+    if (exactMatches.length === 0) {
+      const knownPlates = Array.from(
+        new Set(allPlateDetections.map(getPlateValue).filter(Boolean)),
+      );
+      const closest = knownPlates
+        .map((plate) => ({ plate, distance: plateDistance(search, plate) }))
+        .sort((a, b) => a.distance - b.distance)[0];
 
-        // If OCR/event data contains a common character-order typo, do not
-        // silently return an empty map. Find the closest stored plate and let
-        // the user choose it from the suggestion.
-        let matchingItems = exactMatches;
-        let suggestion = '';
-
-        if (search && exactMatches.length === 0) {
-          const knownPlates = Array.from(
-            new Set(allItems.map(getPlateValue).filter(Boolean)),
-          );
-          const closest = knownPlates
-            .map((plate) => ({ plate, distance: plateDistance(search, plate) }))
-            .sort((a, b) => a.distance - b.distance)[0];
-
-          if (closest && closest.distance <= 2) {
-            suggestion = closest.plate;
-            matchingItems = allItems.filter((event) => getPlateValue(event) === closest.plate || eventMatchesPlate(event, closest.plate));
-          }
-        }
-
-        if (!cancelled) {
-          setPlateDetections(matchingItems);
-          setPlateSuggestion(suggestion);
-          setSelectedPlateDetectionId(null);
-        }
-      } catch {
-        if (!cancelled) setPlateDetections([]);
-      } finally {
-        if (!cancelled) setPlateSearchLoading(false);
+      if (closest && closest.distance <= 2) {
+        suggestion = closest.plate;
+        matchingItems = allPlateDetections.filter(
+          (event) => getPlateValue(event) === closest.plate || eventMatchesPlate(event, closest.plate),
+        );
       }
-    };
+    }
 
-    const debounce = window.setTimeout(() => { void loadPlateDetections(); }, 250);
-    return () => { cancelled = true; window.clearTimeout(debounce); };
-  }, [plateSearch, plateRefreshTick]);
+    setPlateDetections(matchingItems);
+    setPlateSuggestion(suggestion);
+    setSelectedPlateDetectionId(null);
+    setPlateSearchLoading(false);
+  }, [plateSearch, allPlateDetections]);
 
   useEffect(() => {
     if (!selectedPlateDetectionId) return;
@@ -425,9 +430,8 @@ export const GisTrackingPage = () => {
   }, [selectedPlateDetectionId, plateDetections]);
 
   useEffect(() => {
-    // Keep the unfiltered GIS view live. Once a plate is being searched,
-    // freeze that result set so the markers/list do not blink or get replaced
-    // by the periodic background refresh.
+    // Refresh the source data only when no plate search is active.
+    // Searching itself is purely local filtering and never starts another API request.
     if (plateSearch.trim()) return;
 
     const timer = window.setInterval(() => setPlateRefreshTick((value) => value + 1), 5000);
