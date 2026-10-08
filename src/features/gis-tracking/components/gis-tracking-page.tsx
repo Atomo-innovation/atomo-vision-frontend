@@ -6,6 +6,8 @@ import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
+import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import type { DetectionEventDto } from '@/features/cameras/history/api/detection-types';
 
 const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
 const MAX_ZOOM = 19;
@@ -14,8 +16,10 @@ export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const cameraLayerRef = useRef<L.LayerGroup | null>(null);
+  const plateLayerRef = useRef<L.LayerGroup | null>(null);
   const [mapError, setMapError] = useState(false);
   const camerasQuery = useAdoptedCameras();
+  const [plateDetections, setPlateDetections] = useState<DetectionEventDto[]>([]);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -73,7 +77,9 @@ export const GisTrackingPage = () => {
       .addTo(map);
 
     const cameraLayer = L.layerGroup().addTo(map);
+    const plateLayer = L.layerGroup().addTo(map);
     cameraLayerRef.current = cameraLayer;
+    plateLayerRef.current = plateLayer;
 
     map.on('tileerror', () => setMapError(true));
     map.on('load', () => setMapError(false));
@@ -84,6 +90,7 @@ export const GisTrackingPage = () => {
       map.remove();
       mapRef.current = null;
       cameraLayerRef.current = null;
+      plateLayerRef.current = null;
     };
   }, []);
 
@@ -183,8 +190,40 @@ export const GisTrackingPage = () => {
         });
       }
     }
-  }, [camerasQuery.data]);
+  }, [camerasQuery.data, plateDetections]);
 
+    const plateLayer = plateLayerRef.current;
+    if (plateLayer) {
+      plateLayer.clearLayers();
+      for (const event of plateDetections) {
+        const latitude = Number(event.latitude);
+        const longitude = Number(event.longitude);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) continue;
+
+        const plateValue = event.object_identifier || event.attributes?.plate_number || event.result?.detections?.[0]?.object_identifier || event.result?.detections?.[0]?.plate_number;
+        const plate = typeof plateValue === 'string' && plateValue ? plateValue : 'Unknown';
+        const marker = L.circleMarker([latitude, longitude], { radius: 7, weight: 2, fillOpacity: 0.9 });
+        marker.bindPopup(
+          '<div style="min-width:180px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' + escapeHtml(plate) + '<br/>Time: ' + escapeHtml(event.occurred_at ? new Date(event.occurred_at).toLocaleString() : 'Unknown') + '<br/>Camera: ' + escapeHtml(event.camera_name || 'Unknown') + '</div>',
+        );
+        marker.addTo(plateLayer);
+      }
+    }
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadPlateDetections = async () => {
+      try {
+        const response = await getDetectionEvents({ event_type: 'number_plate_detected', page: 1, page_size: 100, sort_by: 'created_at', sort_order: 'desc' });
+        if (!cancelled) setPlateDetections(response.items);
+      } catch {
+        if (!cancelled) setPlateDetections([]);
+      }
+    };
+    void loadPlateDetections();
+    const timer = window.setInterval(loadPlateDetections, 5000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, []);
   return (
     <div className="flex h-full min-h-[calc(100vh-2rem)] flex-col gap-5 p-4 text-slate-900 sm:p-6 lg:p-8">
       <header>
@@ -193,7 +232,7 @@ export const GisTrackingPage = () => {
           <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          Worldwide online map centered on Gujarat with live camera locations.
+          Worldwide online map with camera locations and number-plate vehicle detections.
         </p>
       </header>
 
@@ -218,8 +257,8 @@ export const GisTrackingPage = () => {
       </section>
 
       <p className="text-[11px] text-slate-400">
-        Online map: &copy; OpenStreetMap contributors. Camera locations come
-        from the configured camera latitude and longitude.
+        Online map: &copy; OpenStreetMap contributors. Vehicle dots are created only
+        from number-plate detections that contain latitude and longitude.
       </p>
     </div>
   );
