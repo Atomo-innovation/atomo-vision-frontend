@@ -27,7 +27,7 @@ import { useLogout, useUser } from '@/lib/auth';
 const navItems = [
   {
     label: 'Dashboard',
-    to: paths.app.attendanceDashboard.getHref(),
+    to: paths.app.dashboard.getHref(),
     icon: <Home aria-hidden="true" />,
   },
   {
