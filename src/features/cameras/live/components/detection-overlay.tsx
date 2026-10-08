@@ -92,6 +92,24 @@ const CLASS_COLORS: Record<
     badgeBg: 'rgba(127, 29, 29, 0.92)',
     text: '#fecaca',
   },
+  number_plate: {
+    stroke: '#f59e0b',
+    fill: 'rgba(245, 158, 11, 0.14)',
+    badgeBg: 'rgba(120, 53, 15, 0.94)',
+    text: '#fef3c7',
+  },
+  license_plate: {
+    stroke: '#f59e0b',
+    fill: 'rgba(245, 158, 11, 0.14)',
+    badgeBg: 'rgba(120, 53, 15, 0.94)',
+    text: '#fef3c7',
+  },
+  plate: {
+    stroke: '#f59e0b',
+    fill: 'rgba(245, 158, 11, 0.14)',
+    badgeBg: 'rgba(120, 53, 15, 0.94)',
+    text: '#fef3c7',
+  },
   smoke: {
     stroke: '#f87171', // red-400
     fill: 'rgba(248, 113, 113, 0.12)',
@@ -126,7 +144,7 @@ const DEFAULT_COLOR = {
 };
 
 function getColorForClass(className: string) {
-  const normalized = className.toLowerCase().trim();
+  const normalized = className.toLowerCase().trim().replace(/[-\s]+/g, '_');
   if (CLASS_COLORS[normalized]) return CLASS_COLORS[normalized];
 
   for (const [key, color] of Object.entries(CLASS_COLORS)) {
