@@ -1385,15 +1385,11 @@ class DetectionWebSocketService {
         this.cameraStates.set(key, state);
       }
 
-      // Frame ordering check
-      if (
-        typeof frame.id === 'number' &&
-        state.lastFrameId >= 0 &&
-        frame.id < state.lastFrameId
-      ) {
-        continue;
-      }
-
+      // Do not globally reject an older frame for a camera.
+      // Different AI models publish independently (person, vehicle, plate,
+      // face, fire, etc.), so their frame counters can arrive out of order.
+      // Rejecting by one shared camera frame counter can silently discard a
+      // valid license-plate event behind a newer person/vehicle event.
       deliveredKeys = deliveredKeys ?? [];
       deliveredKeys.push(key);
 
