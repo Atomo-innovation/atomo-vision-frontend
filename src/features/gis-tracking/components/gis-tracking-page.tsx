@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import L from 'leaflet';
-import { MapPin, WifiOff } from 'lucide-react';
+import { MapPin, Search, WifiOff, X } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
-import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import { getDetectionEvents, searchDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import type { DetectionEventDto } from '@/features/cameras/history/api/detection-types';
 
 const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
@@ -20,6 +20,9 @@ export const GisTrackingPage = () => {
   const [mapError, setMapError] = useState(false);
   const camerasQuery = useAdoptedCameras();
   const [plateDetections, setPlateDetections] = useState<DetectionEventDto[]>([]);
+  const [plateSearch, setPlateSearch] = useState('');
+  const [plateSearchLoading, setPlateSearchLoading] = useState(false);
+  const [plateRefreshTick, setPlateRefreshTick] = useState(0);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -197,94 +200,78 @@ export const GisTrackingPage = () => {
     if (!plateLayer) return;
 
     plateLayer.clearLayers();
+    const bounds: L.LatLngExpression[] = [];
 
-    // Keep one current marker per distinct recognized plate. Historical
-    // events remain in the Events view, but the GIS map shows the latest
-    // location for each plate instead of stacking every frame/event.
-    const latestByPlate = new Map<string, DetectionEventDto>();
     for (const event of plateDetections) {
-      const value =
-        event.object_identifier ??
-        event.attributes?.plate_number ??
-        event.attributes?.license_plate ??
-        event.attributes?.plate_text ??
-        event.result?.detections?.[0]?.object_identifier;
-
-      const plate =
-        typeof value === 'string' ? value.trim().toUpperCase() : '';
-      if (!plate) continue;
-
-      const current = latestByPlate.get(plate);
-      if (
-        !current ||
-        new Date(event.occurred_at ?? 0).getTime() >
-          new Date(current.occurred_at ?? 0).getTime()
-      ) {
-        latestByPlate.set(plate, event);
-      }
-    }
-
-    for (const event of latestByPlate.values()) {
       const latitude = Number(event.latitude);
       const longitude = Number(event.longitude);
-      if (
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-      ) {
-        continue;
-      }
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) continue;
 
-      const value =
-        event.object_identifier ??
-        event.attributes?.plate_number ??
-        event.attributes?.license_plate ??
-        event.attributes?.plate_text ??
+      const value = event.object_identifier ?? event.attributes?.plate_number ??
+        event.attributes?.license_plate ?? event.attributes?.plate_text ??
         event.result?.detections?.[0]?.object_identifier;
-      const plate = typeof value === 'string' && value.trim()
-        ? value.trim().toUpperCase()
-        : 'Unknown';
+      const plate = typeof value === 'string' && value.trim() ? value.trim().toUpperCase() : 'Unknown';
+      bounds.push([latitude, longitude]);
 
       const marker = L.circleMarker([latitude, longitude], {
-        radius: 8,
-        color: '#1d4ed8',
-        fillColor: '#3b82f6',
-        weight: 2,
-        fillOpacity: 0.9,
+        radius: 8, color: '#1d4ed8', fillColor: '#3b82f6', weight: 2, fillOpacity: 0.9,
       });
       marker.bindPopup(
         '<div style="min-width:180px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' +
-          escapeHtml(plate) +
-          '<br/>Time: ' +
-          escapeHtml(
-            event.occurred_at
-              ? new Date(event.occurred_at).toLocaleString()
-              : 'Unknown',
-          ) +
-          '<br/>Camera: ' +
-          escapeHtml(event.camera_name || 'Unknown') +
-          '</div>',
+        escapeHtml(plate) + '<br/>Time: ' +
+        escapeHtml(event.occurred_at ? new Date(event.occurred_at).toLocaleString() : 'Unknown') +
+        '<br/>Camera: ' + escapeHtml(event.camera_name || 'Unknown') + '</div>',
       );
       marker.addTo(plateLayer);
     }
-  }, [plateDetections]);
+
+    const map = mapRef.current;
+    if (map && plateSearch.trim() && bounds.length > 0) {
+      map.fitBounds(L.latLngBounds(bounds), { padding: [60, 60], maxZoom: 16, animate: false });
+    }
+  }, [plateDetections, plateSearch]);
 
   useEffect(() => {
     let cancelled = false;
     const loadPlateDetections = async () => {
+      const search = plateSearch.trim().toUpperCase();
+      setPlateSearchLoading(Boolean(search));
       try {
-        const response = await getDetectionEvents({ event_type: 'number_plate_detected', page: 1, page_size: 100, sort_by: 'created_at', sort_order: 'desc' });
-        if (!cancelled) setPlateDetections(response.items);
+        const allItems: DetectionEventDto[] = [];
+        const pageSize = 100;
+        let page = 1;
+
+        while (page <= 50) {
+          const response = search
+            ? await searchDetectionEvents({ search, event_type: 'number_plate_detected', page, page_size: pageSize })
+            : await getDetectionEvents({
+                event_type: 'number_plate_detected', page, page_size: pageSize,
+                sort_by: 'created_at', sort_order: 'desc',
+              });
+          allItems.push(...response.items);
+          if (response.items.length < pageSize) break;
+          page += 1;
+        }
+
+        if (!cancelled) setPlateDetections(allItems);
       } catch {
         if (!cancelled) setPlateDetections([]);
+      } finally {
+        if (!cancelled) setPlateSearchLoading(false);
       }
     };
-    void loadPlateDetections();
-    const timer = window.setInterval(loadPlateDetections, 5000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+
+    const debounce = window.setTimeout(() => { void loadPlateDetections(); }, 300);
+    return () => { cancelled = true; window.clearTimeout(debounce); };
+  }, [plateSearch, plateRefreshTick]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setPlateRefreshTick((value) => value + 1), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return () => { cancelled = true; window.clearInterval(timer); };
   }, []);
   return (
     <div className="flex h-full min-h-[calc(100vh-2rem)] flex-col gap-5 p-4 text-slate-900 sm:p-6 lg:p-8">
@@ -299,6 +286,26 @@ export const GisTrackingPage = () => {
       </header>
 
       <section className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm">
+        <div className="absolute left-4 top-4 z-[1000] w-[min(420px,calc(100%-2rem))]">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur">
+            <Search className="size-4 shrink-0 text-slate-500" />
+            <input value={plateSearch} onChange={(event) => setPlateSearch(event.target.value)}
+              placeholder="Search number plate..." aria-label="Search number plate"
+              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400" />
+            {plateSearchLoading ? <span className="text-[11px] text-slate-400">Searching…</span> : null}
+            {plateSearch ? (
+              <button type="button" onClick={() => setPlateSearch('')} aria-label="Clear number plate search"
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="size-4" /></button>
+            ) : null}
+          </div>
+          {plateSearch && !plateSearchLoading ? (
+            <div className="mt-2 rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-600 shadow-md backdrop-blur">
+              {plateDetections.length > 0
+                ? plateDetections.length + ' detected location' + (plateDetections.length === 1 ? '' : 's') + ' found for ' + plateSearch.toUpperCase()
+                : 'No detected locations found for ' + plateSearch.toUpperCase()}
+            </div>
+          ) : null}
+        </div>
         <div ref={mapContainerRef} className="h-[620px] w-full" />
 
         {mapError ? (
