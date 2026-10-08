@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
-import { getDetectionEvents, searchDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import type { DetectionEventDto } from '@/features/cameras/history/api/detection-types';
 
 const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
@@ -81,6 +81,10 @@ export const GisTrackingPage = () => {
 
     const cameraLayer = L.layerGroup().addTo(map);
     const plateLayer = L.layerGroup().addTo(map);
+    // Keep plate detections above camera markers so blue locations are always visible.
+    map.createPane('plate-detections');
+    const platePane = map.getPane('plate-detections');
+    if (platePane) platePane.style.zIndex = '650';
     cameraLayerRef.current = cameraLayer;
     plateLayerRef.current = plateLayer;
 
@@ -215,7 +219,7 @@ export const GisTrackingPage = () => {
       bounds.push([latitude, longitude]);
 
       const marker = L.circleMarker([latitude, longitude], {
-        radius: 8, color: '#1d4ed8', fillColor: '#3b82f6', weight: 2, fillOpacity: 0.9,
+        radius: 9, color: '#1e3a8a', fillColor: '#2563eb', weight: 3, fillOpacity: 0.95, pane: 'plate-detections',
       });
       marker.bindPopup(
         '<div style="min-width:180px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' +
@@ -234,27 +238,53 @@ export const GisTrackingPage = () => {
 
   useEffect(() => {
     let cancelled = false;
+
+    const normalizePlate = (value: unknown): string => {
+      if (typeof value !== 'string') return '';
+      return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    };
+
+    const getPlateValue = (event: DetectionEventDto): string => {
+      const value =
+        event.object_identifier ??
+        event.attributes?.plate_number ??
+        event.attributes?.license_plate ??
+        event.attributes?.plate_text ??
+        event.result?.detections?.[0]?.object_identifier;
+      return normalizePlate(value);
+    };
+
     const loadPlateDetections = async () => {
-      const search = plateSearch.trim().toUpperCase();
+      const search = normalizePlate(plateSearch);
       setPlateSearchLoading(Boolean(search));
+
       try {
         const allItems: DetectionEventDto[] = [];
         const pageSize = 100;
         let page = 1;
 
+        // Use the normal detection-events endpoint because it carries the
+        // latitude/longitude fields needed to draw GIS markers. Filter the
+        // recognized plate locally after retrieving the GPS-bearing records.
         while (page <= 50) {
-          const response = search
-            ? await searchDetectionEvents({ search, event_type: 'number_plate_detected', page, page_size: pageSize })
-            : await getDetectionEvents({
-                event_type: 'number_plate_detected', page, page_size: pageSize,
-                sort_by: 'created_at', sort_order: 'desc',
-              });
+          const response = await getDetectionEvents({
+            event_type: 'number_plate_detected',
+            page,
+            page_size: pageSize,
+            sort_by: 'created_at',
+            sort_order: 'desc',
+          });
+
           allItems.push(...response.items);
           if (response.items.length < pageSize) break;
           page += 1;
         }
 
-        if (!cancelled) setPlateDetections(allItems);
+        const matchingItems = search
+          ? allItems.filter((event) => getPlateValue(event) === search)
+          : allItems;
+
+        if (!cancelled) setPlateDetections(matchingItems);
       } catch {
         if (!cancelled) setPlateDetections([]);
       } finally {
@@ -262,7 +292,7 @@ export const GisTrackingPage = () => {
       }
     };
 
-    const debounce = window.setTimeout(() => { void loadPlateDetections(); }, 300);
+    const debounce = window.setTimeout(() => { void loadPlateDetections(); }, 250);
     return () => { cancelled = true; window.clearTimeout(debounce); };
   }, [plateSearch, plateRefreshTick]);
 
@@ -284,7 +314,7 @@ export const GisTrackingPage = () => {
       </header>
 
       <section className="relative min-h-[620px] flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm">
-        <div className="absolute left-4 top-4 z-[1000] w-[min(420px,calc(100%-2rem))]">
+        <div className="absolute right-4 top-4 z-[1000] w-[min(420px,calc(100%-2rem))]">
           <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur">
             <Search className="size-4 shrink-0 text-slate-500" />
             <input value={plateSearch} onChange={(event) => setPlateSearch(event.target.value)}
