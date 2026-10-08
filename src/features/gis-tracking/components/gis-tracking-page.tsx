@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
-import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import { getDetectionEvent, getDetectionEvents, searchDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import type { DetectionEventDto } from '@/features/cameras/history/api/detection-types';
 
 const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
@@ -26,6 +26,7 @@ export const GisTrackingPage = () => {
   const [plateRefreshTick, setPlateRefreshTick] = useState(0);
   const [plateSuggestion, setPlateSuggestion] = useState('');
   const [selectedPlateDetectionId, setSelectedPlateDetectionId] = useState<string | null>(null);
+  const searchRequestIdRef = useRef(0);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -273,7 +274,7 @@ export const GisTrackingPage = () => {
     if (plateSearch.trim() && bounds.length > 0) {
       map.fitBounds(L.latLngBounds(bounds), { padding: [60, 60], maxZoom: 16, animate: false });
     }
-  }, [plateDetections, plateSearch]);
+  }, [plateDetections]);
 
   useEffect(() => {
     let cancelled = false;
@@ -312,73 +313,8 @@ export const GisTrackingPage = () => {
   }, [plateRefreshTick]);
 
   useEffect(() => {
-    const normalizePlate = (value: unknown): string => {
-      if (typeof value !== 'string') return '';
-      return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    };
-
-    const getPlateValue = (event: DetectionEventDto): string => {
-      const candidates: unknown[] = [
-        event.object_identifier,
-        event.attributes?.plate_number,
-        event.attributes?.license_plate,
-        event.attributes?.plate_text,
-        event.attributes?.number_plate,
-        event.attributes?.licensePlate,
-        event.result?.detections?.[0]?.object_identifier,
-        event.result?.detections?.[0]?.name,
-        event.searchable_text,
-      ];
-
-      for (const candidate of candidates) {
-        if (typeof candidate === 'string') {
-          const normalized = normalizePlate(candidate);
-          const plateToken = candidate.match(/[A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{3,4}/i);
-          if (plateToken) return normalizePlate(plateToken[0]);
-          if (normalized) return normalized;
-        }
-      }
-
-      return '';
-    };
-
-    const eventMatchesPlate = (event: DetectionEventDto, search: string): boolean => {
-      if (!search) return true;
-
-      const searchableValues = [
-        event.object_identifier,
-        event.attributes?.plate_number,
-        event.attributes?.license_plate,
-        event.attributes?.plate_text,
-        event.attributes?.number_plate,
-        event.attributes?.licensePlate,
-        event.searchable_text,
-        event.result?.detections?.[0]?.object_identifier,
-        event.result?.detections?.[0]?.name,
-      ];
-
-      return searchableValues.some(
-        (value) => typeof value === 'string' && normalizePlate(value).includes(search),
-      ) || getPlateValue(event) === search;
-    };
-
-    const plateDistance = (a: string, b: string): number => {
-      const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-      for (let i = 1; i <= a.length; i += 1) {
-        const current = [i];
-        for (let j = 1; j <= b.length; j += 1) {
-          current[j] = Math.min(
-            current[j - 1] + 1,
-            prev[j] + 1,
-            prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-          );
-        }
-        for (let j = 0; j <= b.length; j += 1) prev[j] = current[j];
-      }
-      return prev[b.length];
-    };
-
-    const search = normalizePlate(plateSearch);
+    const search = plateSearch.trim();
+    const requestId = ++searchRequestIdRef.current;
 
     if (!search) {
       setPlateDetections(allPlateDetections);
@@ -388,32 +324,64 @@ export const GisTrackingPage = () => {
       return;
     }
 
-    setPlateSearchLoading(allPlateDetections.length === 0);
+    setPlateSearchLoading(true);
 
-    const exactMatches = allPlateDetections.filter((event) => eventMatchesPlate(event, search));
-    let matchingItems = exactMatches;
-    let suggestion = '';
+    const timer = window.setTimeout(async () => {
+      try {
+        const searchItems: DetectionEventDto[] = [];
+        const pageSize = 100;
 
-    if (exactMatches.length === 0) {
-      const knownPlates = Array.from(
-        new Set(allPlateDetections.map(getPlateValue).filter(Boolean)),
-      );
-      const closest = knownPlates
-        .map((plate) => ({ plate, distance: plateDistance(search, plate) }))
-        .sort((a, b) => a.distance - b.distance)[0];
+        // Use the exact same backend search used by the Events page.
+        // This is the source of truth for plate matching.
+        for (let page = 1; page <= 50; page += 1) {
+          const response = await searchDetectionEvents({
+            search,
+            event_type: 'number_plate_detected',
+            page,
+            page_size: pageSize,
+          });
 
-      if (closest && closest.distance <= 2) {
-        suggestion = closest.plate;
-        matchingItems = allPlateDetections.filter(
-          (event) => getPlateValue(event) === closest.plate || eventMatchesPlate(event, closest.plate),
+          searchItems.push(...response.items);
+          if (response.items.length < pageSize) break;
+        }
+
+        if (requestId !== searchRequestIdRef.current) return;
+
+        // Search results identify the correct events, while the detail endpoint
+        // provides the GPS fields required by GIS. Keep search data as the base
+        // and let detail data fill/override GPS and other complete event fields.
+        const hydrated = await Promise.all(
+          searchItems.map(async (item) => {
+            if (!item.event_id) return item;
+            try {
+              const detail = await getDetectionEvent(item.event_id);
+              return { ...item, ...detail, event_id: item.event_id };
+            } catch {
+              return item;
+            }
+          }),
         );
-      }
-    }
 
-    setPlateDetections(matchingItems);
-    setPlateSuggestion(suggestion);
-    setSelectedPlateDetectionId(null);
-    setPlateSearchLoading(false);
+        if (requestId !== searchRequestIdRef.current) return;
+
+        const unique = Array.from(
+          new Map(hydrated.map((event) => [event.event_id, event])).values(),
+        );
+
+        setPlateDetections(unique);
+        setPlateSuggestion('');
+        setSelectedPlateDetectionId(null);
+        setPlateSearchLoading(false);
+      } catch {
+        if (requestId !== searchRequestIdRef.current) return;
+        setPlateDetections([]);
+        setPlateSuggestion('');
+        setSelectedPlateDetectionId(null);
+        setPlateSearchLoading(false);
+      }
+    }, 300);
+
+    return () => window.clearTimeout(timer);
   }, [plateSearch, allPlateDetections]);
 
   useEffect(() => {
