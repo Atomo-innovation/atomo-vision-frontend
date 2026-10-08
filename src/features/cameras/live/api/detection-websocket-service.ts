@@ -387,12 +387,6 @@ class DetectionWebSocketService {
 
         const payload = decoder.decode(payloadBytes);
 
-        console.log('[BBOX DEBUG][NATS MSG]', {
-          subject,
-          byteCount,
-          payloadPreview: payload.slice(0, 1200),
-        });
-
         this.natsBuffer = this.natsBuffer.slice(
           byteCount,
         );
@@ -1208,14 +1202,6 @@ class DetectionWebSocketService {
 
     const raw = rawData as any;
 
-    console.log('[BBOX DEBUG][RAW]', {
-      subject: msgSubject,
-      topic: rawData?.topic ?? msgObj?.topic,
-      camera_id: raw?.source?.camera?.camera_id ?? raw?.camera_id ?? raw?.cameraId,
-      frame_id: raw?.frame_id ?? raw?.frame?.id,
-      telemetry_count: Array.isArray(raw?.telemetry) ? raw.telemetry.length : 0,
-    });
-
     let rawDetections: any[] = [];
     if (Array.isArray(raw.telemetry)) {
       raw.telemetry.forEach((tel: any) => {
@@ -1382,17 +1368,6 @@ class DetectionWebSocketService {
         detections: normalizedDetections,
       };
 
-      console.log('[BBOX DEBUG][PARSED]', {
-        camera_id: event.camera_id,
-        frame_id: event.frame.id,
-        frame_size: [event.frame.width, event.frame.height],
-        detections: event.detections.map((d) => ({
-          class_name: d.class_name,
-          confidence: d.confidence,
-          bbox: d.bbox,
-        })),
-      });
-
       this.processDetectionEvent(event);
     }
   }
@@ -1455,13 +1430,6 @@ class DetectionWebSocketService {
         }, this.staleTimeoutMs);
       }
     }
-
-    console.log('[BBOX DEBUG][ROUTED]', {
-      camera_id,
-      normalized_camera_id: normalizedId,
-      delivered_keys: deliveredKeys,
-      detection_count: event.detections?.length ?? 0,
-    });
 
     if (deliveredKeys && deliveredKeys.length > 0) {
       this.notifyCameraListeners(deliveredKeys, event);
