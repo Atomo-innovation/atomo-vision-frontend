@@ -414,15 +414,14 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                       <td className="px-3 py-3 font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
                         {formatConfidence(event.confidence)}
                       </td>
-                      {/* <td className="px-3 py-2.5">
+                      <td className="px-3 py-2.5">
                         <DetectionEventMedia
                           eventId={event.event_id}
                           src={event.media_url}
                           alt={getObjectValue(event)}
                           className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
                         />
-
-                      </td> */}
+                      </td>
                     </tr>
                   );
                 })}
