@@ -207,6 +207,8 @@ export const GisTrackingPage = () => {
     plateLayer.clearLayers();
     const bounds: L.LatLngExpression[] = [];
 
+    const usedCoordinates = new Map<string, number>();
+
     for (const event of plateDetections) {
       const latitude = Number(event.latitude);
       const longitude = Number(event.longitude);
@@ -217,16 +219,41 @@ export const GisTrackingPage = () => {
         event.attributes?.license_plate ?? event.attributes?.plate_text ??
         event.result?.detections?.[0]?.object_identifier;
       const plate = typeof value === 'string' && value.trim() ? value.trim().toUpperCase() : 'Unknown';
-      bounds.push([latitude, longitude]);
 
-      const marker = L.circleMarker([latitude, longitude], {
-        radius: 9, color: '#1e3a8a', fillColor: '#2563eb', weight: 3, fillOpacity: 0.95, pane: 'plate-detections',
+      // Several detections from one camera normally carry the exact same
+      // camera GPS coordinate. Keep every detection, but fan out markers that
+      // would otherwise be painted directly on top of one another.
+      const coordinateKey = latitude.toFixed(7) + ':' + longitude.toFixed(7);
+      const overlapIndex = usedCoordinates.get(coordinateKey) ?? 0;
+      usedCoordinates.set(coordinateKey, overlapIndex + 1);
+
+      const ring = Math.floor(overlapIndex / 8) + 1;
+      const positionInRing = overlapIndex % 8;
+      const angle = (positionInRing * (Math.PI * 2 / 8)) + (ring % 2 ? Math.PI / 8 : 0);
+      const offsetMeters = overlapIndex === 0 ? 0 : 10 + ((ring - 1) * 8);
+      const latOffset = offsetMeters * Math.cos(angle) / 111320;
+      const metersPerLongitude = Math.max(Math.cos(latitude * Math.PI / 180) * 111320, 1);
+      const lngOffset = offsetMeters * Math.sin(angle) / metersPerLongitude;
+
+      const markerLatitude = latitude + latOffset;
+      const markerLongitude = longitude + lngOffset;
+      bounds.push([markerLatitude, markerLongitude]);
+
+      const marker = L.circleMarker([markerLatitude, markerLongitude], {
+        radius: 9,
+        color: '#1e3a8a',
+        fillColor: '#2563eb',
+        weight: 3,
+        fillOpacity: 0.95,
+        pane: 'plate-detections',
       });
+
       marker.bindPopup(
-        '<div style="min-width:180px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' +
+        '<div style="min-width:210px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' +
         escapeHtml(plate) + '<br/>Time: ' +
         escapeHtml(event.occurred_at ? new Date(event.occurred_at).toLocaleString() : 'Unknown') +
-        '<br/>Camera: ' + escapeHtml(event.camera_name || 'Unknown') + '</div>',
+        '<br/>Camera: ' + escapeHtml(event.camera_name || 'Unknown') +
+        '<br/>GPS: ' + latitude.toFixed(6) + ', ' + longitude.toFixed(6) + '</div>',
       );
       marker.addTo(plateLayer);
     }
