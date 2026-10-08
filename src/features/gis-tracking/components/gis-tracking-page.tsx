@@ -202,10 +202,14 @@ export const GisTrackingPage = () => {
   }, [camerasQuery.data]);
 
   useEffect(() => {
-    const plateLayer = plateLayerRef.current;
-    if (!plateLayer) return;
+    const currentPlateLayer = plateLayerRef.current;
+    const map = mapRef.current;
+    if (!currentPlateLayer || !map) return;
 
-    plateLayer.clearLayers();
+    // Build the complete marker layer first, then swap it into the map.
+    // Never clear the visible layer before the replacement is ready; doing so
+    // causes the search result to visibly blink.
+    const nextPlateLayer = L.layerGroup();
     const bounds: L.LatLngExpression[] = [];
 
     const usedCoordinates = new Map<string, number>();
@@ -256,11 +260,16 @@ export const GisTrackingPage = () => {
         '<br/>Camera: ' + escapeHtml(event.camera_name || 'Unknown') +
         '<br/>GPS: ' + latitude.toFixed(6) + ', ' + longitude.toFixed(6) + '</div>',
       );
-      marker.addTo(plateLayer);
+      marker.addTo(nextPlateLayer);
     }
 
-    const map = mapRef.current;
-    if (map && plateSearch.trim() && bounds.length > 0) {
+    // Swap the fully populated layer in one operation. The old layer stays
+    // visible until the new layer is ready.
+    currentPlateLayer.removeFrom(map);
+    nextPlateLayer.addTo(map);
+    plateLayerRef.current = nextPlateLayer;
+
+    if (plateSearch.trim() && bounds.length > 0) {
       map.fitBounds(L.latLngBounds(bounds), { padding: [60, 60], maxZoom: 16, animate: false });
     }
   }, [plateDetections, plateSearch]);
