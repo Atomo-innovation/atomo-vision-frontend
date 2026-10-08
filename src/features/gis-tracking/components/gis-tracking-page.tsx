@@ -23,6 +23,7 @@ export const GisTrackingPage = () => {
   const [plateSearch, setPlateSearch] = useState('');
   const [plateSearchLoading, setPlateSearchLoading] = useState(false);
   const [plateRefreshTick, setPlateRefreshTick] = useState(0);
+  const [plateSuggestion, setPlateSuggestion] = useState('');
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -254,6 +255,22 @@ export const GisTrackingPage = () => {
       return normalizePlate(value);
     };
 
+    const plateDistance = (a: string, b: string): number => {
+      const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i += 1) {
+        const current = [i];
+        for (let j = 1; j <= b.length; j += 1) {
+          current[j] = Math.min(
+            current[j - 1] + 1,
+            prev[j] + 1,
+            prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+          );
+        }
+        for (let j = 0; j <= b.length; j += 1) prev[j] = current[j];
+      }
+      return prev[b.length];
+    };
+
     const loadPlateDetections = async () => {
       const search = normalizePlate(plateSearch);
       setPlateSearchLoading(Boolean(search));
@@ -280,11 +297,34 @@ export const GisTrackingPage = () => {
           page += 1;
         }
 
-        const matchingItems = search
+        const exactMatches = search
           ? allItems.filter((event) => getPlateValue(event) === search)
           : allItems;
 
-        if (!cancelled) setPlateDetections(matchingItems);
+        // If OCR/event data contains a common character-order typo, do not
+        // silently return an empty map. Find the closest stored plate and let
+        // the user choose it from the suggestion.
+        let matchingItems = exactMatches;
+        let suggestion = '';
+
+        if (search && exactMatches.length === 0) {
+          const knownPlates = Array.from(
+            new Set(allItems.map(getPlateValue).filter(Boolean)),
+          );
+          const closest = knownPlates
+            .map((plate) => ({ plate, distance: plateDistance(search, plate) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+
+          if (closest && closest.distance <= 2) {
+            suggestion = closest.plate;
+            matchingItems = allItems.filter((event) => getPlateValue(event) === closest.plate);
+          }
+        }
+
+        if (!cancelled) {
+          setPlateDetections(matchingItems);
+          setPlateSuggestion(suggestion);
+        }
       } catch {
         if (!cancelled) setPlateDetections([]);
       } finally {
@@ -329,7 +369,9 @@ export const GisTrackingPage = () => {
           {plateSearch && !plateSearchLoading ? (
             <div className="mt-2 rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-600 shadow-md backdrop-blur">
               {plateDetections.length > 0
-                ? plateDetections.length + ' detected location' + (plateDetections.length === 1 ? '' : 's') + ' found for ' + plateSearch.toUpperCase()
+                ? plateSuggestion
+                  ? 'Showing ' + plateDetections.length + ' location' + (plateDetections.length === 1 ? '' : 's') + ' for ' + plateSuggestion + ' (closest match)'
+                  : plateDetections.length + ' detected location' + (plateDetections.length === 1 ? '' : 's') + ' found for ' + plateSearch.toUpperCase()
                 : 'No detected locations found for ' + plateSearch.toUpperCase()}
             </div>
           ) : null}
