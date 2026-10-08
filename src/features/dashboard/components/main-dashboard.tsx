@@ -17,9 +17,9 @@ const getLocalDayStart = (): string => {
   return `${year}-${month}-${day}T00:00:00`;
 };
 
-const getTodayVehicleCount = async (): Promise<number> => {
+const getTodayNumberPlateCount = async (): Promise<number> => {
   const result = await getDetectionEvents({
-    event_type: 'vehicle_detected',
+    event_type: 'number_plate_detected',
     created_from: getLocalDayStart(),
     page: 1,
     page_size: 1,
@@ -36,7 +36,7 @@ export const MainDashboard: React.FC = () => {
     },
   });
 
-  const vehicleCountQuery = useQuery({
+  const numberPlateCountQuery = useQuery({
     queryKey: ['dashboard', 'vehicle-detection-count'],
     queryFn: getTodayVehicleCount,
     refetchInterval: DASHBOARD_REFRESH_MS,
@@ -56,7 +56,7 @@ export const MainDashboard: React.FC = () => {
     (event) => event.known === true,
   ).length;
 
-  const vehicleDetectionCount = vehicleCountQuery.data ?? 0;
+  const numberPlateDetectionCount = vehicleCountQuery.data ?? 0;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -116,7 +116,7 @@ export const MainDashboard: React.FC = () => {
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-slate-900 dark:text-white">{vehicleDetectionCount}</span>
+            <span className="text-4xl font-extrabold text-slate-900 dark:text-white">{numberPlateDetectionCount}</span>
             <span className="text-sm font-medium text-slate-500">vehicles detected today</span>
           </div>
         </div>
