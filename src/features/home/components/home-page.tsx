@@ -17,7 +17,6 @@ import {
 } from '@/features/cameras/components/camera-ui-header';
 import { CameraUIRoomFilter } from '@/features/cameras/components/camera-ui-room-filter';
 import { SnapshotGalleryModal } from '@/features/cameras/components/snapshot-gallery-modal';
-import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
 import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-live-modal';
 import { CameraMatrixGrid } from '@/features/cameras/matrix/components/camera-matrix-grid';
 import { useRecentEvents } from '@/features/home/api/get-recent-events';
@@ -308,13 +307,6 @@ export const HomePage: React.FC = () => {
           />
         </section>
       )}
-
-      {/* ────────────────────────────────────────────────────────
-          4. Historical Detection Events (REST)
-          ──────────────────────────────────────────────────────── */}
-      <section aria-label="Detection Events">
-        <DetectionEventHistory />
-      </section>
 
       {/* ────────────────────────────────────────────────────────
           5. Dialogs, Modals, and Drawers
