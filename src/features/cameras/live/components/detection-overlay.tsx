@@ -770,12 +770,12 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     return (
       <div
         ref={containerRef}
-        className={`pointer-events-none absolute inset-0 size-full overflow-hidden ${className || ''}`}
+        className={`pointer-events-none absolute inset-0 z-[100] size-full overflow-hidden ${className || ''}`}
         aria-hidden="true"
       >
         <canvas
           ref={canvasRef}
-          className="pointer-events-none absolute inset-0 size-full"
+          className="pointer-events-none absolute inset-0 z-[101] block size-full"
         />
       </div>
     );
