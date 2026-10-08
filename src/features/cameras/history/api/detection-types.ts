@@ -71,8 +71,6 @@ export interface DetectionEventDto {
   bbox?: number[] | null;
   searchable_text?: string | null;
   attributes?: Record<string, unknown> | null;
-  latitude?: number | null;
-  longitude?: number | null;
   [key: string]: unknown;
 }
 
