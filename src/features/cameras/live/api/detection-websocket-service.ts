@@ -1188,6 +1188,28 @@ class DetectionWebSocketService {
 
     const raw = rawData as any;
 
+    const isFaceMessage =
+      String(raw.event_type || raw.event || raw.topic || msgObj.event_type || '')
+        .toLowerCase()
+        .includes('face') ||
+      String(raw.class_name || '').toLowerCase().includes('face') ||
+      (Array.isArray(raw.telemetry) &&
+        raw.telemetry.some((tel: any) =>
+          String(tel?.event_type || tel?.event || tel?.class_name || '')
+            .toLowerCase()
+            .includes('face'),
+        ));
+
+    if (isFaceMessage) {
+      console.log('[FACE BBOX][NATS]', {
+        topic: msgSubject,
+        event_type: raw.event_type || raw.event,
+        camera_id: raw.source?.camera?.camera_id || raw.camera_id || raw.cameraId,
+        frame_id: raw.frame_id || raw.frame?.id,
+        telemetry: raw.telemetry,
+      });
+    }
+
     let rawDetections: any[] = [];
     if (Array.isArray(raw.telemetry)) {
       raw.telemetry.forEach((tel: any) => {
@@ -1358,6 +1380,19 @@ class DetectionWebSocketService {
         detections: normalizedDetections,
       };
 
+      if (
+        normalizedDetections.some((det) =>
+          String(det.class_name).toLowerCase().includes('face'),
+        )
+      ) {
+        console.log('[FACE BBOX][PARSED]', {
+          camera_id: resolvedCameraId,
+          topic,
+          frame,
+          detections: normalizedDetections,
+        });
+      }
+
       this.processDetectionEvent(event);
     }
   }
@@ -1422,6 +1457,24 @@ class DetectionWebSocketService {
     }
 
     if (deliveredKeys && deliveredKeys.length > 0) {
+      if (
+        event.detections.some((det) =>
+          String(det.class_name).toLowerCase().includes('face'),
+        )
+      ) {
+        console.log('[FACE BBOX][ROUTED]', {
+          camera_id,
+          normalized_id: normalizedId,
+          delivered_keys: deliveredKeys,
+          listener_count: deliveredKeys.reduce(
+            (count, key) => count + (this.listeners.get(key)?.size || 0),
+            0,
+          ),
+          frame: event.frame,
+          detections: event.detections,
+        });
+      }
+
       this.notifyCameraListeners(deliveredKeys, event);
     }
   }
