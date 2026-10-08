@@ -101,6 +101,7 @@ const DetailBody: React.FC<{
                 alt={event.object_identifier || event.class_name || 'Detection event'}
                 className="mx-auto max-h-[60vh] w-full object-contain"
                 loading="eager"
+                bbox={event.bbox}
               />
             </div>
 
