@@ -271,8 +271,6 @@ export const GisTrackingPage = () => {
     return () => window.clearInterval(timer);
   }, []);
 
-  return () => { cancelled = true; window.clearInterval(timer); };
-  }, []);
   return (
     <div className="flex h-full min-h-[calc(100vh-2rem)] flex-col gap-5 p-4 text-slate-900 sm:p-6 lg:p-8">
       <header>
