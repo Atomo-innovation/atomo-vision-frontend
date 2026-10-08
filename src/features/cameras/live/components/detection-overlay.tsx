@@ -871,7 +871,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         <canvas
           ref={canvasRef}
           className="pointer-events-none absolute inset-0 block size-full"
-          style={{ opacity: 0, zIndex: 9998 }}
+          style={{ opacity: 1, zIndex: 10001 }}
         />
       </div>
     );
