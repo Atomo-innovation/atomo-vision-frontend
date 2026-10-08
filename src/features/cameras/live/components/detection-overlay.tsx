@@ -932,7 +932,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           }
 
           const bufferedEvent: DetectionEvent = {
-            ...event,
+            ...renderEvent,
             detections: buffer.map((entry) => entry.detection),
           };
 
@@ -952,7 +952,11 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
             setRenderEvent((current) =>
               current
-                ? { ...current, detections: buffer.map((entry) => entry.detection) }
+                ? {
+                    ...current,
+                    frame: renderEvent.frame,
+                    detections: buffer.map((entry) => entry.detection),
+                  }
                 : current,
             );
             bufferExpiryTimerRef.current = null;
