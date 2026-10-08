@@ -38,7 +38,7 @@ export const MainDashboard: React.FC = () => {
 
   const numberPlateCountQuery = useQuery({
     queryKey: ['dashboard', 'vehicle-detection-count'],
-    queryFn: getTodayVehicleCount,
+    queryFn: getTodayNumberPlateCount,
     refetchInterval: DASHBOARD_REFRESH_MS,
     refetchIntervalInBackground: false,
   });
@@ -56,7 +56,7 @@ export const MainDashboard: React.FC = () => {
     (event) => event.known === true,
   ).length;
 
-  const numberPlateDetectionCount = vehicleCountQuery.data ?? 0;
+  const numberPlateDetectionCount = numberPlateCountQuery.data ?? 0;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
