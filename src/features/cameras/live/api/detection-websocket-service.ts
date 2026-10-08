@@ -1284,22 +1284,30 @@ class DetectionWebSocketService {
           width:
             typeof raw.width === 'number'
               ? raw.width
-              : typeof msgObj.width === 'number'
-                ? msgObj.width
-                : 1920,
+              : typeof raw.media?.width === 'number'
+                ? raw.media.width
+                : typeof msgObj.width === 'number'
+                  ? msgObj.width
+                  : 1920,
           height:
             typeof raw.height === 'number'
               ? raw.height
-              : typeof msgObj.height === 'number'
-                ? msgObj.height
-                : 1080,
+              : typeof raw.media?.height === 'number'
+                ? raw.media.height
+                : typeof msgObj.height === 'number'
+                  ? msgObj.height
+                  : 1080,
         };
       }
 
       const normalizedDetections: Detection[] = rawDetections.map(
         (det: any, idx: number) => {
           const bbox = parseBoundingBox(
-            det?.bbox || det?.box || det,
+            det?.bbox ||
+              det?.box ||
+              det?.value?.bbox ||
+              det?.value?.box ||
+              det,
             frame.width,
             frame.height,
           );
