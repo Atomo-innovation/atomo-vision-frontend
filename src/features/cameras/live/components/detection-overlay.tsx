@@ -805,75 +805,62 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         String(renderEvent.camera_id).trim().toLowerCase() ===
           String(canonicalCameraId).trim().toLowerCase() &&
         renderEvent.frame.width > 0 &&
-        renderEvent.frame.height > 0 ? (
-          <svg
-            className="pointer-events-none absolute inset-0 block size-full"
-            style={{ zIndex: 10000 }}
-            viewBox={`0 0 ${renderEvent.frame.width} ${renderEvent.frame.height}`}
-            preserveAspectRatio="xMidYMid meet"
-          >
-            {renderEvent.detections
+        renderEvent.frame.height > 0
+          ? renderEvent.detections
               .filter(
                 (det) =>
+                  Number.isFinite(det.bbox.x1) &&
+                  Number.isFinite(det.bbox.y1) &&
+                  Number.isFinite(det.bbox.x2) &&
+                  Number.isFinite(det.bbox.y2) &&
                   det.bbox.x2 > det.bbox.x1 &&
                   det.bbox.y2 > det.bbox.y1,
               )
               .map((det, index) => {
                 const colors = getColorForClass(det.class_name);
+                const frameWidth = renderEvent.frame.width;
+                const frameHeight = renderEvent.frame.height;
                 const x = Math.min(det.bbox.x1, det.bbox.x2);
                 const y = Math.min(det.bbox.y1, det.bbox.y2);
                 const width = Math.abs(det.bbox.x2 - det.bbox.x1);
                 const height = Math.abs(det.bbox.y2 - det.bbox.y1);
-                const confidencePct = Math.round(
-                  normalizeConfidence(det.confidence) * 100,
-                );
 
                 return (
-                  <g key={`${renderEvent.frame.id}-${index}`}>
-                    <rect
-                      x={x}
-                      y={y}
-                      width={width}
-                      height={height}
-                      fill={colors.fill}
-                      stroke={colors.stroke}
-                      strokeWidth={3}
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <rect
-                      x={x}
-                      y={Math.max(0, y - 22)}
-                      width={Math.max(
-                        70,
-                        det.class_name.length * 7 + 42,
-                      )}
-                      height={20}
-                      rx={3}
-                      fill={colors.badgeBg}
-                    />
-                    <text
-                      x={x + 6}
-                      y={Math.max(14, y - 7)}
-                      fill={colors.text}
-                      fontSize={11}
-                      fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
-                      fontWeight="700"
-                    >
-                      {`${det.class_name} ${confidencePct}%`}
-                    </text>
-                  </g>
+                  <div
+                    key={`${renderEvent.frame.id}-${det.class_name}-${index}`}
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: `${(x / frameWidth) * 100}%`,
+                      top: `${(y / frameHeight) * 100}%`,
+                      width: `${(width / frameWidth) * 100}%`,
+                      height: `${(height / frameHeight) * 100}%`,
+                      border: `3px solid ${colors.stroke}`,
+                      background: colors.fill,
+                      boxSizing: 'border-box',
+                      zIndex: 10002,
+                    }}
+                  >
+                    {showLabels ? (
+                      <span
+                        className="absolute left-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[11px] font-bold"
+                        style={{
+                          top: '-22px',
+                          background: colors.badgeBg,
+                          color: colors.text,
+                          border: `1px solid ${colors.stroke}`,
+                        }}
+                      >
+                        {`${det.class_name} ${Math.round(
+                          normalizeConfidence(det.confidence) * 100,
+                        )}%`}
+                      </span>
+                    ) : null}
+                  </div>
                 );
-              })}
-          </svg>
-        ) : null}
-
-        {/* Canvas retained for the existing smoothing/tracking HUD path. */}
-        <canvas
-          ref={canvasRef}
-          className="pointer-events-none absolute inset-0 block size-full"
-          style={{ opacity: 1, zIndex: 10001 }}
-        />
+              })
+          : null}
       </div>
+    
     );
   },
 );
