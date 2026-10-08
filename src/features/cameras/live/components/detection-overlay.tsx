@@ -792,22 +792,10 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             return;
           }
 
-          console.log('[BBOX DEBUG][OVERLAY RECEIVED]', {
-            expected_camera_id: canonicalCameraId,
-            received_camera_id: event.camera_id,
-            frame_id: event.frame?.id,
-            detection_count: event.detections?.length ?? 0,
-            detections: event.detections?.map((d) => ({
-              class_name: d.class_name,
-              confidence: d.confidence,
-              bbox: d.bbox,
-            })),
-          });
-
           latestEventRef.current = event;
 
           const nowMs = Date.now();
-          const BUFFER_MS = 1500;
+          const BUFFER_MS = 500;
           const buffer = bufferedDetectionsRef.current;
 
           // Remove model detections that have not been refreshed recently.
@@ -867,17 +855,6 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             detections: buffer.map((entry) => entry.detection),
           };
 
-          console.log('[BBOX DEBUG][OVERLAY BUFFER]', {
-            camera_id: bufferedEvent.camera_id,
-            frame_id: bufferedEvent.frame?.id,
-            detection_count: bufferedEvent.detections?.length ?? 0,
-            detections: bufferedEvent.detections?.map((d) => ({
-              class_name: d.class_name,
-              confidence: d.confidence,
-              bbox: d.bbox,
-            })),
-          });
-
           setRenderEvent(bufferedEvent);
           scheduleDraw();
 
@@ -918,17 +895,6 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         style={{ zIndex: 9999 }}
         aria-hidden="true"
       >
-        {console.log('[BBOX DEBUG][RENDER]', {
-          expected_camera_id: canonicalCameraId,
-          render_camera_id: renderEvent?.camera_id,
-          frame: renderEvent?.frame,
-          detection_count: renderEvent?.detections?.length ?? 0,
-          detections: renderEvent?.detections?.map((d) => ({
-            class_name: d.class_name,
-            confidence: d.confidence,
-            bbox: d.bbox,
-          })),
-        }) || null}
         {renderEvent &&
         String(renderEvent.camera_id).trim().toLowerCase() ===
           String(canonicalCameraId).trim().toLowerCase() &&
