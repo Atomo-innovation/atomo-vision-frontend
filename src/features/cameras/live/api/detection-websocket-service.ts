@@ -1197,9 +1197,13 @@ class DetectionWebSocketService {
           ? tel.detections
           : Array.isArray(tel.detection)
             ? tel.detection
-            : Array.isArray(tel.value?.detections)
-              ? tel.value.detections
-              : [];
+            : tel.detection && typeof tel.detection === 'object'
+              ? [tel.detection]
+              : Array.isArray(tel.value?.detections)
+                ? tel.value.detections
+                : tel.value?.detection && typeof tel.value.detection === 'object'
+                  ? [tel.value.detection]
+                  : [];
 
         objects.forEach((det: any) => {
           if (!det || typeof det !== 'object') return;
