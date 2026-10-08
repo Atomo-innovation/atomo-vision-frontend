@@ -190,25 +190,85 @@ export const GisTrackingPage = () => {
         });
       }
     }
-  }, [camerasQuery.data, plateDetections]);
+  }, [camerasQuery.data]);
 
+  useEffect(() => {
     const plateLayer = plateLayerRef.current;
-    if (plateLayer) {
-      plateLayer.clearLayers();
-      for (const event of plateDetections) {
-        const latitude = Number(event.latitude);
-        const longitude = Number(event.longitude);
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) continue;
+    if (!plateLayer) return;
 
-        const plateValue = event.object_identifier || event.attributes?.plate_number || event.result?.detections?.[0]?.object_identifier || event.result?.detections?.[0]?.plate_number;
-        const plate = typeof plateValue === 'string' && plateValue ? plateValue : 'Unknown';
-        const marker = L.circleMarker([latitude, longitude], { radius: 7, weight: 2, fillOpacity: 0.9 });
-        marker.bindPopup(
-          '<div style="min-width:180px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' + escapeHtml(plate) + '<br/>Time: ' + escapeHtml(event.occurred_at ? new Date(event.occurred_at).toLocaleString() : 'Unknown') + '<br/>Camera: ' + escapeHtml(event.camera_name || 'Unknown') + '</div>',
-        );
-        marker.addTo(plateLayer);
+    plateLayer.clearLayers();
+
+    // Keep one current marker per distinct recognized plate. Historical
+    // events remain in the Events view, but the GIS map shows the latest
+    // location for each plate instead of stacking every frame/event.
+    const latestByPlate = new Map<string, DetectionEventDto>();
+    for (const event of plateDetections) {
+      const value =
+        event.object_identifier ??
+        event.attributes?.plate_number ??
+        event.attributes?.license_plate ??
+        event.attributes?.plate_text ??
+        event.result?.detections?.[0]?.object_identifier;
+
+      const plate =
+        typeof value === 'string' ? value.trim().toUpperCase() : '';
+      if (!plate) continue;
+
+      const current = latestByPlate.get(plate);
+      if (
+        !current ||
+        new Date(event.occurred_at ?? 0).getTime() >
+          new Date(current.occurred_at ?? 0).getTime()
+      ) {
+        latestByPlate.set(plate, event);
       }
     }
+
+    for (const event of latestByPlate.values()) {
+      const latitude = Number(event.latitude);
+      const longitude = Number(event.longitude);
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        continue;
+      }
+
+      const value =
+        event.object_identifier ??
+        event.attributes?.plate_number ??
+        event.attributes?.license_plate ??
+        event.attributes?.plate_text ??
+        event.result?.detections?.[0]?.object_identifier;
+      const plate = typeof value === 'string' && value.trim()
+        ? value.trim().toUpperCase()
+        : 'Unknown';
+
+      const marker = L.circleMarker([latitude, longitude], {
+        radius: 8,
+        weight: 2,
+        fillOpacity: 0.9,
+      });
+      marker.bindPopup(
+        '<div style="min-width:180px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' +
+          escapeHtml(plate) +
+          '<br/>Time: ' +
+          escapeHtml(
+            event.occurred_at
+              ? new Date(event.occurred_at).toLocaleString()
+              : 'Unknown',
+          ) +
+          '<br/>Camera: ' +
+          escapeHtml(event.camera_name || 'Unknown') +
+          '</div>',
+      );
+      marker.addTo(plateLayer);
+    }
+  }, [plateDetections]);
 
   useEffect(() => {
     let cancelled = false;
