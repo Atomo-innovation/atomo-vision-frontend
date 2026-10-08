@@ -681,6 +681,22 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       }
     }, []);
 
+    // Live bbox rendering is strictly camera-scoped.
+    // The master payload carries source.camera.camera_id and every overlay
+    // must consume only events with that exact canonical camera ID.
+    // Do NOT use camera names, RTSP URLs, stream names, or aliases here:
+    // those can collide between multiple live players.
+    const canonicalCameraId = useMemo(() => {
+      const ids = Array.isArray(cameraId)
+        ? cameraId
+        : cameraId
+          ? [cameraId]
+          : [];
+      return ids.map(String).find((id) => id.trim().length > 0) || '';
+    }, [cameraId]);
+
+    const subscriptionKey = canonicalCameraId;
+
     // Prop update listener for explicit detectionEvent
     useEffect(() => {
       const event = detectionEvent ?? null;
@@ -729,22 +745,6 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         }
       };
     }, [scheduleDraw]);
-
-    // Live bbox rendering is strictly camera-scoped.
-    // The master payload carries source.camera.camera_id and every overlay
-    // must consume only events with that exact canonical camera ID.
-    // Do NOT use camera names, RTSP URLs, stream names, or aliases here:
-    // those can collide between multiple live players.
-    const canonicalCameraId = useMemo(() => {
-      const ids = Array.isArray(cameraId)
-        ? cameraId
-        : cameraId
-          ? [cameraId]
-          : [];
-      return ids.map(String).find((id) => id.trim().length > 0) || '';
-    }, [cameraId]);
-
-    const subscriptionKey = canonicalCameraId;
 
     // Direct WebSocket subscription to completely isolate canvas draws from parent re-renders
     useEffect(() => {
