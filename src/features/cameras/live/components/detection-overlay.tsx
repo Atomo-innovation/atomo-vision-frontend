@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { detectionWebSocketService } from '../api/detection-websocket-service';
 import type { DetectionEvent } from '../types/detection-types';
@@ -296,6 +296,12 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
     // Latest detection event held in ref for 60fps rAF rendering without React state updates
     const latestEventRef = useRef<DetectionEvent | null>(
+      detectionEvent ?? null,
+    );
+    // SVG is the authoritative visual overlay. Its viewBox uses the exact
+    // master frame coordinate space, so 1280x720 bboxes map 1:1 through
+    // object-contain without depending on WebRTC's intrinsic resolution.
+    const [renderEvent, setRenderEvent] = useState<DetectionEvent | null>(
       detectionEvent ?? null,
     );
     const lastProcessedEventRef = useRef<DetectionEvent | null>(null);
@@ -678,9 +684,14 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
     // Prop update listener for explicit detectionEvent
     useEffect(() => {
-      latestEventRef.current = detectionEvent ?? null;
+      const event = detectionEvent ?? null;
+      if (event && canonicalCameraId && event.camera_id !== canonicalCameraId) {
+        return;
+      }
+      latestEventRef.current = event;
+      setRenderEvent(event);
       scheduleDraw();
-    }, [detectionEvent, scheduleDraw]);
+    }, [detectionEvent, canonicalCameraId, scheduleDraw]);
 
     // Single-instance ResizeObserver attached once to eliminate observer recreation thrashing
     useEffect(() => {
@@ -762,6 +773,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           }
 
           latestEventRef.current = event;
+          setRenderEvent(event);
           scheduleDraw();
         },
       );
@@ -782,16 +794,77 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         style={{ zIndex: 9999 }}
         aria-hidden="true"
       >
+        {renderEvent &&
+        renderEvent.camera_id === canonicalCameraId &&
+        renderEvent.frame.width > 0 &&
+        renderEvent.frame.height > 0 ? (
+          <svg
+            className="pointer-events-none absolute inset-0 block size-full"
+            style={{ zIndex: 10000 }}
+            viewBox={`0 0 ${renderEvent.frame.width} ${renderEvent.frame.height}`}
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {renderEvent.detections
+              .filter(
+                (det) =>
+                  normalizeConfidence(det.confidence) >= minConfidence &&
+                  det.bbox.x2 > det.bbox.x1 &&
+                  det.bbox.y2 > det.bbox.y1,
+              )
+              .map((det, index) => {
+                const colors = getColorForClass(det.class_name);
+                const x = Math.min(det.bbox.x1, det.bbox.x2);
+                const y = Math.min(det.bbox.y1, det.bbox.y2);
+                const width = Math.abs(det.bbox.x2 - det.bbox.x1);
+                const height = Math.abs(det.bbox.y2 - det.bbox.y1);
+                const confidencePct = Math.round(
+                  normalizeConfidence(det.confidence) * 100,
+                );
+
+                return (
+                  <g key={`${renderEvent.frame.id}-${index}`}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={width}
+                      height={height}
+                      fill={colors.fill}
+                      stroke={colors.stroke}
+                      strokeWidth={3}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <rect
+                      x={x}
+                      y={Math.max(0, y - 22)}
+                      width={Math.max(
+                        70,
+                        det.class_name.length * 7 + 42,
+                      )}
+                      height={20}
+                      rx={3}
+                      fill={colors.badgeBg}
+                    />
+                    <text
+                      x={x + 6}
+                      y={Math.max(14, y - 7)}
+                      fill={colors.text}
+                      fontSize={11}
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+                      fontWeight="700"
+                    >
+                      {`${det.class_name} ${confidencePct}%`}
+                    </text>
+                  </g>
+                );
+              })}
+          </svg>
+        ) : null}
+
+        {/* Canvas retained for the existing smoothing/tracking HUD path. */}
         <canvas
           ref={canvasRef}
-          className="pointer-events-none absolute block"
-          style={{
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            position: 'absolute',
-            zIndex: 10000,
-          }}
+          className="pointer-events-none absolute inset-0 block size-full"
+          style={{ opacity: 0, zIndex: 9998 }}
         />
       </div>
     );
