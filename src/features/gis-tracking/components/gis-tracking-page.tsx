@@ -416,9 +416,14 @@ export const GisTrackingPage = () => {
   }, [selectedPlateDetectionId, plateDetections]);
 
   useEffect(() => {
+    // Keep the unfiltered GIS view live. Once a plate is being searched,
+    // freeze that result set so the markers/list do not blink or get replaced
+    // by the periodic background refresh.
+    if (plateSearch.trim()) return;
+
     const timer = window.setInterval(() => setPlateRefreshTick((value) => value + 1), 5000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [plateSearch]);
 
   return (
     <div className="flex h-full min-h-[calc(100vh-2rem)] flex-col gap-5 p-4 text-slate-900 sm:p-6 lg:p-8">
