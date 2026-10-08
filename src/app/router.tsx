@@ -64,7 +64,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
           children: [
             {
               index: true,
-              element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
+              element: <Navigate to={paths.app.dashboard.getHref()} replace />,
             },
             {
               path: paths.app.home.path,
@@ -118,6 +118,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
               lazy: () => import('./routes/app/incidents').then(convert(queryClient)),
             },
             {
+              path: paths.app.dashboard.path,
+              lazy: () => import('./routes/app/dashboard').then(convert(queryClient)),
+            },
+            {
               path: 'attendance',
               element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
             },
@@ -129,7 +133,7 @@ export const createAppRouter = (queryClient: QueryClient) =>
         },
         {
           path: '*',
-          element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
+          element: <Navigate to={paths.app.dashboard.getHref()} replace />,
         },
       ],
     },
