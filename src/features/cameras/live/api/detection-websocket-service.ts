@@ -63,6 +63,16 @@ export function parseBoundingBox(
   const sourceW = frameWidth > 0 ? frameWidth : 1920;
   const sourceH = frameHeight > 0 ? frameHeight : 1080;
 
+  // Some producers serialize bbox as a JSON string. Parse it before
+  // handling the supported array/object representations below.
+  if (typeof rawBbox === 'string') {
+    try {
+      return parseBoundingBox(JSON.parse(rawBbox), sourceW, sourceH);
+    } catch {
+      return { x1: 0, y1: 0, x2: 0, y2: 0 };
+    }
+  }
+
   // 1. Array format [x1, y1, x2, y2] or [xmin, ymin, xmax, ymax]
   if (Array.isArray(rawBbox) && rawBbox.length >= 4) {
     const b0 =
@@ -99,6 +109,12 @@ export function parseBoundingBox(
 
   if (typeof rawBbox === 'object') {
     const obj = rawBbox as Record<string, unknown>;
+
+    // Also accept common detector names such as xyxy and left/top/right/bottom.
+    const xyxy = obj.xyxy;
+    if (Array.isArray(xyxy) && xyxy.length >= 4) {
+      return parseBoundingBox(xyxy, sourceW, sourceH);
+    }
 
     // 2. { x_min, y_min, x_max, y_max } or { xmin, ymin, xmax, ymax }
     const xmin =
@@ -148,15 +164,19 @@ export function parseBoundingBox(
     const x1 =
       typeof obj.x1 === 'number'
         ? obj.x1
-        : typeof obj.x === 'number'
-          ? obj.x
-          : 0;
+        : typeof obj.left === 'number'
+          ? obj.left
+          : typeof obj.x === 'number'
+            ? obj.x
+            : 0;
     const y1 =
       typeof obj.y1 === 'number'
         ? obj.y1
-        : typeof obj.y === 'number'
-          ? obj.y
-          : 0;
+        : typeof obj.top === 'number'
+          ? obj.top
+          : typeof obj.y === 'number'
+            ? obj.y
+            : 0;
     const w =
       typeof obj.w === 'number'
         ? obj.w
@@ -170,9 +190,21 @@ export function parseBoundingBox(
           ? obj.height
           : undefined;
     const x2 =
-      typeof obj.x2 === 'number' ? obj.x2 : w !== undefined ? x1 + w : x1;
+      typeof obj.x2 === 'number'
+        ? obj.x2
+        : typeof obj.right === 'number'
+          ? obj.right
+          : w !== undefined
+            ? x1 + w
+            : x1;
     const y2 =
-      typeof obj.y2 === 'number' ? obj.y2 : h !== undefined ? y1 + h : y1;
+      typeof obj.y2 === 'number'
+        ? obj.y2
+        : typeof obj.bottom === 'number'
+          ? obj.bottom
+          : h !== undefined
+            ? y1 + h
+            : y1;
 
     return { x1, y1, x2, y2 };
   }
