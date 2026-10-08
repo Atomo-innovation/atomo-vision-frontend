@@ -700,7 +700,12 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     // Prop update listener for explicit detectionEvent
     useEffect(() => {
       const event = detectionEvent ?? null;
-      if (event && canonicalCameraId && event.camera_id !== canonicalCameraId) {
+      if (
+        event &&
+        canonicalCameraId &&
+        String(event.camera_id).trim().toLowerCase() !==
+          String(canonicalCameraId).trim().toLowerCase()
+      ) {
         return;
       }
       latestEventRef.current = event;
@@ -767,7 +772,10 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         canonicalCameraId,
         (event) => {
           // Absolute camera isolation: never draw another camera's event.
-          if (event.camera_id !== canonicalCameraId) {
+          if (
+            String(event.camera_id).trim().toLowerCase() !==
+            String(canonicalCameraId).trim().toLowerCase()
+          ) {
             return;
           }
 
@@ -794,7 +802,8 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
         aria-hidden="true"
       >
         {renderEvent &&
-        renderEvent.camera_id === canonicalCameraId &&
+        String(renderEvent.camera_id).trim().toLowerCase() ===
+          String(canonicalCameraId).trim().toLowerCase() &&
         renderEvent.frame.width > 0 &&
         renderEvent.frame.height > 0 ? (
           <svg
@@ -806,7 +815,6 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             {renderEvent.detections
               .filter(
                 (det) =>
-                  normalizeConfidence(det.confidence) >= minConfidence &&
                   det.bbox.x2 > det.bbox.x1 &&
                   det.bbox.y2 > det.bbox.y1,
               )
