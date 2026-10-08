@@ -720,29 +720,27 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       };
     }, [scheduleDraw]);
 
-    const allIds = useMemo(() => {
-      const rawIds = Array.isArray(cameraId)
+    // Live bbox rendering is strictly camera-scoped.
+    // The master payload carries source.camera.camera_id and every overlay
+    // must consume only events with that exact canonical camera ID.
+    // Do NOT use camera names, RTSP URLs, stream names, or aliases here:
+    // those can collide between multiple live players.
+    const canonicalCameraId = useMemo(() => {
+      const ids = Array.isArray(cameraId)
         ? cameraId
         : cameraId
           ? [cameraId]
           : [];
-      const rawAliases = Array.isArray(listenAliases)
-        ? listenAliases
-        : listenAliases
-          ? [listenAliases]
-          : [];
-      return Array.from(new Set([...rawIds, ...rawAliases].filter(Boolean)));
-    }, [cameraId, listenAliases]);
+      return ids.map(String).find((id) => id.trim().length > 0) || '';
+    }, [cameraId]);
 
-    const subscriptionKey = useMemo(
-      () => allIds.slice().sort().join('|'),
-      [allIds],
-    );
+    const subscriptionKey = canonicalCameraId;
 
     // Direct WebSocket subscription to completely isolate canvas draws from parent re-renders
     useEffect(() => {
-      if (!enabled || allIds.length === 0) {
+      if (!enabled || !canonicalCameraId) {
         latestEventRef.current = null;
+        lastProcessedEventRef.current = null;
         trackedBoxesRef.current = [];
         if (
           onDetectionsChangeRef.current &&
@@ -756,8 +754,13 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       }
 
       const unsubscribe = detectionWebSocketService.subscribeCamera(
-        allIds,
+        canonicalCameraId,
         (event) => {
+          // Absolute camera isolation: never draw another camera's event.
+          if (event.camera_id !== canonicalCameraId) {
+            return;
+          }
+
           latestEventRef.current = event;
           scheduleDraw();
         },
@@ -766,7 +769,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       return () => {
         unsubscribe();
       };
-    }, [allIds, subscriptionKey, enabled, scheduleDraw]);
+    }, [canonicalCameraId, subscriptionKey, enabled, scheduleDraw]);
 
     useEffect(() => {
       scheduleDraw();
