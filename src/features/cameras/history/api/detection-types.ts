@@ -43,6 +43,8 @@ export interface DetectionEventDto {
   branch_name?: string | null;
   device_name?: string | null;
   media_url?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   event_type?: string;
   occurred_at?: string;
   received_at?: string;
@@ -69,6 +71,8 @@ export interface DetectionEventDto {
   bbox?: number[] | null;
   searchable_text?: string | null;
   attributes?: Record<string, unknown> | null;
+  latitude?: number | null;
+  longitude?: number | null;
   [key: string]: unknown;
 }
 
