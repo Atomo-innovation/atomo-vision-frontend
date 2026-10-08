@@ -281,7 +281,6 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
   ({
     detectionEvent,
     cameraId,
-    listenAliases,
     enabled = true,
     objectFit = 'cover',
     minConfidence = 0.25,
