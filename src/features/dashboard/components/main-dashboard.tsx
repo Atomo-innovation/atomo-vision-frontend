@@ -1,6 +1,8 @@
 import React from 'react';
 import { Camera, Car, ShieldAlert, Activity, AlertTriangle } from 'lucide-react';
 
+import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
+
 const STATIC_DATA = {
   totalCameras: 120,
   onlineCameras: 105,
@@ -89,6 +91,10 @@ export const MainDashboard: React.FC = () => {
         </div>
       </div>
 
+      {/* Historical Detection Events */}
+      <section aria-label="Detection Events" className="min-w-0">
+        <DetectionEventHistory />
+      </section>
     </div>
   );
 };
