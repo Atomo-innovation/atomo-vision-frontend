@@ -1190,15 +1190,27 @@ class DetectionWebSocketService {
     let rawDetections: any[] = [];
     if (Array.isArray(raw.telemetry)) {
       raw.telemetry.forEach((tel: any) => {
-        if (Array.isArray(tel.detection)) {
-          tel.detection.forEach((det: any) => {
-            rawDetections.push({
-              ...det,
-              class_name: tel.class_name,
-              class_id: tel.class_id,
-            });
+        // Master/model payloads use telemetry[].detections. Older payloads
+        // used telemetry[].detection, so accept both.
+        const objects = Array.isArray(tel.detections)
+          ? tel.detections
+          : Array.isArray(tel.detection)
+            ? tel.detection
+            : Array.isArray(tel.value?.detections)
+              ? tel.value.detections
+              : [];
+
+        objects.forEach((det: any) => {
+          if (!det || typeof det !== 'object') return;
+          rawDetections.push({
+            ...det,
+            class_name: det.class_name || tel.class_name,
+            class_id:
+              typeof det.class_id === 'number'
+                ? det.class_id
+                : tel.class_id,
           });
-        }
+        });
       });
     } else {
       rawDetections = Array.isArray(raw.detections)
@@ -1318,9 +1330,11 @@ class DetectionWebSocketService {
         raw.camera ||
         msgObj.camera_id ||
         msgObj.cameraId ||
-        (topic && topic.includes('.') && !topic.startsWith('person')
-          ? topic.split('.')[0]
-          : '') ||
+        (topic && topic.startsWith('devices.')
+          ? topic.split('.')[1] || ''
+          : topic && topic.includes('.') && !topic.startsWith('person')
+            ? topic.split('.')[0]
+            : '') ||
         '*',
       );
 
