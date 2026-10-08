@@ -1444,64 +1444,17 @@ class DetectionWebSocketService {
   }
 
   private notifyCameraListeners(keys: string[], event: DetectionEvent | null) {
+    // Live detection routing is intentionally strict. A bbox from camera A
+    // must never be delivered to camera B/C merely because their names,
+    // stream aliases, or normalized identifiers happen to resemble each other.
     const targetListeners = new Set<DetectionListener>();
 
     for (const key of keys) {
       const camListeners = this.listeners.get(key);
-      if (camListeners) {
-        for (const listener of camListeners) {
-          targetListeners.add(listener);
-        }
-      }
-    }
+      if (!camListeners) continue;
 
-    // 1. Wildcard listeners
-    const wildcardListeners = this.listeners.get('*');
-    if (wildcardListeners) {
-      for (const listener of wildcardListeners) {
+      for (const listener of camListeners) {
         targetListeners.add(listener);
-      }
-    }
-
-    // 2. Resilient fallback matching (e.g. 'Cam-1' matches active single camera player or 'cama' / 'stream1')
-    if (targetListeners.size === 0) {
-      const allUniqueListeners = new Set<DetectionListener>();
-      for (const set of this.listeners.values()) {
-        for (const l of set) {
-          allUniqueListeners.add(l);
-        }
-      }
-
-      // If only 1 camera player component is active in the application, forward directly
-      if (allUniqueListeners.size === 1) {
-        for (const l of allUniqueListeners) {
-          targetListeners.add(l);
-        }
-      } else {
-        // Multi-camera matching
-        for (const [registeredKey, camListeners] of this.listeners.entries()) {
-          const normReg = normalizeCameraIdentifier(registeredKey).replace(
-            /[^a-z0-9]/g,
-            '',
-          );
-          for (const k of keys) {
-            const normK = normalizeCameraIdentifier(k).replace(
-              /[^a-z0-9]/g,
-              '',
-            );
-            if (
-              normReg &&
-              normK &&
-              (normReg === normK ||
-                normReg.includes(normK) ||
-                normK.includes(normReg))
-            ) {
-              for (const listener of camListeners) {
-                targetListeners.add(listener);
-              }
-            }
-          }
-        }
       }
     }
 
