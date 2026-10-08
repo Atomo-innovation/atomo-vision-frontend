@@ -511,10 +511,52 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           const actualVideoW = videoElement?.videoWidth || 0;
           const actualVideoH = videoElement?.videoHeight || 0;
 
-          const sourceWidth =
-            payloadWidth > 0 ? payloadWidth : actualVideoW || 1920;
-          const sourceHeight =
-            payloadHeight > 0 ? payloadHeight : actualVideoH || 1080;
+          const payloadBboxExceedsFrame = (event?.detections || []).some(
+            (det) =>
+              det.bbox.x1 > payloadWidth ||
+              det.bbox.y1 > payloadHeight ||
+              det.bbox.x2 > payloadWidth ||
+              det.bbox.y2 > payloadHeight,
+          );
+
+          // Some face-recognition events carry dimensions for the face crop
+          // instead of the original camera frame (for example 199x210),
+          // while the bbox remains in full-frame coordinates. In that case
+          // use the actual WebRTC video dimensions for the coordinate space.
+          const useActualVideoDimensions =
+            actualVideoW > 0 &&
+            actualVideoH > 0 &&
+            (payloadBboxExceedsFrame ||
+              (payloadWidth > 0 &&
+                payloadHeight > 0 &&
+                payloadWidth < 640 &&
+                payloadHeight < 480));
+
+          const sourceWidth = useActualVideoDimensions
+            ? actualVideoW
+            : payloadWidth > 0
+              ? payloadWidth
+              : actualVideoW || 1920;
+          const sourceHeight = useActualVideoDimensions
+            ? actualVideoH
+            : payloadHeight > 0
+              ? payloadHeight
+              : actualVideoH || 1080;
+
+          if (
+            event?.detections.some((det) =>
+              String(det.class_name).toLowerCase().includes('face'),
+            )
+          ) {
+            console.log('[FACE BBOX][RENDER]', {
+              payload_frame: { width: payloadWidth, height: payloadHeight },
+              video_frame: { width: actualVideoW, height: actualVideoH },
+              source_frame: { width: sourceWidth, height: sourceHeight },
+              bbox_exceeds_payload: payloadBboxExceedsFrame,
+              canvas: { width, height },
+              detections: event.detections,
+            });
+          }
 
           processIncomingDetections(
             event,
