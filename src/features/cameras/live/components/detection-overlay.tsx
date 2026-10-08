@@ -487,16 +487,21 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           lastFrameId - incomingFrameId < 1000;
 
         if (!isOutOfOrder) {
-          // Read exact intrinsic dimensions from the active video stream if available
+          // Detection bboxes are expressed in the exact frame space used by
+          // the model/master payload (for example 1280x720). Keep that
+          // coordinate space authoritative. The WebRTC playback stream may
+          // have a different intrinsic resolution (for example 1920x1080).
+          // Using the playback dimensions here would shift/scale the box.
+          const payloadWidth = event?.frame?.width || 0;
+          const payloadHeight = event?.frame?.height || 0;
           const videoElement = videoRef?.current;
           const actualVideoW = videoElement?.videoWidth || 0;
           const actualVideoH = videoElement?.videoHeight || 0;
 
-          // If the JSON payload didn't provide dimensions, trust the raw video stream first before falling back to 1920x1080
           const sourceWidth =
-            actualVideoW > 0 ? actualVideoW : event?.frame?.width || 1920;
+            payloadWidth > 0 ? payloadWidth : actualVideoW || 1920;
           const sourceHeight =
-            actualVideoH > 0 ? actualVideoH : event?.frame?.height || 1080;
+            payloadHeight > 0 ? payloadHeight : actualVideoH || 1080;
 
           processIncomingDetections(
             event,
