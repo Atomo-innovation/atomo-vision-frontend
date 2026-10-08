@@ -834,7 +834,46 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             return;
           }
 
-          latestEventRef.current = event;
+          // Face-recognition telemetry can contain the face-crop dimensions
+          // (for example 199x210) while its bbox is still expressed in the
+          // original camera-frame coordinate space. Normalize that event before
+          // feeding either the canvas or SVG renderer.
+          let renderEvent = event;
+          const eventHasFace = (event.detections || []).some((det) =>
+            String(det.class_name).toLowerCase().includes('face'),
+          );
+          const eventBboxExceedsFrame = eventHasFace &&
+            (event.detections || []).some(
+              (det) =>
+                det.bbox.x1 > event.frame.width ||
+                det.bbox.y1 > event.frame.height ||
+                det.bbox.x2 > event.frame.width ||
+                det.bbox.y2 > event.frame.height,
+            );
+          const liveVideoWidth = videoRef?.current?.videoWidth || 0;
+          const liveVideoHeight = videoRef?.current?.videoHeight || 0;
+
+          if (
+            eventBboxExceedsFrame &&
+            liveVideoWidth > 0 &&
+            liveVideoHeight > 0
+          ) {
+            renderEvent = {
+              ...event,
+              frame: {
+                ...event.frame,
+                width: liveVideoWidth,
+                height: liveVideoHeight,
+              },
+            };
+            console.log('[FACE BBOX][NORMALIZED]', {
+              original_frame: event.frame,
+              live_video: { width: liveVideoWidth, height: liveVideoHeight },
+              detections: event.detections,
+            });
+          }
+
+          latestEventRef.current = renderEvent;
 
           const nowMs = Date.now();
           const BUFFER_MS = 1500;
@@ -850,7 +889,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           // Merge this model event into the camera's active detection set.
           // Same-class objects are matched spatially; different classes
           // (vehicle + number_plate + person + face + fire) coexist.
-          for (const detection of event.detections || []) {
+          for (const detection of renderEvent.detections || []) {
             const cx = (detection.bbox.x1 + detection.bbox.x2) / 2;
             const cy = (detection.bbox.y1 + detection.bbox.y2) / 2;
             let bestIndex = -1;
