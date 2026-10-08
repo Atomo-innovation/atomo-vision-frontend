@@ -1087,6 +1087,9 @@ class DetectionWebSocketService {
       this.sendNatsCommand(`SUB ${defaultTopic} ${this.natsSid++}`);
       this.sendNatsCommand(`SUB person.> ${this.natsSid++}`);
       this.sendNatsCommand(`SUB detections.> ${this.natsSid++}`);
+      // Master publishes live AI detections on devices.*.detections.
+      // Subscribe to the hierarchy explicitly; SUB * only matches one token.
+      this.sendNatsCommand(`SUB devices.> ${this.natsSid++}`);
       this.sendNatsCommand(`SUB * ${this.natsSid++}`);
 
       for (const id of allIds) {
