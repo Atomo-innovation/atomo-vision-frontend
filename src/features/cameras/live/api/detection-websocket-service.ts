@@ -789,16 +789,6 @@ class DetectionWebSocketService {
 
     if (idsToSubscribe.length === 0) return () => { }
 
-    console.log('[BBOX DEBUG][SUBSCRIBE]', {
-      requested_camera_ids: rawIds,
-      ids_to_subscribe: idsToSubscribe,
-      websocket_url: this.getWebSocketUrl(),
-      is_connected: this.isConnected,
-      is_connecting: this.isConnecting,
-      is_nats_protocol: this.isNatsProtocol,
-      handshake_complete: this.isNatsHandshakeComplete,
-    });
-
     const newSubscribedIds: string[] = [];
 
     for (const id of idsToSubscribe) {
@@ -1094,10 +1084,6 @@ class DetectionWebSocketService {
         return;
       }
       // Send NATS SUB commands ONLY
-      console.log('[BBOX DEBUG][NATS SUBSCRIBE]', {
-        active_camera_ids: cameraIds,
-        default_topic: defaultTopic,
-      });
       this.sendNatsCommand(`SUB ${defaultTopic} ${this.natsSid++}`);
       this.sendNatsCommand(`SUB person.> ${this.natsSid++}`);
       this.sendNatsCommand(`SUB detections.> ${this.natsSid++}`);
