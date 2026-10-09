@@ -80,104 +80,24 @@ export type FaceEvent = {
   zone_name?: string | null;
 };
 
-const EVENTS_ENDPOINT = '/face-recognition/events';
-const FACE_EVENT_COOLDOWN_MS = 5 * 60 * 1000;
-
-type FaceDetectionEventRow = {
-  event_id: string;
-  occurred_at: string;
-  object_id: string;
-  confidence?: number | string | null;
-  camera_name?: string | null;
-  camera_location?: string | null;
-  branch_name?: string | null;
-  company_name?: string | null;
-  zone_name?: string | null;
-  object_identifier?: string | null;
-  attributes?: Record<string, unknown> | null;
-};
-
-const attributeString = (
-  attributes: Record<string, unknown>,
-  ...keys: string[]
-): string | null => {
-  for (const key of keys) {
-    const value = attributes[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
-  }
-  return null;
-};
-
-const attributeBoolean = (
-  attributes: Record<string, unknown>,
-  ...keys: string[]
-): boolean => {
-  for (const key of keys) {
-    const value = attributes[key];
-    if (typeof value === 'boolean') return value;
-    if (value === 'true' || value === 1) return true;
-    if (value === 'false' || value === 0) return false;
-  }
-  return false;
-};
+const EVENTS_ENDPOINT = '/face-recognition/presence';
+const PRESENCE_REFRESH_MS = 1500;
+export const FACE_PRESENCE_TIMEOUT_MS = 5 * 60 * 1000;
 
 export const getFaceEvents = async (): Promise<FaceEvent[]> => {
-  const response = await api.get<FaceDetectionEventRow[]>(EVENTS_ENDPOINT, {
-    params: { page_size: 100, page_number: 1 },
-  });
-
+  // Use the backend's canonical presence endpoint, which returns one latest
+  // detection per persistent cluster and resolves the current cluster name.
+  // Do not apply a client-side five-minute event cooldown: that hid newer
+  // detections and made the card's "Last seen" timestamp stale.
+  const response = await api.get<FaceEvent[]>(EVENTS_ENDPOINT);
   if (!Array.isArray(response)) return [];
 
-  const events: FaceEvent[] = [];
-  const lastShownAt = new Map<string, number>();
-
-  for (const row of response) {
-    const attributes = row.attributes ?? {};
-    const clusterId =
-      attributeString(
-        attributes,
-        'face_cluster_id',
-        'person_cluster_id',
-        'cluster_id',
-      ) ?? row.object_identifier ?? row.object_id;
-
-    const personName =
-      attributeString(attributes, 'person_name', 'name', 'person') ??
-      row.object_identifier ??
-      'Unknown';
-
-    const identityKey = clusterId || personName.toLowerCase();
-    const occurredAt = Date.parse(row.occurred_at);
-
-    if (!Number.isFinite(occurredAt)) continue;
-
-    const previous = lastShownAt.get(identityKey);
-    if (
-      previous !== undefined &&
-      Math.abs(previous - occurredAt) < FACE_EVENT_COOLDOWN_MS
-    ) {
-      continue;
-    }
-
-    lastShownAt.set(identityKey, occurredAt);
-
-    events.push({
-      event_id: row.event_id,
-      occurred_at: row.occurred_at,
-      object_id: row.object_id,
-      confidence: row.confidence,
-      person_cluster_id: clusterId,
-      person_name: personName,
-      known: attributeBoolean(attributes, 'known', 'authorized'),
-      camera_name: row.camera_name,
-      camera_location: row.camera_location,
-      branch_name: row.branch_name,
-      company_name: row.company_name,
-      zone_name: row.zone_name,
-    });
-  }
-
-  return events;
+  return response
+    .filter((event) => Boolean(event.person_cluster_id) && Number.isFinite(Date.parse(event.occurred_at)))
+    .sort(
+      (a, b) =>
+        Date.parse(b.occurred_at) - Date.parse(a.occurred_at),
+    );
 };
 
 export const getFaceEventsQueryOptions = () =>
@@ -185,7 +105,7 @@ export const getFaceEventsQueryOptions = () =>
     queryKey: ['face-recognition', 'events'],
     queryFn: getFaceEvents,
     // Keep live presence fresh without requiring a full-page reload.
-    refetchInterval: 1500,
+    refetchInterval: PRESENCE_REFRESH_MS,
     refetchIntervalInBackground: true,
     refetchOnWindowFocus: true,
   });
