@@ -24,6 +24,8 @@ export interface FrameInfo {
 }
 
 export interface DetectionEvent {
+  // Canonical database camera UUID from source.camera.camera_id.
+  // Live overlays must use this field for camera isolation.
   camera_id: string;
   topic?: string;
   frame: FrameInfo;

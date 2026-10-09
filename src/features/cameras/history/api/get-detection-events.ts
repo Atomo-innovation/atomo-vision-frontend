@@ -179,7 +179,7 @@ export const getDetectionEvent = async (
   if (!response || typeof response !== 'object') {
     throw new Error('Detection event not found');
   }
-  return 'id' in response
+  return 'event_id' in response
     ? response
     : ((response as { data?: DetectionEventDto }).data as DetectionEventDto);
 };

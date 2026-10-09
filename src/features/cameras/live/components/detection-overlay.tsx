@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { detectionWebSocketService } from '../api/detection-websocket-service';
 import type { DetectionEvent } from '../types/detection-types';
@@ -92,6 +92,24 @@ const CLASS_COLORS: Record<
     badgeBg: 'rgba(127, 29, 29, 0.92)',
     text: '#fecaca',
   },
+  number_plate: {
+    stroke: '#f59e0b',
+    fill: 'rgba(245, 158, 11, 0.14)',
+    badgeBg: 'rgba(120, 53, 15, 0.94)',
+    text: '#fef3c7',
+  },
+  license_plate: {
+    stroke: '#f59e0b',
+    fill: 'rgba(245, 158, 11, 0.14)',
+    badgeBg: 'rgba(120, 53, 15, 0.94)',
+    text: '#fef3c7',
+  },
+  plate: {
+    stroke: '#f59e0b',
+    fill: 'rgba(245, 158, 11, 0.14)',
+    badgeBg: 'rgba(120, 53, 15, 0.94)',
+    text: '#fef3c7',
+  },
   smoke: {
     stroke: '#f87171', // red-400
     fill: 'rgba(248, 113, 113, 0.12)',
@@ -126,7 +144,7 @@ const DEFAULT_COLOR = {
 };
 
 function getColorForClass(className: string) {
-  const normalized = className.toLowerCase().trim();
+  const normalized = className.toLowerCase().trim().replace(/[-\s]+/g, '_');
   if (CLASS_COLORS[normalized]) return CLASS_COLORS[normalized];
 
   for (const [key, color] of Object.entries(CLASS_COLORS)) {
@@ -253,7 +271,7 @@ interface TrackedBox {
 /** Responsive LERP factor (0.35 gives smooth 60fps tracking without lag) */
 const LERP_SPEED = 0.35;
 /** Time after last detection before a box is pruned (1.5 seconds) */
-const TRACK_EXPIRY_MS = 1500;
+const TRACK_EXPIRY_MS = 1800;
 /** Fade-out window (400ms) */
 const FADE_WINDOW_MS = 400;
 
@@ -263,7 +281,6 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
   ({
     detectionEvent,
     cameraId,
-    listenAliases,
     enabled = true,
     objectFit = 'cover',
     minConfidence = 0.25,
@@ -280,7 +297,21 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     const latestEventRef = useRef<DetectionEvent | null>(
       detectionEvent ?? null,
     );
+    // SVG is the authoritative visual overlay. Its viewBox uses the exact
+    // master frame coordinate space, so 1280x720 bboxes map 1:1 through
+    // object-contain without depending on WebRTC's intrinsic resolution.
+    const [renderEvent, setRenderEvent] = useState<DetectionEvent | null>(
+      detectionEvent ?? null,
+    );
     const lastProcessedEventRef = useRef<DetectionEvent | null>(null);
+
+    // Master receives independent events from person/vehicle/plate/face/fire
+    // models. Keep a short-lived detection buffer so one model event does not
+    // overwrite another model's box on the same camera.
+    const bufferedDetectionsRef = useRef<
+      Array<{ detection: Detection; lastSeen: number }>
+    >([]);
+    const bufferExpiryTimerRef = useRef<number | null>(null);
     const rafIdRef = useRef<number | null>(null);
     const dimensionsRef = useRef<{
       width: number;
@@ -469,16 +500,63 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           lastFrameId - incomingFrameId < 1000;
 
         if (!isOutOfOrder) {
-          // Read exact intrinsic dimensions from the active video stream if available
+          // Detection bboxes are expressed in the exact frame space used by
+          // the model/master payload (for example 1280x720). Keep that
+          // coordinate space authoritative. The WebRTC playback stream may
+          // have a different intrinsic resolution (for example 1920x1080).
+          // Using the playback dimensions here would shift/scale the box.
+          const payloadWidth = event?.frame?.width || 0;
+          const payloadHeight = event?.frame?.height || 0;
           const videoElement = videoRef?.current;
           const actualVideoW = videoElement?.videoWidth || 0;
           const actualVideoH = videoElement?.videoHeight || 0;
 
-          // If the JSON payload didn't provide dimensions, trust the raw video stream first before falling back to 1920x1080
-          const sourceWidth =
-            actualVideoW > 0 ? actualVideoW : event?.frame?.width || 1920;
-          const sourceHeight =
-            actualVideoH > 0 ? actualVideoH : event?.frame?.height || 1080;
+          const payloadBboxExceedsFrame = (event?.detections || []).some(
+            (det) =>
+              det.bbox.x1 > payloadWidth ||
+              det.bbox.y1 > payloadHeight ||
+              det.bbox.x2 > payloadWidth ||
+              det.bbox.y2 > payloadHeight,
+          );
+
+          // Some face-recognition events carry dimensions for the face crop
+          // instead of the original camera frame (for example 199x210),
+          // while the bbox remains in full-frame coordinates. In that case
+          // use the actual WebRTC video dimensions for the coordinate space.
+          const useActualVideoDimensions =
+            actualVideoW > 0 &&
+            actualVideoH > 0 &&
+            (payloadBboxExceedsFrame ||
+              (payloadWidth > 0 &&
+                payloadHeight > 0 &&
+                payloadWidth < 640 &&
+                payloadHeight < 480));
+
+          const sourceWidth = useActualVideoDimensions
+            ? actualVideoW
+            : payloadWidth > 0
+              ? payloadWidth
+              : actualVideoW || 1920;
+          const sourceHeight = useActualVideoDimensions
+            ? actualVideoH
+            : payloadHeight > 0
+              ? payloadHeight
+              : actualVideoH || 1080;
+
+          if (
+            event?.detections.some((det) =>
+              String(det.class_name).toLowerCase().includes('face'),
+            )
+          ) {
+            console.log('[FACE BBOX][RENDER]', {
+              payload_frame: { width: payloadWidth, height: payloadHeight },
+              video_frame: { width: actualVideoW, height: actualVideoH },
+              source_frame: { width: sourceWidth, height: sourceHeight },
+              bbox_exceeds_payload: payloadBboxExceedsFrame,
+              canvas: { width, height },
+              detections: event.detections,
+            });
+          }
 
           processIncomingDetections(
             event,
@@ -653,11 +731,37 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       }
     }, []);
 
+    // Live bbox rendering is strictly camera-scoped.
+    // The master payload carries source.camera.camera_id and every overlay
+    // must consume only events with that exact canonical camera ID.
+    // Do NOT use camera names, RTSP URLs, stream names, or aliases here:
+    // those can collide between multiple live players.
+    const canonicalCameraId = useMemo(() => {
+      const ids = Array.isArray(cameraId)
+        ? cameraId
+        : cameraId
+          ? [cameraId]
+          : [];
+      return ids.map(String).find((id) => id.trim().length > 0) || '';
+    }, [cameraId]);
+
+    const subscriptionKey = canonicalCameraId;
+
     // Prop update listener for explicit detectionEvent
     useEffect(() => {
-      latestEventRef.current = detectionEvent ?? null;
+      const event = detectionEvent ?? null;
+      if (
+        event &&
+        canonicalCameraId &&
+        String(event.camera_id).trim().toLowerCase() !==
+          String(canonicalCameraId).trim().toLowerCase()
+      ) {
+        return;
+      }
+      latestEventRef.current = event;
+      setRenderEvent(event);
       scheduleDraw();
-    }, [detectionEvent, scheduleDraw]);
+    }, [detectionEvent, canonicalCameraId, scheduleDraw]);
 
     // Single-instance ResizeObserver attached once to eliminate observer recreation thrashing
     useEffect(() => {
@@ -697,29 +801,16 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       };
     }, [scheduleDraw]);
 
-    const allIds = useMemo(() => {
-      const rawIds = Array.isArray(cameraId)
-        ? cameraId
-        : cameraId
-          ? [cameraId]
-          : [];
-      const rawAliases = Array.isArray(listenAliases)
-        ? listenAliases
-        : listenAliases
-          ? [listenAliases]
-          : [];
-      return Array.from(new Set([...rawIds, ...rawAliases].filter(Boolean)));
-    }, [cameraId, listenAliases]);
-
-    const subscriptionKey = useMemo(
-      () => allIds.slice().sort().join('|'),
-      [allIds],
-    );
-
     // Direct WebSocket subscription to completely isolate canvas draws from parent re-renders
     useEffect(() => {
-      if (!enabled || allIds.length === 0) {
+      if (!enabled || !canonicalCameraId) {
         latestEventRef.current = null;
+        lastProcessedEventRef.current = null;
+        bufferedDetectionsRef.current = [];
+        if (bufferExpiryTimerRef.current !== null) {
+          window.clearTimeout(bufferExpiryTimerRef.current);
+          bufferExpiryTimerRef.current = null;
+        }
         trackedBoxesRef.current = [];
         if (
           onDetectionsChangeRef.current &&
@@ -733,17 +824,150 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       }
 
       const unsubscribe = detectionWebSocketService.subscribeCamera(
-        allIds,
+        canonicalCameraId,
         (event) => {
-          latestEventRef.current = event;
+          // Absolute camera isolation: never draw another camera's event.
+          if (
+            String(event.camera_id).trim().toLowerCase() !==
+            String(canonicalCameraId).trim().toLowerCase()
+          ) {
+            return;
+          }
+
+          // Face-recognition telemetry can contain the face-crop dimensions
+          // (for example 199x210) while its bbox is still expressed in the
+          // original camera-frame coordinate space. Normalize that event before
+          // feeding either the canvas or SVG renderer.
+          let renderEvent = event;
+          const eventHasFace = (event.detections || []).some((det) =>
+            String(det.class_name).toLowerCase().includes('face'),
+          );
+          const eventBboxExceedsFrame = eventHasFace &&
+            (event.detections || []).some(
+              (det) =>
+                det.bbox.x1 > event.frame.width ||
+                det.bbox.y1 > event.frame.height ||
+                det.bbox.x2 > event.frame.width ||
+                det.bbox.y2 > event.frame.height,
+            );
+          const liveVideoWidth = videoRef?.current?.videoWidth || 0;
+          const liveVideoHeight = videoRef?.current?.videoHeight || 0;
+
+          if (
+            eventBboxExceedsFrame &&
+            liveVideoWidth > 0 &&
+            liveVideoHeight > 0
+          ) {
+            renderEvent = {
+              ...event,
+              frame: {
+                ...event.frame,
+                width: liveVideoWidth,
+                height: liveVideoHeight,
+              },
+            };
+            console.log('[FACE BBOX][NORMALIZED]', {
+              original_frame: event.frame,
+              live_video: { width: liveVideoWidth, height: liveVideoHeight },
+              detections: event.detections,
+            });
+          }
+
+          latestEventRef.current = renderEvent;
+
+          const nowMs = Date.now();
+          const BUFFER_MS = 1500;
+          const buffer = bufferedDetectionsRef.current;
+
+          // Remove model detections that have not been refreshed recently.
+          for (let i = buffer.length - 1; i >= 0; i--) {
+            if (nowMs - buffer[i].lastSeen > BUFFER_MS) {
+              buffer.splice(i, 1);
+            }
+          }
+
+          // Merge this model event into the camera's active detection set.
+          // Same-class objects are matched spatially; different classes
+          // (vehicle + number_plate + person + face + fire) coexist.
+          for (const detection of renderEvent.detections || []) {
+            const cx = (detection.bbox.x1 + detection.bbox.x2) / 2;
+            const cy = (detection.bbox.y1 + detection.bbox.y2) / 2;
+            let bestIndex = -1;
+            let bestDistance = Infinity;
+
+            for (let i = 0; i < buffer.length; i++) {
+              const existing = buffer[i].detection;
+              if (existing.class_name !== detection.class_name) continue;
+
+              const ex =
+                (existing.bbox.x1 + existing.bbox.x2) / 2;
+              const ey =
+                (existing.bbox.y1 + existing.bbox.y2) / 2;
+              const distance = Math.hypot(cx - ex, cy - ey);
+
+              if (distance < bestDistance) {
+                bestDistance = distance;
+                bestIndex = i;
+              }
+            }
+
+            // Match moving objects conservatively; otherwise create a new
+            // detection so multiple vehicles/people can remain visible.
+            const maxMatchDistance = Math.max(
+              120,
+              Math.min(event.frame.width, event.frame.height) * 0.12,
+            );
+
+            if (bestIndex >= 0 && bestDistance <= maxMatchDistance) {
+              buffer[bestIndex] = {
+                detection,
+                lastSeen: nowMs,
+              };
+            } else {
+              buffer.push({
+                detection,
+                lastSeen: nowMs,
+              });
+            }
+          }
+
+          const bufferedEvent: DetectionEvent = {
+            ...renderEvent,
+            detections: buffer.map((entry) => entry.detection),
+          };
+
+          setRenderEvent(bufferedEvent);
           scheduleDraw();
+
+          if (bufferExpiryTimerRef.current !== null) {
+            window.clearTimeout(bufferExpiryTimerRef.current);
+          }
+          bufferExpiryTimerRef.current = window.setTimeout(() => {
+            const expiryNow = Date.now();
+            for (let i = buffer.length - 1; i >= 0; i--) {
+              if (expiryNow - buffer[i].lastSeen > BUFFER_MS) {
+                buffer.splice(i, 1);
+              }
+            }
+
+            setRenderEvent((current) =>
+              current
+                ? {
+                    ...current,
+                    frame: renderEvent.frame,
+                    detections: buffer.map((entry) => entry.detection),
+                  }
+                : current,
+            );
+            bufferExpiryTimerRef.current = null;
+          }, BUFFER_MS + 50);
         },
       );
 
       return () => {
         unsubscribe();
       };
-    }, [allIds, subscriptionKey, enabled, scheduleDraw]);
+    }, [canonicalCameraId, subscriptionKey, enabled, scheduleDraw]);
 
     useEffect(() => {
       scheduleDraw();
@@ -753,13 +977,69 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       <div
         ref={containerRef}
         className={`pointer-events-none absolute inset-0 size-full overflow-hidden ${className || ''}`}
+        style={{ zIndex: 9999 }}
         aria-hidden="true"
       >
-        <canvas
-          ref={canvasRef}
-          className="pointer-events-none absolute inset-0 size-full"
-        />
+        {renderEvent &&
+        String(renderEvent.camera_id).trim().toLowerCase() ===
+          String(canonicalCameraId).trim().toLowerCase() &&
+        renderEvent.frame.width > 0 &&
+        renderEvent.frame.height > 0
+          ? renderEvent.detections
+              .filter(
+                (det) =>
+                  Number.isFinite(det.bbox.x1) &&
+                  Number.isFinite(det.bbox.y1) &&
+                  Number.isFinite(det.bbox.x2) &&
+                  Number.isFinite(det.bbox.y2) &&
+                  det.bbox.x2 > det.bbox.x1 &&
+                  det.bbox.y2 > det.bbox.y1,
+              )
+              .map((det, index) => {
+                const colors = getColorForClass(det.class_name);
+                const frameWidth = renderEvent.frame.width;
+                const frameHeight = renderEvent.frame.height;
+                const x = Math.min(det.bbox.x1, det.bbox.x2);
+                const y = Math.min(det.bbox.y1, det.bbox.y2);
+                const width = Math.abs(det.bbox.x2 - det.bbox.x1);
+                const height = Math.abs(det.bbox.y2 - det.bbox.y1);
+
+                return (
+                  <div
+                    key={`${renderEvent.frame.id}-${det.class_name}-${index}`}
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: `${(x / frameWidth) * 100}%`,
+                      top: `${(y / frameHeight) * 100}%`,
+                      width: `${(width / frameWidth) * 100}%`,
+                      height: `${(height / frameHeight) * 100}%`,
+                      border: `3px solid ${colors.stroke}`,
+                      background: colors.fill,
+                      boxSizing: 'border-box',
+                      zIndex: 10002,
+                    }}
+                  >
+                    {showLabels ? (
+                      <span
+                        className="absolute left-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[11px] font-bold"
+                        style={{
+                          top: '-22px',
+                          background: colors.badgeBg,
+                          color: colors.text,
+                          border: `1px solid ${colors.stroke}`,
+                        }}
+                      >
+                        {`${det.class_name} ${Math.round(
+                          normalizeConfidence(det.confidence) * 100,
+                        )}%`}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })
+          : null}
       </div>
+    
     );
   },
 );

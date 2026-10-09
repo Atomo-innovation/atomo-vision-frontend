@@ -63,6 +63,16 @@ export function parseBoundingBox(
   const sourceW = frameWidth > 0 ? frameWidth : 1920;
   const sourceH = frameHeight > 0 ? frameHeight : 1080;
 
+  // Some producers serialize bbox as a JSON string. Parse it before
+  // handling the supported array/object representations below.
+  if (typeof rawBbox === 'string') {
+    try {
+      return parseBoundingBox(JSON.parse(rawBbox), sourceW, sourceH);
+    } catch {
+      return { x1: 0, y1: 0, x2: 0, y2: 0 };
+    }
+  }
+
   // 1. Array format [x1, y1, x2, y2] or [xmin, ymin, xmax, ymax]
   if (Array.isArray(rawBbox) && rawBbox.length >= 4) {
     const b0 =
@@ -99,6 +109,12 @@ export function parseBoundingBox(
 
   if (typeof rawBbox === 'object') {
     const obj = rawBbox as Record<string, unknown>;
+
+    // Also accept common detector names such as xyxy and left/top/right/bottom.
+    const xyxy = obj.xyxy;
+    if (Array.isArray(xyxy) && xyxy.length >= 4) {
+      return parseBoundingBox(xyxy, sourceW, sourceH);
+    }
 
     // 2. { x_min, y_min, x_max, y_max } or { xmin, ymin, xmax, ymax }
     const xmin =
@@ -148,15 +164,19 @@ export function parseBoundingBox(
     const x1 =
       typeof obj.x1 === 'number'
         ? obj.x1
-        : typeof obj.x === 'number'
-          ? obj.x
-          : 0;
+        : typeof obj.left === 'number'
+          ? obj.left
+          : typeof obj.x === 'number'
+            ? obj.x
+            : 0;
     const y1 =
       typeof obj.y1 === 'number'
         ? obj.y1
-        : typeof obj.y === 'number'
-          ? obj.y
-          : 0;
+        : typeof obj.top === 'number'
+          ? obj.top
+          : typeof obj.y === 'number'
+            ? obj.y
+            : 0;
     const w =
       typeof obj.w === 'number'
         ? obj.w
@@ -170,9 +190,21 @@ export function parseBoundingBox(
           ? obj.height
           : undefined;
     const x2 =
-      typeof obj.x2 === 'number' ? obj.x2 : w !== undefined ? x1 + w : x1;
+      typeof obj.x2 === 'number'
+        ? obj.x2
+        : typeof obj.right === 'number'
+          ? obj.right
+          : w !== undefined
+            ? x1 + w
+            : x1;
     const y2 =
-      typeof obj.y2 === 'number' ? obj.y2 : h !== undefined ? y1 + h : y1;
+      typeof obj.y2 === 'number'
+        ? obj.y2
+        : typeof obj.bottom === 'number'
+          ? obj.bottom
+          : h !== undefined
+            ? y1 + h
+            : y1;
 
     return { x1, y1, x2, y2 };
   }
@@ -755,7 +787,7 @@ class DetectionWebSocketService {
       ),
     );
 
-    if (idsToSubscribe.length === 0) return () => { };
+    if (idsToSubscribe.length === 0) return () => { }
 
     const newSubscribedIds: string[] = [];
 
@@ -1055,6 +1087,9 @@ class DetectionWebSocketService {
       this.sendNatsCommand(`SUB ${defaultTopic} ${this.natsSid++}`);
       this.sendNatsCommand(`SUB person.> ${this.natsSid++}`);
       this.sendNatsCommand(`SUB detections.> ${this.natsSid++}`);
+      // Master publishes live AI detections on devices.*.detections.
+      // Subscribe to the hierarchy explicitly; SUB * only matches one token.
+      this.sendNatsCommand(`SUB devices.> ${this.natsSid++}`);
       this.sendNatsCommand(`SUB * ${this.natsSid++}`);
 
       for (const id of allIds) {
@@ -1152,18 +1187,57 @@ class DetectionWebSocketService {
           : msgSubject || undefined;
 
     const raw = rawData as any;
+
+    const isFaceMessage =
+      String(raw.event_type || raw.event || raw.topic || msgObj.event_type || '')
+        .toLowerCase()
+        .includes('face') ||
+      String(raw.class_name || '').toLowerCase().includes('face') ||
+      (Array.isArray(raw.telemetry) &&
+        raw.telemetry.some((tel: any) =>
+          String(tel?.event_type || tel?.event || tel?.class_name || '')
+            .toLowerCase()
+            .includes('face'),
+        ));
+
+    if (isFaceMessage) {
+      console.log('[FACE BBOX][NATS]', {
+        topic: msgSubject,
+        event_type: raw.event_type || raw.event,
+        camera_id: raw.source?.camera?.camera_id || raw.camera_id || raw.cameraId,
+        frame_id: raw.frame_id || raw.frame?.id,
+        telemetry: raw.telemetry,
+      });
+    }
+
     let rawDetections: any[] = [];
     if (Array.isArray(raw.telemetry)) {
       raw.telemetry.forEach((tel: any) => {
-        if (Array.isArray(tel.detection)) {
-          tel.detection.forEach((det: any) => {
-            rawDetections.push({
-              ...det,
-              class_name: tel.class_name,
-              class_id: tel.class_id,
-            });
+        // Master/model payloads use telemetry[].detections. Older payloads
+        // used telemetry[].detection, so accept both.
+        const objects = Array.isArray(tel.detections)
+          ? tel.detections
+          : Array.isArray(tel.detection)
+            ? tel.detection
+            : tel.detection && typeof tel.detection === 'object'
+              ? [tel.detection]
+              : Array.isArray(tel.value?.detections)
+                ? tel.value.detections
+                : tel.value?.detection && typeof tel.value.detection === 'object'
+                  ? [tel.value.detection]
+                  : [];
+
+        objects.forEach((det: any) => {
+          if (!det || typeof det !== 'object') return;
+          rawDetections.push({
+            ...det,
+            class_name: det.class_name || tel.class_name,
+            class_id:
+              typeof det.class_id === 'number'
+                ? det.class_id
+                : tel.class_id,
           });
-        }
+        });
       });
     } else {
       rawDetections = Array.isArray(raw.detections)
@@ -1237,22 +1311,30 @@ class DetectionWebSocketService {
           width:
             typeof raw.width === 'number'
               ? raw.width
-              : typeof msgObj.width === 'number'
-                ? msgObj.width
-                : 1920,
+              : typeof raw.media?.width === 'number'
+                ? raw.media.width
+                : typeof msgObj.width === 'number'
+                  ? msgObj.width
+                  : 1920,
           height:
             typeof raw.height === 'number'
               ? raw.height
-              : typeof msgObj.height === 'number'
-                ? msgObj.height
-                : 1080,
+              : typeof raw.media?.height === 'number'
+                ? raw.media.height
+                : typeof msgObj.height === 'number'
+                  ? msgObj.height
+                  : 1080,
         };
       }
 
       const normalizedDetections: Detection[] = rawDetections.map(
         (det: any, idx: number) => {
           const bbox = parseBoundingBox(
-            det?.bbox || det?.box || det,
+            det?.bbox ||
+              det?.box ||
+              det?.value?.bbox ||
+              det?.value?.box ||
+              det,
             frame.width,
             frame.height,
           );
@@ -1283,9 +1365,11 @@ class DetectionWebSocketService {
         raw.camera ||
         msgObj.camera_id ||
         msgObj.cameraId ||
-        (topic && topic.includes('.') && !topic.startsWith('person')
-          ? topic.split('.')[0]
-          : '') ||
+        (topic && topic.startsWith('devices.')
+          ? topic.split('.')[1] || ''
+          : topic && topic.includes('.') && !topic.startsWith('person')
+            ? topic.split('.')[0]
+            : '') ||
         '*',
       );
 
@@ -1295,6 +1379,20 @@ class DetectionWebSocketService {
         frame,
         detections: normalizedDetections,
       };
+
+      if (
+        normalizedDetections.some((det) =>
+          String(det.class_name).toLowerCase().includes('face'),
+        )
+      ) {
+        console.log('[FACE BBOX][PARSED]', {
+          camera_id: resolvedCameraId,
+          topic,
+          frame,
+          detections: normalizedDetections,
+        });
+      }
+
       this.processDetectionEvent(event);
     }
   }
@@ -1328,15 +1426,11 @@ class DetectionWebSocketService {
         this.cameraStates.set(key, state);
       }
 
-      // Frame ordering check
-      if (
-        typeof frame.id === 'number' &&
-        state.lastFrameId >= 0 &&
-        frame.id < state.lastFrameId
-      ) {
-        continue;
-      }
-
+      // Do not globally reject an older frame for a camera.
+      // Different AI models publish independently (person, vehicle, plate,
+      // face, fire, etc.), so their frame counters can arrive out of order.
+      // Rejecting by one shared camera frame counter can silently discard a
+      // valid license-plate event behind a newer person/vehicle event.
       deliveredKeys = deliveredKeys ?? [];
       deliveredKeys.push(key);
 
@@ -1363,6 +1457,24 @@ class DetectionWebSocketService {
     }
 
     if (deliveredKeys && deliveredKeys.length > 0) {
+      if (
+        event.detections.some((det) =>
+          String(det.class_name).toLowerCase().includes('face'),
+        )
+      ) {
+        console.log('[FACE BBOX][ROUTED]', {
+          camera_id,
+          normalized_id: normalizedId,
+          delivered_keys: deliveredKeys,
+          listener_count: deliveredKeys.reduce(
+            (count, key) => count + (this.listeners.get(key)?.size || 0),
+            0,
+          ),
+          frame: event.frame,
+          detections: event.detections,
+        });
+      }
+
       this.notifyCameraListeners(deliveredKeys, event);
     }
   }
@@ -1387,64 +1499,17 @@ class DetectionWebSocketService {
   }
 
   private notifyCameraListeners(keys: string[], event: DetectionEvent | null) {
+    // Live detection routing is intentionally strict. A bbox from camera A
+    // must never be delivered to camera B/C merely because their names,
+    // stream aliases, or normalized identifiers happen to resemble each other.
     const targetListeners = new Set<DetectionListener>();
 
     for (const key of keys) {
       const camListeners = this.listeners.get(key);
-      if (camListeners) {
-        for (const listener of camListeners) {
-          targetListeners.add(listener);
-        }
-      }
-    }
+      if (!camListeners) continue;
 
-    // 1. Wildcard listeners
-    const wildcardListeners = this.listeners.get('*');
-    if (wildcardListeners) {
-      for (const listener of wildcardListeners) {
+      for (const listener of camListeners) {
         targetListeners.add(listener);
-      }
-    }
-
-    // 2. Resilient fallback matching (e.g. 'Cam-1' matches active single camera player or 'cama' / 'stream1')
-    if (targetListeners.size === 0) {
-      const allUniqueListeners = new Set<DetectionListener>();
-      for (const set of this.listeners.values()) {
-        for (const l of set) {
-          allUniqueListeners.add(l);
-        }
-      }
-
-      // If only 1 camera player component is active in the application, forward directly
-      if (allUniqueListeners.size === 1) {
-        for (const l of allUniqueListeners) {
-          targetListeners.add(l);
-        }
-      } else {
-        // Multi-camera matching
-        for (const [registeredKey, camListeners] of this.listeners.entries()) {
-          const normReg = normalizeCameraIdentifier(registeredKey).replace(
-            /[^a-z0-9]/g,
-            '',
-          );
-          for (const k of keys) {
-            const normK = normalizeCameraIdentifier(k).replace(
-              /[^a-z0-9]/g,
-              '',
-            );
-            if (
-              normReg &&
-              normK &&
-              (normReg === normK ||
-                normReg.includes(normK) ||
-                normK.includes(normReg))
-            ) {
-              for (const listener of camListeners) {
-                targetListeners.add(listener);
-              }
-            }
-          }
-        }
       }
     }
 
