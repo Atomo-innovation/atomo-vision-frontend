@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { api } from '@/lib/api-client';
+import { DetectionEventMedia } from '@/features/cameras/history/components/detection-event-media';
 import { Incident } from '../types';
 
 type IncidentEvent = {
@@ -72,7 +73,15 @@ export const IncidentDetailsDialog: React.FC<Props> = ({ incident, onClose }) =>
             const plates = detections.map((d: any) => d.plate_number).filter(Boolean);
             const labels = [...new Set([...ids, ...plates])];
             return <article key={event.incident_event_id} className="grid gap-4 rounded-lg border border-slate-200 p-4 dark:border-white/10 md:grid-cols-[180px_minmax(0,1fr)]">
-              {event.media_url ? <a href={event.media_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md bg-slate-100"><img src={event.media_url} alt={event.event_type.replace(/_/g, ' ')} loading="lazy" className="h-32 w-full object-cover" /></a> : <div className="flex h-32 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-500 dark:bg-white/5">No event image</div>}
+              <div className="flex h-32 items-center justify-center overflow-hidden rounded-md bg-slate-100 dark:bg-white/5">
+                <DetectionEventMedia
+                  eventId={event.event_id}
+                  alt={event.event_type.replace(/_/g, ' ')}
+                  loading="lazy"
+                  className="h-32 w-full object-cover"
+                  bbox={null}
+                />
+              </div>
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold capitalize text-slate-900 dark:text-slate-100">{event.event_type.replace(/_/g, ' ')}</h3><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-white/10 dark:text-slate-300">{event.relation_type}</span></div>
                 <div className="grid gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-300 sm:grid-cols-2">
