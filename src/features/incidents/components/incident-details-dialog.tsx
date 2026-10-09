@@ -1,88 +1,101 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { api } from '@/lib/api-client';
 import { Incident } from '../types';
 
-type IncidentDetailsDialogProps = {
-  incident: Incident | null;
-  onClose: () => void;
+type IncidentEvent = {
+  incident_event_id: string;
+  event_id: string;
+  relation_type: string;
+  camera_name?: string | null;
+  branch_name?: string | null;
+  zone_name?: string | null;
+  event_type: string;
+  occurred_at: string;
+  confidence?: string | number | null;
+  media_url?: string | null;
+  result?: Record<string, any>;
+  telemetry?: Array<{ objects?: Array<{ object_identifier?: string }> }>;
 };
+type EventsPage = { items: IncidentEvent[]; page: number; page_size: number; total: number };
+type Props = { incident: Incident | null; onClose: () => void };
 
-export const IncidentDetailsDialog: React.FC<IncidentDetailsDialogProps> = ({ incident, onClose }) => {
+export const IncidentDetailsDialog: React.FC<Props> = ({ incident, onClose }) => {
+  const [items, setItems] = useState<IncidentEvent[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const pageSize = 20;
+
+  useEffect(() => {
+    if (!incident) return;
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    api.get(`/incidents/${incident.incident_id}/events`, { params: { page, page_size: pageSize } })
+      .then((response: EventsPage) => {
+        if (cancelled) return;
+        setItems(Array.isArray(response?.items) ? response.items : []);
+        setTotal(Number(response?.total ?? 0));
+      })
+      .catch(() => { if (!cancelled) setError('Unable to load events. Check your connection and permissions, then try again.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [incident?.incident_id, page]);
+
+  useEffect(() => {
+    setPage(1);
+    setItems([]);
+    setTotal(0);
+  }, [incident?.incident_id]);
+
   if (!incident) return null;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return createPortal(
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-      <button type="button" className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
-      <section className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-[#182030]">
-        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Incident Details</h2>
-          <button type="button" onClick={onClose} className="rounded-md p-2 hover:bg-slate-100 dark:hover:bg-white/10">
-            <X className="size-4" />
-          </button>
+      <button type="button" aria-label="Close dialog" className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <section className="relative z-10 flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-[#182030]">
+        <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/10">
+          <div><h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Incident Events</h2><p className="mt-1 text-sm text-slate-500">{incident.title} · {incident.event_count} events</p></div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-2 hover:bg-slate-100 dark:hover:bg-white/10"><X className="size-4" /></button>
         </header>
-
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Incident ID</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 font-mono text-xs break-all">{incident.incident_id}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Title</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 font-medium">{incident.title}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Event Type</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 capitalize">{incident.event_type.replace(/_/g, ' ')}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Status</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100">{incident.status}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Severity</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 capitalize">{incident.severity}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Event Count</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100">{incident.event_count}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Branch ID</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 font-mono text-xs">{incident.branch_id}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Zone ID</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 font-mono text-xs">{incident.zone_id}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Camera ID</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 font-mono text-xs">{incident.camera_id}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Alert Rule ID</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 font-mono text-xs">{incident.alert_rule_id}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Started At</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100">{new Date(incident.started_at).toLocaleString()}</p>
-            </div>
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400">Last Event At</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100">{new Date(incident.last_event_at).toLocaleString()}</p>
-            </div>
-          </div>
-          
-          {incident.description && (
-            <div>
-              <p className="font-medium text-slate-500 dark:text-slate-400 text-sm">Description</p>
-              <p className="mt-1 text-slate-900 dark:text-slate-100 text-sm">{incident.description}</p>
-            </div>
-          )}
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {loading && <p className="py-10 text-center text-sm text-slate-500">Loading events…</p>}
+          {!loading && error && <div className="py-10 text-center"><p className="text-sm text-red-600">{error}</p><button type="button" className="mt-3 rounded-md border px-3 py-1.5 text-sm" onClick={() => setPage((p) => p)}>Retry</button></div>}
+          {!loading && !error && items.length === 0 && <p className="py-10 text-center text-sm text-slate-500">No events found for this incident.</p>}
+          {!loading && !error && items.map((event) => {
+            const ids = event.telemetry?.flatMap((t) => (t.objects ?? []).map((o) => o.object_identifier).filter(Boolean)) ?? [];
+            const detections = Array.isArray(event.result?.value?.detections) ? event.result.value.detections : [];
+            const plates = detections.map((d: any) => d.plate_number).filter(Boolean);
+            const labels = [...new Set([...ids, ...plates])];
+            return <article key={event.incident_event_id} className="grid gap-4 rounded-lg border border-slate-200 p-4 dark:border-white/10 md:grid-cols-[180px_minmax(0,1fr)]">
+              {event.media_url ? <a href={event.media_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md bg-slate-100"><img src={event.media_url} alt={event.event_type.replace(/_/g, ' ')} loading="lazy" className="h-32 w-full object-cover" /></a> : <div className="flex h-32 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-500 dark:bg-white/5">No event image</div>}
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold capitalize text-slate-900 dark:text-slate-100">{event.event_type.replace(/_/g, ' ')}</h3><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-white/10 dark:text-slate-300">{event.relation_type}</span></div>
+                <div className="grid gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-300 sm:grid-cols-2">
+                  <p><span className="text-slate-400">Time: </span>{event.occurred_at ? new Date(event.occurred_at).toLocaleString() : '—'}</p>
+                  <p><span className="text-slate-400">Camera: </span>{event.camera_name || '—'}</p>
+                  <p><span className="text-slate-400">Branch / Zone: </span>{[event.branch_name, event.zone_name].filter(Boolean).join(' / ') || '—'}</p>
+                  <p><span className="text-slate-400">Confidence: </span>{event.confidence != null ? `${(Number(event.confidence) * 100).toFixed(1)}%` : '—'}</p>
+                </div>
+                {labels.length > 0 && <p className="text-sm"><span className="font-medium text-slate-500">Detected: </span><span className="font-semibold text-slate-900 dark:text-slate-100">{labels.join(', ')}</span></p>}
+                <p className="break-all text-xs text-slate-400">Event ID: {event.event_id}</p>
+              </div>
+            </article>;
+          })}
         </div>
+        <footer className="flex items-center justify-between border-t border-slate-200 px-5 py-3 dark:border-white/10">
+          <p className="text-xs text-slate-500">Showing {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total} events</p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm disabled:opacity-40"><ChevronLeft className="size-4" /> Previous</button>
+            <span className="text-xs text-slate-500">Page {page} / {pages}</span>
+            <button type="button" disabled={page >= pages || loading} onClick={() => setPage((p) => p + 1)} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm disabled:opacity-40">Next <ChevronRight className="size-4" /></button>
+          </div>
+        </footer>
       </section>
-    </div>,
-    document.body
+    </div>, document.body
   );
 };
