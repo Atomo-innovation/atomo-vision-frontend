@@ -6,6 +6,7 @@ import { DetectionEventHistory } from '@/features/cameras/history/components/det
 import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { DashboardCameraMap } from './dashboard-camera-map';
+import { getFaceEvents } from '@/features/face-recognition/api/get-face-events';
 
 const DASHBOARD_REFRESH_MS = 3000;
 
@@ -29,36 +30,20 @@ const getTodayNumberPlateCount = async (): Promise<number> => {
 };
 
 const getTodayKnownFaceCount = async (): Promise<number> => {
-  const result = await getDetectionEvents({
-    event_type: 'face_recognized',
-    created_from: getLocalDayStart(),
-    page: 1,
-    page_size: 500,
-  });
-
-  // Count distinct named identities, not the number of face events. Depending
-  // on the backend response version, the recognized name can be in the
-  // detection payload or in the normalized object_identifier field.
+  // Use the canonical face-recognition presence/events API. The normalized
+  // detection-events endpoint does not consistently expose the nested
+  // detection.known/name fields, which caused this dashboard count to stay 0.
+  const events = await getFaceEvents();
   const knownNames = new Set<string>();
-  for (const event of result.items) {
-    const detections = event.result?.detections;
-    const knownDetections = Array.isArray(detections)
-      ? detections.filter((detection) => detection.known === true)
-      : [];
 
-    const candidateNames = knownDetections
-      .map((detection) => detection.name)
-      .concat(event.object_identifier ? [event.object_identifier] : []);
-
-    for (const candidate of candidateNames) {
-      const name = String(candidate ?? '').trim();
-      if (
-        !name ||
-        name.toLowerCase() === 'unknown' ||
-        /^profile\\s+\\d+$/i.test(name)
-      ) {
-        continue;
-      }
+  for (const event of events) {
+    const name = String(event.person_name ?? '').trim();
+    if (
+      event.known &&
+      name &&
+      name.toLowerCase() !== 'unknown' &&
+      !/^profile\s+\d+$/i.test(name)
+    ) {
       knownNames.add(name.toLocaleLowerCase());
     }
   }
