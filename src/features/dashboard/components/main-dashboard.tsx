@@ -5,6 +5,7 @@ import { Camera, Car, ShieldAlert, Activity, AlertTriangle } from 'lucide-react'
 import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
 import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import { DashboardCameraMap } from './dashboard-camera-map';
 
 const DASHBOARD_REFRESH_MS = 3000;
 
@@ -175,8 +176,14 @@ export const MainDashboard: React.FC = () => {
         </div>
       </div>
 
-      <section aria-label="Detection Events" className="min-w-0">
-        <DetectionEventHistory />
+      <section
+        aria-label="Camera map and detection events"
+        className="grid min-w-0 grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+      >
+        <DashboardCameraMap />
+        <div className="min-w-0">
+          <DetectionEventHistory />
+        </div>
       </section>
     </div>
   );
