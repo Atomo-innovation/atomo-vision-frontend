@@ -18,8 +18,9 @@ export const DashboardCameraMap = () => {
   const [mapError, setMapError] = useState(false);
   const camerasQuery = useAdoptedCameras({
     queryConfig: {
-      refetchInterval: 5000,
-      refetchIntervalInBackground: false,
+      refetchInterval: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   });
   const cameras = camerasQuery.data ?? [];
