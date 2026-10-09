@@ -114,26 +114,39 @@ export const getFaceEvents = async (): Promise<FaceEvent[]> => {
     // name. Reconcile it on every presence refresh instead of trusting names
     // copied into older detection rows.
     const clusters = await getFaceClusters().catch(() => []);
+    // Normalize UUID/hex/legacy bytes-string forms to one comparable key.
     const normalizeId = (value: string) =>
-      value.trim().replace(/^b['"]/, '').replace(/['"]$/, '');
+      value.trim().replace(/^b['"]/, '').replace(/['"]$/, '').replace(/-/g, '').toLowerCase();
     const clusterById = new Map(
       clusters.map((cluster) => [normalizeId(cluster.id), cluster]),
     );
 
-    return presence
-      .filter((event) => Boolean(event.person_cluster_id) && Number.isFinite(Date.parse(event.occurred_at)))
-      .map((event) => {
-        const cluster = clusterById.get(normalizeId(event.person_cluster_id));
-        return cluster
-          ? {
-              ...event,
-              person_cluster_id: cluster.id,
-              person_name: cluster.name,
-              known: cluster.type === 'person',
-            }
-          : event;
-      })
-      .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
+    // A presence row whose cluster was deleted during a merge is stale
+    // history, not a separate live identity. Do not render it as Profile N.
+    const latestByProfile = new Map<string, FaceEvent>();
+    for (const event of presence) {
+      if (!event.person_cluster_id || !Number.isFinite(Date.parse(event.occurred_at))) {
+        continue;
+      }
+      const cluster = clusterById.get(normalizeId(event.person_cluster_id));
+      if (!cluster) continue;
+
+      const canonical: FaceEvent = {
+        ...event,
+        person_cluster_id: cluster.id,
+        person_name: cluster.name,
+        known: cluster.type === 'person',
+      };
+      const key = normalizeId(cluster.id);
+      const previous = latestByProfile.get(key);
+      if (!previous || Date.parse(canonical.occurred_at) > Date.parse(previous.occurred_at)) {
+        latestByProfile.set(key, canonical);
+      }
+    }
+
+    return Array.from(latestByProfile.values()).sort(
+      (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at),
+    );
   }
 
   // Compatibility fallback: older deployments may expose the presence route
