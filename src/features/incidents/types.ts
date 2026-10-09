@@ -1,10 +1,15 @@
 export type Incident = {
   incident_id: string;
   company_id: string;
+  company_name?: string | null;
   branch_id: string;
+  branch_name?: string | null;
   alert_rule_id: string;
+  alert_rule_name?: string | null;
   camera_id: string;
+  camera_name?: string | null;
   zone_id: string;
+  zone_name?: string | null;
   event_type: string;
   tracking_id: string;
   correlation_key: string;
