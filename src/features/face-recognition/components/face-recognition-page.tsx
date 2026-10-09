@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -161,41 +161,6 @@ export const FaceRecognitionPage = () => {
   // suppressing the faster scheduler and delaying consolidation.
   const previousPhotoCountRef = useRef<number | null>(null);
   const initialRebuildStartedRef = useRef(false);
-
-  useEffect(() => {
-    if (
-      clustersQuery.isPending ||
-      clustersQuery.isError ||
-      !clustersQuery.data
-    ) {
-      return;
-    }
-
-    const photoCount = clusters.reduce(
-      (total, cluster) => total + Number(cluster.photo_count || 0),
-      0,
-    );
-
-    const previousPhotoCount = previousPhotoCountRef.current;
-    previousPhotoCountRef.current = photoCount;
-
-    // The single scheduler below performs the initial rebuild and subsequent
-    // rebuilds. Keep this effect limited to tracking the last observed count.
-    previousPhotoCountRef.current = photoCount;
-  }, [
-    clusters,
-    clustersQuery.data,
-    clustersQuery.isError,
-    clustersQuery.isPending,
-  ]);
-
-  useEffect(() => {
-    return () => {
-      if (rebuildTimerRef.current !== null) {
-        window.clearTimeout(rebuildTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (
