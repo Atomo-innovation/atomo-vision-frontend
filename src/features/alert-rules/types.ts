@@ -14,8 +14,10 @@ export interface AlertRuleConditions {
   any?: AlertRuleCondition[];
 }
 
+export type AlertRuleActionType = 'CREATE_ALERT';
+
 export interface AlertRuleAction {
-  type: string;
+  type: AlertRuleActionType;
   severity: Severity;
 }
 
