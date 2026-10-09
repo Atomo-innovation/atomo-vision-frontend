@@ -184,8 +184,10 @@ export const getFaceEventsQueryOptions = () =>
   queryOptions({
     queryKey: ['face-recognition', 'events'],
     queryFn: getFaceEvents,
-    refetchInterval: 3000,
-    refetchIntervalInBackground: false,
+    // Keep live presence fresh without requiring a full-page reload.
+    refetchInterval: 1500,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
 
 export const useFaceEvents = () => useQuery(getFaceEventsQueryOptions());
