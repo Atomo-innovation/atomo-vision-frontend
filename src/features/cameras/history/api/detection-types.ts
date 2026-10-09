@@ -23,6 +23,7 @@ interface EventDetection {
   known?: boolean | null;
   authorized?: boolean | null;
   face_cluster_id?: string | null;
+  object_identifier?: string | null;
   similarity?: number | null;
   model_name?: string;
   image_url?: string | null;
