@@ -126,14 +126,34 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
 
     // Only submit recipients that are present in the current company-user list.
     // Existing rules can contain recipients that have since been deactivated or removed.
-    const availableUserIds = new Set(
-      users.map((user: any) => user.user_id || user.id).filter(Boolean)
+    const activeUsers = users.filter(
+      (user: any) => String(user.status || '').toLowerCase() === 'active' && !user.is_deleted
     );
-    const validRecipients = recipients.filter(recipient =>
+    const availableUserIds = new Set(
+      activeUsers.map((user: any) => user.user_id || user.id).filter(Boolean)
+    );
+    let validRecipients = recipients.filter(recipient =>
       availableUserIds.has(recipient.user_id)
     );
-    if (recipients.length > 0 && validRecipients.length === 0) {
-      setErrorMsg('The saved recipient is no longer an active user in this company. Select an active user before saving.');
+
+    // If the old rule points to a stale user and there is exactly one active
+    // company user, safely migrate the recipient to that sole active user.
+    if (validRecipients.length === 0 && activeUsers.length === 1) {
+      const soleActiveUserId = activeUsers[0].user_id || activeUsers[0].id;
+      if (soleActiveUserId) {
+        validRecipients = [{
+          user_id: String(soleActiveUserId),
+          channels: recipients[0]?.channels?.length ? recipients[0].channels : ['EMAIL'],
+        }];
+      }
+    }
+
+    if (validRecipients.length === 0) {
+      setErrorMsg(
+        activeUsers.length === 0
+          ? 'No active users are available in this company. Activate or add a user before saving.'
+          : 'The saved recipient is inactive or unavailable. Select an active user in Recipients before saving.'
+      );
       return;
     }
 
