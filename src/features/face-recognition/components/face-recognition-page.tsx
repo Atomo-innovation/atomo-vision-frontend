@@ -155,39 +155,12 @@ export const FaceRecognitionPage = () => {
   const clusters = clustersQuery.data ?? [];
   const rawEvents = eventsQuery.data ?? [];
 
-  // The backend rebuild is what actually merges similar unknown clusters.
-  // Face photos can arrive continuously from the camera, so rebuilding a few
-  // hundred milliseconds after a count change is too early: the current
-  // cluster may still be incomplete and a same-person cluster can remain
-  // separate until the user manually clicks "Refresh clusters".
+  // Rebuild once on page entry and shortly after new photos arrive.
+  // Keep a single scheduler: the previous duplicated scheduler accidentally
+  // marked the initial rebuild as started while scheduling it 10 seconds later,
+  // suppressing the faster scheduler and delaying consolidation.
   const previousPhotoCountRef = useRef<number | null>(null);
   const initialRebuildStartedRef = useRef(false);
-  const rebuildTimerRef = useRef<number | null>(null);
-
-  const scheduleAutomaticRebuild = useCallback(() => {
-    if (rebuildTimerRef.current !== null) {
-      window.clearTimeout(rebuildTimerRef.current);
-    }
-
-    // Wait until the photo count has been stable for 10 seconds. This gives
-    // the live camera time to finish producing the current burst of photos.
-    rebuildTimerRef.current = window.setTimeout(async () => {
-      rebuildTimerRef.current = null;
-
-      if (rebuildMutation.isPending) {
-        return;
-      }
-
-      try {
-        await rebuildMutation.mutateAsync();
-        await queryClient.invalidateQueries({
-          queryKey: ['face-recognition', 'clusters'],
-        });
-      } catch {
-        // The next observed photo-count change can retry automatically.
-      }
-    }, 10000);
-  }, [queryClient, rebuildMutation]);
 
   useEffect(() => {
     if (
@@ -206,28 +179,14 @@ export const FaceRecognitionPage = () => {
     const previousPhotoCount = previousPhotoCountRef.current;
     previousPhotoCountRef.current = photoCount;
 
-    // Always perform one automatic rebuild after the initial cluster data is
-    // available, but wait for the same 10-second settling window.
-    if (!initialRebuildStartedRef.current) {
-      initialRebuildStartedRef.current = true;
-      scheduleAutomaticRebuild();
-      return;
-    }
-
-    // New photos arrived. Restart the settling timer so the rebuild happens
-    // only after the stream has been quiet for 10 seconds.
-    if (
-      previousPhotoCount !== null &&
-      photoCount > previousPhotoCount
-    ) {
-      scheduleAutomaticRebuild();
-    }
+    // The single scheduler below performs the initial rebuild and subsequent
+    // rebuilds. Keep this effect limited to tracking the last observed count.
+    previousPhotoCountRef.current = photoCount;
   }, [
     clusters,
     clustersQuery.data,
     clustersQuery.isError,
     clustersQuery.isPending,
-    scheduleAutomaticRebuild,
   ]);
 
   useEffect(() => {
