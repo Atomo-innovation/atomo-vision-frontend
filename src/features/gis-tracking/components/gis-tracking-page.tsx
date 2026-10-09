@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import L from 'leaflet';
-import { MapPin, Search, WifiOff, X } from 'lucide-react';
+import { MapPin, Search, WifiOff, X, Route } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
@@ -23,6 +23,7 @@ export const GisTrackingPage = () => {
   const [allPlateDetections, setAllPlateDetections] = useState<DetectionEventDto[]>([]);
   const [plateSearch, setPlateSearch] = useState('');
   const [plateSearchLoading, setPlateSearchLoading] = useState(false);
+  const [showPlatePath, setShowPlatePath] = useState(false);
   const [plateRefreshTick, setPlateRefreshTick] = useState(0);
   const [plateSuggestion, setPlateSuggestion] = useState('');
   const [selectedPlateDetectionId, setSelectedPlateDetectionId] = useState<string | null>(null);
@@ -215,8 +216,14 @@ export const GisTrackingPage = () => {
     const bounds: L.LatLngExpression[] = [];
 
     const usedCoordinates = new Map<string, number>();
+    const chronologicalDetections = [...plateDetections].sort((a, b) => {
+      const aTime = a.occurred_at ? new Date(a.occurred_at).getTime() : 0;
+      const bTime = b.occurred_at ? new Date(b.occurred_at).getTime() : 0;
+      return aTime - bTime;
+    });
+    const pathCoordinates: L.LatLngExpression[] = [];
 
-    for (const event of plateDetections) {
+    for (const [detectionIndex, event] of chronologicalDetections.entries()) {
       const latitude = Number(event.latitude);
       const longitude = Number(event.longitude);
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
@@ -246,10 +253,16 @@ export const GisTrackingPage = () => {
       const markerLongitude = longitude + lngOffset;
       bounds.push([markerLatitude, markerLongitude]);
 
-      const marker = L.circleMarker([markerLatitude, markerLongitude], {
-        radius: 9,
-        color: '#1e3a8a',
-        fillColor: '#2563eb',
+      pathCoordinates.push([markerLatitude, markerLongitude]);
+      const sequenceNumber = detectionIndex + 1;
+      const marker = L.marker([markerLatitude, markerLongitude], {
+        title: plate + ' detection ' + sequenceNumber,
+        icon: L.divIcon({
+          className: 'atomo-plate-sequence-pin',
+          html: '<div style="width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2563eb;color:#fff;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:12px;font-weight:800;">' + sequenceNumber + '</div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+        }),
         weight: 3,
         fillOpacity: 0.95,
         pane: 'plate-detections',
@@ -257,12 +270,20 @@ export const GisTrackingPage = () => {
 
       marker.bindPopup(
         '<div style="min-width:210px"><strong>Vehicle / Number Plate</strong><br/>Plate: ' +
-        escapeHtml(plate) + '<br/>Time: ' +
+        escapeHtml(plate) + '<br/>Detection: ' + sequenceNumber + '<br/>Time: ' +
         escapeHtml(event.occurred_at ? new Date(event.occurred_at).toLocaleString() : 'Unknown') +
         '<br/>Camera: ' + escapeHtml(event.camera_name || 'Unknown') +
         '<br/>GPS: ' + latitude.toFixed(6) + ', ' + longitude.toFixed(6) + '</div>',
       );
       marker.addTo(nextPlateLayer);
+    }
+
+    // Draw a chronological route only when the user enables it for a searched plate.
+    if (showPlatePath && plateSearch.trim() && pathCoordinates.length > 1) {
+      L.polyline(pathCoordinates, {
+        color: '#0f766e', weight: 4, opacity: 0.9, dashArray: '8 7', lineCap: 'round',
+        pane: 'plate-detections',
+      }).addTo(nextPlateLayer);
     }
 
     // Swap the fully populated layer in one operation. The old layer stays
@@ -274,7 +295,7 @@ export const GisTrackingPage = () => {
     if (plateSearch.trim() && bounds.length > 0) {
       map.fitBounds(L.latLngBounds(bounds), { padding: [60, 60], maxZoom: 16, animate: false });
     }
-  }, [plateDetections]);
+  }, [plateDetections, showPlatePath, plateSearch]);
 
   useEffect(() => {
     let cancelled = false;
@@ -430,6 +451,14 @@ export const GisTrackingPage = () => {
               <button type="button" onClick={() => setPlateSearch('')} aria-label="Clear number plate search"
                 className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="size-4" /></button>
             ) : null}
+            <button type="button" onClick={() => setShowPlatePath((enabled) => !enabled)}
+              aria-pressed={showPlatePath} aria-label={showPlatePath ? 'Disable number plate path' : 'Enable number plate path'}
+              title={showPlatePath ? 'Disable detection path' : 'Show detection path'}
+              className={'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ' +
+                (showPlatePath ? 'bg-teal-700 text-white hover:bg-teal-800' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')}>
+              <Route className="size-4" />
+              <span>{showPlatePath ? 'Path On' : 'Path Off'}</span>
+            </button>
           </div>
           {plateSearch && !plateSearchLoading ? (
             <div className="mt-2 rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-600 shadow-md backdrop-blur">
