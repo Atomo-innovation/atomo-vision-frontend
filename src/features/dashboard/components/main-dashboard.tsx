@@ -6,7 +6,8 @@ import { DetectionEventHistory } from '@/features/cameras/history/components/det
 import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { DashboardCameraMap } from './dashboard-camera-map';
-import { getFaceEvents } from '@/features/face-recognition/api/get-face-events';
+import { getFaceClusters } from '@/features/face-recognition/api/get-face-events';
+import { api } from '@/lib/api-client';
 
 const DASHBOARD_REFRESH_MS = 3000;
 
@@ -30,25 +31,60 @@ const getTodayNumberPlateCount = async (): Promise<number> => {
 };
 
 const getTodayKnownFaceCount = async (): Promise<number> => {
-  // Count named person profiles, not presence rows. Presence is one latest
-  // event per profile, so using it undercounts known people who have not
-  // recently generated an event.
+  // Count recognition occurrences (events), not unique people/profiles.
+  // Only count events that resolve to a currently named person profile.
   const clusters = await getFaceClusters();
-  const knownPersonIds = new Set<string>();
+  const normalizeId = (value: string) =>
+    value.trim().replace(/^b['"]/, '').replace(/['"]$/, '').replace(/-/g, '').toLowerCase();
+  const namedPersonIds = new Set(
+    clusters
+      .filter((cluster) => {
+        const name = String(cluster.name ?? '').trim();
+        return cluster.type === 'person' &&
+          !!name &&
+          name.toLowerCase() !== 'unknown' &&
+          !/^profile\s+\d+$/i.test(name);
+      })
+      .map((cluster) => normalizeId(cluster.id)),
+  );
 
-  for (const cluster of clusters) {
-    const name = String(cluster.name ?? '').trim();
-    if (
-      cluster.type === 'person' &&
-      name &&
-      name.toLowerCase() !== 'unknown' &&
-      !/^profile\s+\d+$/i.test(name)
-    ) {
-      knownPersonIds.add(cluster.id);
+  const fromTime = getLocalDayStart();
+  let pageNumber = 1;
+  let recognizedCount = 0;
+  const pageSize = 100;
+
+  while (true) {
+    const rows = await api.get<Array<{
+      event_id?: string;
+      object_identifier?: string | null;
+      attributes?: Record<string, unknown> | null;
+    }>>('/face-recognition/events', {
+      params: {
+        from_time: fromTime,
+        page_size: pageSize,
+        page_number: pageNumber,
+      },
+    });
+    if (!Array.isArray(rows) || rows.length === 0) break;
+
+    for (const row of rows) {
+      const attributes = row.attributes ?? {};
+      const clusterId = [
+        attributes.face_cluster_id,
+        attributes.person_cluster_id,
+        attributes.cluster_id,
+        row.object_identifier,
+      ].find((value) => typeof value === 'string' && value.trim()) as string | undefined;
+      if (clusterId && namedPersonIds.has(normalizeId(clusterId))) {
+        recognizedCount += 1;
+      }
     }
+
+    if (rows.length < pageSize) break;
+    pageNumber += 1;
   }
 
-  return knownPersonIds.size;
+  return recognizedCount;
 };
 
 export const MainDashboard: React.FC = () => {
