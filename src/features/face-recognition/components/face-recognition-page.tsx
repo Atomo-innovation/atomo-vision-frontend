@@ -360,7 +360,38 @@ export const FaceRecognitionPage = () => {
     // Sending an existing person's exact name intentionally uses the backend
     // merge path: every photo in this unknown cluster is moved into that
     // person's existing identity.
-    await renameMutation.mutateAsync({ clusterId, name });
+    const renamedCluster = await renameMutation.mutateAsync({ clusterId, name });
+
+    // Update the visible Detection cards immediately. The server refresh below
+    // reconciles canonical cluster IDs and latest timestamps.
+    queryClient.setQueryData<import('../api/get-face-events').FaceEvent[]>(
+      ['face-recognition', 'events'],
+      (current) => {
+        if (!current) return current;
+        const merged = current.map((event) =>
+          event.person_cluster_id === clusterId ||
+          event.person_cluster_id === renamedCluster.id
+            ? {
+                ...event,
+                person_cluster_id: renamedCluster.id,
+                person_name: renamedCluster.name,
+                known: renamedCluster.type === 'person',
+              }
+            : event,
+        );
+        const latestByProfile = new Map<string, typeof merged[number]>();
+        for (const event of merged) {
+          const previous = latestByProfile.get(event.person_cluster_id);
+          if (!previous || Date.parse(event.occurred_at) > Date.parse(previous.occurred_at)) {
+            latestByProfile.set(event.person_cluster_id, event);
+          }
+        }
+        return Array.from(latestByProfile.values()).sort(
+          (left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at),
+        );
+      },
+    );
+
     setEditingId(null);
     setDraftName('');
     setSelectedPersonId('');
