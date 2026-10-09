@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { detectionWebSocketService } from '../api/detection-websocket-service';
-import type { DetectionEvent } from '../types/detection-types';
+import type { Detection, DetectionEvent } from '../types/detection-types';
 import {
   calculateVideoViewport,
   mapBoundingBoxToDisplay,
@@ -826,6 +826,10 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
       const unsubscribe = detectionWebSocketService.subscribeCamera(
         canonicalCameraId,
         (event) => {
+          // Some websocket packets can be null during reconnects; ignore them
+          // before reading camera/frame properties.
+          if (!event) return;
+
           // Absolute camera isolation: never draw another camera's event.
           if (
             String(event.camera_id).trim().toLowerCase() !==
