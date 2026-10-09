@@ -124,6 +124,19 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
       return;
     }
 
+    // Only submit recipients that are present in the current company-user list.
+    // Existing rules can contain recipients that have since been deactivated or removed.
+    const availableUserIds = new Set(
+      users.map((user: any) => user.user_id || user.id).filter(Boolean)
+    );
+    const validRecipients = recipients.filter(recipient =>
+      availableUserIds.has(recipient.user_id)
+    );
+    if (recipients.length > 0 && validRecipients.length === 0) {
+      setErrorMsg('The saved recipient is no longer an active user in this company. Select an active user before saving.');
+      return;
+    }
+
     const mapping = EVENT_TYPE_MAPPING[modelType] || { event_type: 'unknown', event_category: 'unknown' };
 
     const transformedConditions = conditions.map(c => {
@@ -148,7 +161,7 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
       cooldown_seconds: Number(cooldown),
       conditions: { all: transformedConditions },
       actions: actions.map(action => ({ ...action, type: 'CREATE_ALERT' as const })),
-      recipients,
+      recipients: validRecipients,
       enabled,
     };
 
