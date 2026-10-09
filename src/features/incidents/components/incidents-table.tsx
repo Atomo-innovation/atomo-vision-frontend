@@ -55,10 +55,10 @@ export const IncidentsTable: React.FC<IncidentsTableProps> = ({ incidents }) => 
               </span>
             </TableCell>
             <TableCell>
-              <span className="font-mono text-xs text-slate-500">{incident.branch_id}</span>
+              <span className="font-mono text-xs text-slate-500">{incident.branch_name || "—"}</span>
             </TableCell>
             <TableCell>
-              <span className="font-mono text-xs text-slate-500">{incident.zone_id}</span>
+              <span className="font-mono text-xs text-slate-500">{incident.zone_name || "—"}</span>
             </TableCell>
             <TableCell>
               <span
