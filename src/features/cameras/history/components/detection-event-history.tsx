@@ -107,7 +107,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   const [sortBy, setSortBy] = useState('created_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const pageSize = 10;
 
   useEffect(() => {
     setCameraId(defaultCameraId);
