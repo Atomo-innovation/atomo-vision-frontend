@@ -35,12 +35,34 @@ const getTodayKnownFaceCount = async (): Promise<number> => {
     page_size: 500,
   });
 
-  return result.items.filter((event) => {
+  // Count distinct named identities, not the number of face events. Depending
+  // on the backend response version, the recognized name can be in the
+  // detection payload or in the normalized object_identifier field.
+  const knownNames = new Set<string>();
+  for (const event of result.items) {
     const detections = event.result?.detections;
-    return Array.isArray(detections) && detections.some(
-      (detection) => detection.known === true,
-    );
-  }).length;
+    const knownDetections = Array.isArray(detections)
+      ? detections.filter((detection) => detection.known === true)
+      : [];
+
+    const candidateNames = knownDetections
+      .map((detection) => detection.name)
+      .concat(event.object_identifier ? [event.object_identifier] : []);
+
+    for (const candidate of candidateNames) {
+      const name = String(candidate ?? '').trim();
+      if (
+        !name ||
+        name.toLowerCase() === 'unknown' ||
+        /^profile\\s+\\d+$/i.test(name)
+      ) {
+        continue;
+      }
+      knownNames.add(name.toLocaleLowerCase());
+    }
+  }
+
+  return knownNames.size;
 };
 
 export const MainDashboard: React.FC = () => {
