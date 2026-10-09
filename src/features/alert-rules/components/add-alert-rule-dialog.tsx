@@ -97,7 +97,7 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
           return c;
         });
         setConditions(loadedConditions as any);
-        setActions(rule.actions || []);
+        setActions((rule.actions || []).map(action => ({ ...action, type: 'CREATE_ALERT' as const })));
         setRecipients(rule.recipients || []);
       } else if (!isEditing) {
         setName('');
@@ -147,7 +147,7 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
       severity,
       cooldown_seconds: Number(cooldown),
       conditions: { all: transformedConditions },
-      actions,
+      actions: actions.map(action => ({ ...action, type: 'CREATE_ALERT' as const })),
       recipients,
       enabled,
     };
