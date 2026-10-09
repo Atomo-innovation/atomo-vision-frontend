@@ -326,6 +326,25 @@ export const FaceRecognitionPage = () => {
     [clusters],
   );
 
+  // Count only recognized identities that have an actual assigned name.
+  // Unknown/profile-only clusters and unnamed detection rows must not inflate
+  // the known-person total.
+  const knownRecognizedPeopleCount = useMemo(() => {
+    const knownNames = new Set<string>();
+    for (const event of events) {
+      const name = String(event.person_name ?? '').trim();
+      if (
+        event.known &&
+        name &&
+        name.toLowerCase() !== 'unknown' &&
+        !/^profile\s+\d+$/i.test(name)
+      ) {
+        knownNames.add(name.toLocaleLowerCase());
+      }
+    }
+    return knownNames.size;
+  }, [events]);
+
   const unknownClusters = useMemo(
     () =>
       clusters.filter(
@@ -713,8 +732,8 @@ export const FaceRecognitionPage = () => {
               <p className="mt-1 text-2xl font-bold">{unknownClusters.length}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#0c121e]">
-              <p className="text-xs text-slate-500">Profiles seen</p>
-              <p className="mt-1 text-2xl font-bold">{events.length}</p>
+              <p className="text-xs text-slate-500">Known recognized people</p>
+              <p className="mt-1 text-2xl font-bold">{knownRecognizedPeopleCount}</p>
             </div>
           </div>
         </header>
