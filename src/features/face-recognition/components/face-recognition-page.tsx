@@ -142,6 +142,13 @@ export const FaceRecognitionPage = () => {
   const deletePhotoMutation = useDeleteFacePhoto();
 
   const [activeTab, setActiveTab] = useState<FaceTab>('overview');
+  const [presenceClock, setPresenceClock] = useState(() => Date.now());
+
+  // Re-evaluate present/away status even when no new event arrives.
+  useEffect(() => {
+    const timer = window.setInterval(() => setPresenceClock(Date.now()), 1500);
+    return () => window.clearInterval(timer);
+  }, []);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
   const [selectedPersonId, setSelectedPersonId] = useState('');
@@ -353,7 +360,38 @@ export const FaceRecognitionPage = () => {
     // Sending an existing person's exact name intentionally uses the backend
     // merge path: every photo in this unknown cluster is moved into that
     // person's existing identity.
-    await renameMutation.mutateAsync({ clusterId, name });
+    const renamedCluster = await renameMutation.mutateAsync({ clusterId, name });
+
+    // Update the visible Detection cards immediately. The server refresh below
+    // reconciles canonical cluster IDs and latest timestamps.
+    queryClient.setQueryData<import('../api/get-face-events').FaceEvent[]>(
+      ['face-recognition', 'events'],
+      (current) => {
+        if (!current) return current;
+        const merged = current.map((event) =>
+          event.person_cluster_id === clusterId ||
+          event.person_cluster_id === renamedCluster.id
+            ? {
+                ...event,
+                person_cluster_id: renamedCluster.id,
+                person_name: renamedCluster.name,
+                known: renamedCluster.type === 'person',
+              }
+            : event,
+        );
+        const latestByProfile = new Map<string, typeof merged[number]>();
+        for (const event of merged) {
+          const previous = latestByProfile.get(event.person_cluster_id);
+          if (!previous || Date.parse(event.occurred_at) > Date.parse(previous.occurred_at)) {
+            latestByProfile.set(event.person_cluster_id, event);
+          }
+        }
+        return Array.from(latestByProfile.values()).sort(
+          (left, right) => Date.parse(right.occurred_at) - Date.parse(left.occurred_at),
+        );
+      },
+    );
+
     setEditingId(null);
     setDraftName('');
     setSelectedPersonId('');
@@ -788,6 +826,18 @@ export const FaceRecognitionPage = () => {
                             }
                           >
                             {event.known ? "KNOWN" : "UNKNOWN"}
+                          </span>
+                          <span
+                            className={
+                              presenceClock - new Date(event.occurred_at).getTime() <= 5 * 60 * 1000
+                                ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700"
+                                : "rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500"
+                            }
+                            title="Present when detected within the last 5 minutes"
+                          >
+                            {presenceClock - new Date(event.occurred_at).getTime() <= 5 * 60 * 1000
+                              ? "PRESENT"
+                              : "AWAY"}
                           </span>
                         </div>
                         <div className="space-y-1.5 text-xs text-slate-500">

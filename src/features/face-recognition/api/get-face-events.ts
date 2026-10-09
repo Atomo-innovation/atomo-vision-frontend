@@ -80,104 +80,125 @@ export type FaceEvent = {
   zone_name?: string | null;
 };
 
-const EVENTS_ENDPOINT = '/face-recognition/events';
-const FACE_EVENT_COOLDOWN_MS = 5 * 60 * 1000;
+const EVENTS_ENDPOINT = '/face-recognition/presence';
+const PRESENCE_REFRESH_MS = 1500;
+export const FACE_PRESENCE_TIMEOUT_MS = 5 * 60 * 1000;
 
-type FaceDetectionEventRow = {
+type RawFaceEvent = {
   event_id: string;
   occurred_at: string;
   object_id: string;
   confidence?: number | string | null;
-  camera_name?: string | null;
-  camera_location?: string | null;
-  branch_name?: string | null;
-  company_name?: string | null;
-  zone_name?: string | null;
   object_identifier?: string | null;
+  camera_name?: string | null;
+  zone_name?: string | null;
   attributes?: Record<string, unknown> | null;
 };
 
-const attributeString = (
+const stringAttribute = (
   attributes: Record<string, unknown>,
   ...keys: string[]
-): string | null => {
+): string | undefined => {
   for (const key of keys) {
     const value = attributes[key];
     if (typeof value === 'string' && value.trim()) return value.trim();
   }
-  return null;
-};
-
-const attributeBoolean = (
-  attributes: Record<string, unknown>,
-  ...keys: string[]
-): boolean => {
-  for (const key of keys) {
-    const value = attributes[key];
-    if (typeof value === 'boolean') return value;
-    if (value === 'true' || value === 1) return true;
-    if (value === 'false' || value === 0) return false;
-  }
-  return false;
+  return undefined;
 };
 
 export const getFaceEvents = async (): Promise<FaceEvent[]> => {
-  const response = await api.get<FaceDetectionEventRow[]>(EVENTS_ENDPOINT, {
-    params: { page_size: 100, page_number: 1 },
-  });
+  // Prefer the canonical one-row-per-profile presence endpoint.
+  const presence = await api.get<FaceEvent[]>(EVENTS_ENDPOINT);
+  if (Array.isArray(presence) && presence.length > 0) {
+    // The cluster directory is the source of truth for the current display
+    // name. Reconcile it on every presence refresh instead of trusting names
+    // copied into older detection rows.
+    const clusters = await getFaceClusters().catch(() => []);
+    // Normalize UUID/hex/legacy bytes-string forms to one comparable key.
+    const normalizeId = (value: string) =>
+      value.trim().replace(/^b['"]/, '').replace(/['"]$/, '').replace(/-/g, '').toLowerCase();
+    const clusterById = new Map(
+      clusters.map((cluster) => [normalizeId(cluster.id), cluster]),
+    );
 
-  if (!Array.isArray(response)) return [];
+    // A presence row whose cluster was deleted during a merge is stale
+    // history, not a separate live identity. Do not render it as Profile N.
+    const latestByProfile = new Map<string, FaceEvent>();
+    for (const event of presence) {
+      if (!event.person_cluster_id || !Number.isFinite(Date.parse(event.occurred_at))) {
+        continue;
+      }
+      const cluster = clusterById.get(normalizeId(event.person_cluster_id));
+      if (!cluster) continue;
 
-  const events: FaceEvent[] = [];
-  const lastShownAt = new Map<string, number>();
-
-  for (const row of response) {
-    const attributes = row.attributes ?? {};
-    const clusterId =
-      attributeString(
-        attributes,
-        'face_cluster_id',
-        'person_cluster_id',
-        'cluster_id',
-      ) ?? row.object_identifier ?? row.object_id;
-
-    const personName =
-      attributeString(attributes, 'person_name', 'name', 'person') ??
-      row.object_identifier ??
-      'Unknown';
-
-    const identityKey = clusterId || personName.toLowerCase();
-    const occurredAt = Date.parse(row.occurred_at);
-
-    if (!Number.isFinite(occurredAt)) continue;
-
-    const previous = lastShownAt.get(identityKey);
-    if (
-      previous !== undefined &&
-      Math.abs(previous - occurredAt) < FACE_EVENT_COOLDOWN_MS
-    ) {
-      continue;
+      const canonical: FaceEvent = {
+        ...event,
+        person_cluster_id: cluster.id,
+        person_name: cluster.name,
+        known: cluster.type === 'person',
+      };
+      const key = normalizeId(cluster.id);
+      const previous = latestByProfile.get(key);
+      if (!previous || Date.parse(canonical.occurred_at) > Date.parse(previous.occurred_at)) {
+        latestByProfile.set(key, canonical);
+      }
     }
 
-    lastShownAt.set(identityKey, occurredAt);
+    return Array.from(latestByProfile.values()).sort(
+      (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at),
+    );
+  }
 
-    events.push({
+  // Compatibility fallback: older deployments may expose the presence route
+  // but return no rows because their event schema/assignment query differs.
+  // Use the existing normalized face-events endpoint so known detections still
+  // appear while the backend presence query is corrected.
+  const rows = await api.get<RawFaceEvent[]>('/face-recognition/events', {
+    params: { page_size: 100, page_number: 1 },
+  });
+  if (!Array.isArray(rows)) return [];
+
+  const clusters = await getFaceClusters().catch(() => []);
+  const clusterById = new Map(clusters.map((cluster) => [cluster.id, cluster]));
+  const latestByProfile = new Map<string, FaceEvent>();
+
+  for (const row of rows) {
+    const attributes = row.attributes ?? {};
+    const clusterId =
+      stringAttribute(attributes, 'face_cluster_id', 'person_cluster_id', 'cluster_id') ??
+      row.object_identifier ??
+      row.object_id;
+    if (!clusterId) continue;
+
+    const cluster = clusterById.get(clusterId);
+    const name = cluster?.name ??
+      stringAttribute(attributes, 'person_name', 'name', 'person') ??
+      row.object_identifier ??
+      'Unknown';
+    const event: FaceEvent = {
       event_id: row.event_id,
       occurred_at: row.occurred_at,
       object_id: row.object_id,
       confidence: row.confidence,
       person_cluster_id: clusterId,
-      person_name: personName,
-      known: attributeBoolean(attributes, 'known', 'authorized'),
+      person_name: name,
+      known: cluster?.type === 'person' ||
+        attributes.known === true ||
+        attributes.known === 'true',
       camera_name: row.camera_name,
-      camera_location: row.camera_location,
-      branch_name: row.branch_name,
-      company_name: row.company_name,
       zone_name: row.zone_name,
-    });
+    };
+
+    if (!Number.isFinite(Date.parse(event.occurred_at))) continue;
+    const current = latestByProfile.get(clusterId);
+    if (!current || Date.parse(event.occurred_at) > Date.parse(current.occurred_at)) {
+      latestByProfile.set(clusterId, event);
+    }
   }
 
-  return events;
+  return Array.from(latestByProfile.values()).sort(
+    (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at),
+  );
 };
 
 export const getFaceEventsQueryOptions = () =>
@@ -185,7 +206,7 @@ export const getFaceEventsQueryOptions = () =>
     queryKey: ['face-recognition', 'events'],
     queryFn: getFaceEvents,
     // Keep live presence fresh without requiring a full-page reload.
-    refetchInterval: 1500,
+    refetchInterval: PRESENCE_REFRESH_MS,
     refetchIntervalInBackground: true,
     refetchOnWindowFocus: true,
   });
