@@ -110,8 +110,29 @@ export const getFaceEvents = async (): Promise<FaceEvent[]> => {
   // Prefer the canonical one-row-per-profile presence endpoint.
   const presence = await api.get<FaceEvent[]>(EVENTS_ENDPOINT);
   if (Array.isArray(presence) && presence.length > 0) {
+    // The cluster directory is the source of truth for the current display
+    // name. Reconcile it on every presence refresh instead of trusting names
+    // copied into older detection rows.
+    const clusters = await getFaceClusters().catch(() => []);
+    const normalizeId = (value: string) =>
+      value.trim().replace(/^b['"]/, '').replace(/['"]$/, '');
+    const clusterById = new Map(
+      clusters.map((cluster) => [normalizeId(cluster.id), cluster]),
+    );
+
     return presence
       .filter((event) => Boolean(event.person_cluster_id) && Number.isFinite(Date.parse(event.occurred_at)))
+      .map((event) => {
+        const cluster = clusterById.get(normalizeId(event.person_cluster_id));
+        return cluster
+          ? {
+              ...event,
+              person_cluster_id: cluster.id,
+              person_name: cluster.name,
+              known: cluster.type === 'person',
+            }
+          : event;
+      })
       .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
   }
 
