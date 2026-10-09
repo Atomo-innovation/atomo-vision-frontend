@@ -84,20 +84,87 @@ const EVENTS_ENDPOINT = '/face-recognition/presence';
 const PRESENCE_REFRESH_MS = 1500;
 export const FACE_PRESENCE_TIMEOUT_MS = 5 * 60 * 1000;
 
-export const getFaceEvents = async (): Promise<FaceEvent[]> => {
-  // Use the backend's canonical presence endpoint, which returns one latest
-  // detection per persistent cluster and resolves the current cluster name.
-  // Do not apply a client-side five-minute event cooldown: that hid newer
-  // detections and made the card's "Last seen" timestamp stale.
-  const response = await api.get<FaceEvent[]>(EVENTS_ENDPOINT);
-  if (!Array.isArray(response)) return [];
+type RawFaceEvent = {
+  event_id: string;
+  occurred_at: string;
+  object_id: string;
+  confidence?: number | string | null;
+  object_identifier?: string | null;
+  camera_name?: string | null;
+  zone_name?: string | null;
+  attributes?: Record<string, unknown> | null;
+};
 
-  return response
-    .filter((event) => Boolean(event.person_cluster_id) && Number.isFinite(Date.parse(event.occurred_at)))
-    .sort(
-      (a, b) =>
-        Date.parse(b.occurred_at) - Date.parse(a.occurred_at),
-    );
+const stringAttribute = (
+  attributes: Record<string, unknown>,
+  ...keys: string[]
+): string | undefined => {
+  for (const key of keys) {
+    const value = attributes[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return undefined;
+};
+
+export const getFaceEvents = async (): Promise<FaceEvent[]> => {
+  // Prefer the canonical one-row-per-profile presence endpoint.
+  const presence = await api.get<FaceEvent[]>(EVENTS_ENDPOINT);
+  if (Array.isArray(presence) && presence.length > 0) {
+    return presence
+      .filter((event) => Boolean(event.person_cluster_id) && Number.isFinite(Date.parse(event.occurred_at)))
+      .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
+  }
+
+  // Compatibility fallback: older deployments may expose the presence route
+  // but return no rows because their event schema/assignment query differs.
+  // Use the existing normalized face-events endpoint so known detections still
+  // appear while the backend presence query is corrected.
+  const rows = await api.get<RawFaceEvent[]>('/face-recognition/events', {
+    params: { page_size: 100, page_number: 1 },
+  });
+  if (!Array.isArray(rows)) return [];
+
+  const clusters = await getFaceClusters().catch(() => []);
+  const clusterById = new Map(clusters.map((cluster) => [cluster.id, cluster]));
+  const latestByProfile = new Map<string, FaceEvent>();
+
+  for (const row of rows) {
+    const attributes = row.attributes ?? {};
+    const clusterId =
+      stringAttribute(attributes, 'face_cluster_id', 'person_cluster_id', 'cluster_id') ??
+      row.object_identifier ??
+      row.object_id;
+    if (!clusterId) continue;
+
+    const cluster = clusterById.get(clusterId);
+    const name = cluster?.name ??
+      stringAttribute(attributes, 'person_name', 'name', 'person') ??
+      row.object_identifier ??
+      'Unknown';
+    const event: FaceEvent = {
+      event_id: row.event_id,
+      occurred_at: row.occurred_at,
+      object_id: row.object_id,
+      confidence: row.confidence,
+      person_cluster_id: clusterId,
+      person_name: name,
+      known: cluster?.type === 'person' ||
+        attributes.known === true ||
+        attributes.known === 'true',
+      camera_name: row.camera_name,
+      zone_name: row.zone_name,
+    };
+
+    if (!Number.isFinite(Date.parse(event.occurred_at))) continue;
+    const current = latestByProfile.get(clusterId);
+    if (!current || Date.parse(event.occurred_at) > Date.parse(current.occurred_at)) {
+      latestByProfile.set(clusterId, event);
+    }
+  }
+
+  return Array.from(latestByProfile.values()).sort(
+    (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at),
+  );
 };
 
 export const getFaceEventsQueryOptions = () =>
