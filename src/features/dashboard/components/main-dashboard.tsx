@@ -30,25 +30,25 @@ const getTodayNumberPlateCount = async (): Promise<number> => {
 };
 
 const getTodayKnownFaceCount = async (): Promise<number> => {
-  // Use the canonical face-recognition presence/events API. The normalized
-  // detection-events endpoint does not consistently expose the nested
-  // detection.known/name fields, which caused this dashboard count to stay 0.
-  const events = await getFaceEvents();
-  const knownNames = new Set<string>();
+  // Count named person profiles, not presence rows. Presence is one latest
+  // event per profile, so using it undercounts known people who have not
+  // recently generated an event.
+  const clusters = await getFaceClusters();
+  const knownPersonIds = new Set<string>();
 
-  for (const event of events) {
-    const name = String(event.person_name ?? '').trim();
+  for (const cluster of clusters) {
+    const name = String(cluster.name ?? '').trim();
     if (
-      event.known &&
+      cluster.type === 'person' &&
       name &&
       name.toLowerCase() !== 'unknown' &&
       !/^profile\s+\d+$/i.test(name)
     ) {
-      knownNames.add(name.toLocaleLowerCase());
+      knownPersonIds.add(cluster.id);
     }
   }
 
-  return knownNames.size;
+  return knownPersonIds.size;
 };
 
 export const MainDashboard: React.FC = () => {
