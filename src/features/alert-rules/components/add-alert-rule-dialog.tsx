@@ -21,6 +21,7 @@ type AddAlertRuleDialogProps = {
 
 const RULE_FIELD_CONFIG: Record<string, { label: string, type: string, operators: Operator[] }> = {
   camera_id: { label: "Camera", type: "camera", operators: ["=="] },
+  event_type: { label: "Incidence Type", type: "event_type", operators: ["=="] },
   confidence: { label: "Confidence", type: "percentage", operators: ["==", ">=", ">", "<=", "<"] },
   zone_id: { label: "Zone", type: "zone", operators: ["=="] },
 };
@@ -32,6 +33,16 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
   const { data: rule, isLoading, isError } = useAlertRule(ruleId || '');
   const { data: currentDevice } = useCurrentDevice();
   const { data: cameras } = useCamerasForAssignment();
+  const { data: eventTypesData, isLoading: isLoadingEventTypes } = useQuery({
+    queryKey: ["alert-event-types"],
+    queryFn: () => api.get("/alert-rules/event-types"),
+    staleTime: 5 * 60 * 1000,
+  });
+  const eventTypes = Array.isArray(eventTypesData)
+    ? eventTypesData
+    : Array.isArray((eventTypesData as any)?.items)
+      ? (eventTypesData as any).items
+      : [];
   const { data: usersData } = useCompanyUsers(currentDevice?.companyId || '');
   const users = Array.isArray(usersData) ? usersData : [];
 
@@ -106,7 +117,7 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
         setSeverity('medium');
         setCooldown('300');
         setEnabled(true);
-        setConditions([{ field: 'camera_id', operator: '==', value: '' }]);
+        setConditions([{ field: 'event_type', operator: '==', value: '' }]);
         setActions([{ type: 'CREATE_ALERT', severity: 'medium' }]);
         setRecipients([{ user_id: currentDevice?.userId || '', channels: ['EMAIL'] }]);
       }
@@ -158,6 +169,11 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
     }
 
     const mapping = EVENT_TYPE_MAPPING[modelType] || { event_type: 'unknown', event_category: 'unknown' };
+    const selectedEventType = conditions.find(c => c.field === 'event_type')?.value;
+    if (conditions.some(c => c.field === 'event_type') && !selectedEventType) {
+      setErrorMsg('Please select an incidence type.');
+      return;
+    }
 
     const transformedConditions = conditions.map(c => {
       let val: any = c.value;
@@ -175,7 +191,7 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
       name,
       description,
       branch_id: currentDevice.branchId,
-      event_type: mapping.event_type,
+      event_type: selectedEventType || mapping.event_type,
       rule_type: 'EVENT' as const,
       severity,
       cooldown_seconds: Number(cooldown),
@@ -240,7 +256,7 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
             <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/10">
               <div className="flex justify-between items-center">
                 <h3 className="text-sm font-medium">Conditions</h3>
-                <Button type="button" variant="outline" size="sm" onClick={() => setConditions([...conditions, { field: 'camera_id', operator: '==', value: '' }])}><Plus className="size-4 mr-2" /> Add Condition</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setConditions([...conditions, { field: 'event_type', operator: '==', value: '' }])}><Plus className="size-4 mr-2" /> Add Condition</Button>
               </div>
               {conditions.map((cond, idx) => {
                 const config = RULE_FIELD_CONFIG[cond.field] || { type: 'text', operators: ['=='] };
@@ -260,7 +276,18 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
                       {config.operators.map(op => <option key={op} value={op}>{op}</option>)}
                     </select>
 
-                    {config.type === 'camera' ? (
+                    {config.type === 'event_type' ? (
+                      <select value={cond.value} onChange={e => {
+                        const nc = [...conditions]; nc[idx].value = e.target.value; setConditions(nc);
+                      }} required className="h-10 flex-1 rounded-md border px-3 text-sm dark:bg-[#0c121e]" disabled={isLoadingEventTypes || eventTypes.length === 0}>
+                        <option value="" disabled>{isLoadingEventTypes ? "Loading incidence types..." : eventTypes.length === 0 ? "No incidence types available" : "Select Incidence Type"}</option>
+                        {eventTypes.map((item: any) => {
+                          const value = typeof item === "string" ? item : item.value || item.event_type;
+                          const label = typeof item === "string" ? item : item.label || item.name || value;
+                          return value ? <option key={value} value={value}>{label}</option> : null;
+                        })}
+                      </select>
+                    ) : config.type === 'camera' ? (
                       <select value={cond.value} onChange={e => {
                         const nc = [...conditions]; nc[idx].value = e.target.value; setConditions(nc);
                       }} required className="h-10 flex-1 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
