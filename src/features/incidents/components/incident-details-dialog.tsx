@@ -5,8 +5,10 @@ import { api } from '@/lib/api-client';
 import { DetectionEventMedia } from '@/features/cameras/history/components/detection-event-media';
 import { Incident } from '../types';
 
+
 type IncidentEvent = {
   incident_event_id: string;
+  incident_id?: string;
   event_id: string;
   relation_type: string;
   camera_name?: string | null;
@@ -16,10 +18,29 @@ type IncidentEvent = {
   occurred_at: string;
   confidence?: string | number | null;
   media_url?: string | null;
-  result?: Record<string, any>;
-  telemetry?: Array<{ objects?: Array<{ object_identifier?: string }> }>;
+  result?: {
+    value?: {
+      detections?: Array<{
+        plate_number?: string;
+        confidence?: number;
+        plate_confidence?: number;
+      }>;
+    };
+  };
+  telemetry?: Array<{
+    objects?: Array<{
+      object_identifier?: string | null;
+    }>;
+  }>;
 };
-type EventsPage = { items: IncidentEvent[]; page: number; page_size: number; total: number };
+
+type EventsPage = {
+  items: IncidentEvent[];
+  page?: number;
+  page_size?: number;
+  total?: number;
+};
+
 type Props = { incident: Incident | null; onClose: () => void };
 
 export const IncidentDetailsDialog: React.FC<Props> = ({ incident, onClose }) => {
@@ -30,21 +51,45 @@ export const IncidentDetailsDialog: React.FC<Props> = ({ incident, onClose }) =>
   const [error, setError] = useState('');
   const pageSize = 20;
 
-  useEffect(() => {
-    if (!incident) return;
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-    api.get(`/incidents/${incident.incident_id}/events`, { params: { page, page_size: pageSize } })
-      .then((response: EventsPage) => {
-        if (cancelled) return;
-        setItems(Array.isArray(response?.items) ? response.items : []);
-        setTotal(Number(response?.total ?? 0));
-      })
-      .catch(() => { if (!cancelled) setError('Unable to load events. Check your connection and permissions, then try again.'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [incident?.incident_id, page]);
+useEffect(() => {
+  if (!incident) return;
+
+  let cancelled = false;
+  setLoading(true);
+  setError('');
+
+  api
+    .get(`/incidents/${incident.incident_id}/events`, {
+      params: { page, page_size: pageSize },
+    })
+
+.then((response: any) => {
+  if (cancelled) return;
+
+  // Support Axios response and direct JSON response
+  const payload = response?.data ?? response;
+
+  console.log('Incident events payload:', payload);
+  console.log('Events array:', payload?.items);
+
+  setItems(Array.isArray(payload?.items) ? payload.items : []);
+  setTotal(Number(payload?.total ?? payload?.items?.length ?? 0));
+})
+    .catch(() => {
+      if (!cancelled) {
+        setError(
+          'Unable to load events. Check your connection and permissions, then try again.'
+        );
+      }
+    })
+    .finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+
+  return () => {
+    cancelled = true;
+  };
+}, [incident?.incident_id, page]);
 
   useEffect(() => {
     setPage(1);
@@ -68,10 +113,22 @@ export const IncidentDetailsDialog: React.FC<Props> = ({ incident, onClose }) =>
           {!loading && error && <div className="py-10 text-center"><p className="text-sm text-red-600">{error}</p><button type="button" className="mt-3 rounded-md border px-3 py-1.5 text-sm" onClick={() => setPage((p) => p)}>Retry</button></div>}
           {!loading && !error && items.length === 0 && <p className="py-10 text-center text-sm text-slate-500">No events found for this incident.</p>}
           {!loading && !error && items.map((event) => {
-            const ids = event.telemetry?.flatMap((t) => (t.objects ?? []).map((o) => o.object_identifier).filter(Boolean)) ?? [];
-            const detections = Array.isArray(event.result?.value?.detections) ? event.result.value.detections : [];
-            const plates = detections.map((d: any) => d.plate_number).filter(Boolean);
-            const labels = [...new Set([...ids, ...plates])];
+
+const ids =
+  event.telemetry?.flatMap((t) =>
+    (t.objects ?? [])
+      .map((o) => o.object_identifier)
+      .filter((id): id is string => Boolean(id))
+  ) ?? [];
+
+const detections = event.result?.value?.detections ?? [];
+
+const plates = detections
+  .map((d) => d.plate_number)
+  .filter((plate): plate is string => Boolean(plate));
+
+const labels = [...new Set([...ids, ...plates])];
+
             return <article key={event.incident_event_id} className="grid gap-4 rounded-lg border border-slate-200 p-4 dark:border-white/10 md:grid-cols-[180px_minmax(0,1fr)]">
               <div className="flex h-32 items-center justify-center overflow-hidden rounded-md bg-slate-100 dark:bg-white/5">
                 <DetectionEventMedia
