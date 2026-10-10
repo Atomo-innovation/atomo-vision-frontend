@@ -43,12 +43,12 @@ const navItems = [
   {
     label: 'Watchlists',
     to: paths.app.alertRules.getHref(),
-    icon: <Bell aria-hidden="true" />,
+    icon: <ShieldAlert aria-hidden="true" />,
   },
   {
     label: 'Incidents',
     to: paths.app.incidents.getHref(),
-    icon: <ShieldAlert aria-hidden="true" />,
+    icon: <Bell aria-hidden="true" />,
   },
   {
     label: 'Cameras',
