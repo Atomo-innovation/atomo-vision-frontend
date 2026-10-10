@@ -44,13 +44,12 @@ export const buildDetectionEventParams = (
   return params;
 };
 
-
 export const buildDetectionEventSearchParams = (
   filters: DetectionEventFilters,
 ): Record<string, string> => {
   const params: Record<string, string> = {
     search: filters.search ?? '',
-    page_size: String(filters.page_size ?? 20),
+    page_size: String(filters.page_size ?? 10),
     page_number: String(filters.page ?? 1),
   };
 
@@ -103,7 +102,6 @@ export const getDetectionEvents = async (
   };
 };
 
-
 export const searchDetectionEvents = async (
   filters: DetectionEventFilters,
 ): Promise<DetectionEventListDto> => {
@@ -111,13 +109,33 @@ export const searchDetectionEvents = async (
     params: buildDetectionEventSearchParams(filters),
   });
 
-  const payload = Array.isArray(response)
-    ? response
-    : Array.isArray((response as { data?: unknown })?.data)
-      ? (response as { data: unknown[] }).data
-      : [];
+  // New API shape is { items, page_number, page_size, total }. Continue to
+  // accept the legacy array response while the backend is being updated.
+  const responseObject =
+    response && typeof response === 'object' && !Array.isArray(response)
+      ? (response as Record<string, unknown>)
+      : undefined;
+  const nestedData =
+    responseObject?.data &&
+    typeof responseObject.data === 'object' &&
+    !Array.isArray(responseObject.data)
+      ? (responseObject.data as Record<string, unknown>)
+      : undefined;
+  const pagePayload = responseObject?.items
+    ? responseObject
+    : nestedData?.items
+      ? nestedData
+      : undefined;
 
-  const items: DetectionEventDto[] = payload.map((row) => {
+  const rawItems = Array.isArray(pagePayload?.items)
+    ? pagePayload.items
+    : Array.isArray(response)
+      ? response
+      : Array.isArray(responseObject?.data)
+        ? responseObject.data
+        : [];
+
+  const items: DetectionEventDto[] = rawItems.map((row) => {
     const item = row as Record<string, unknown>;
     return {
       ...item,
@@ -131,11 +149,28 @@ export const searchDetectionEvents = async (
     };
   });
 
+  const page = typeof pagePayload?.page_number === 'number'
+    ? pagePayload.page_number
+    : typeof pagePayload?.page === 'number'
+      ? pagePayload.page
+      : (filters.page ?? 1);
+  const pageSize = typeof pagePayload?.page_size === 'number'
+    ? pagePayload.page_size
+    : (filters.page_size ?? 10);
+
+  // Exact totals come from the paginated backend response. With the legacy
+  // array response, infer whether another page may exist so Next still works;
+  // the backend must return total for an exact total count.
+  const total = typeof pagePayload?.total === 'number'
+    ? pagePayload.total
+    : (page - 1) * pageSize + items.length +
+      (items.length === pageSize ? 1 : 0);
+
   return {
     items,
-    page: filters.page ?? 1,
-    page_size: filters.page_size ?? 20,
-    total: items.length,
+    page,
+    page_size: pageSize,
+    total,
   };
 };
 
