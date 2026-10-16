@@ -881,57 +881,58 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
           const nowMs = Date.now();
           const BUFFER_MS = 1500;
+          const PLATE_BUFFER_MS = 250;
           const buffer = bufferedDetectionsRef.current;
+          const isPlate = (className: string) =>
+            ['number_plate', 'license_plate', 'plate'].includes(
+              className.toLowerCase().replace(/[-\\s]+/g, '_'),
+            );
+          const incoming = renderEvent.detections || [];
+          const hasPlateFrame = incoming.some((det) => isPlate(det.class_name));
 
-          // Remove model detections that have not been refreshed recently.
+          // Plate boxes are frame-only, not tracked: each new plate frame
+          // replaces all previous plate boxes, even when a car has moved.
+          // Other detection classes retain their existing buffering behavior.
           for (let i = buffer.length - 1; i >= 0; i--) {
-            if (nowMs - buffer[i].lastSeen > BUFFER_MS) {
+            const entry = buffer[i];
+            if (
+              nowMs - entry.lastSeen >
+                (isPlate(entry.detection.class_name) ? PLATE_BUFFER_MS : BUFFER_MS) ||
+              (hasPlateFrame && isPlate(entry.detection.class_name))
+            ) {
               buffer.splice(i, 1);
             }
           }
 
-          // Merge this model event into the camera's active detection set.
-          // Same-class objects are matched spatially; different classes
-          // (vehicle + number_plate + person + face + fire) coexist.
-          for (const detection of renderEvent.detections || []) {
+          for (const detection of incoming) {
+            if (isPlate(detection.class_name)) {
+              buffer.push({ detection, lastSeen: nowMs });
+              continue;
+            }
+
             const cx = (detection.bbox.x1 + detection.bbox.x2) / 2;
             const cy = (detection.bbox.y1 + detection.bbox.y2) / 2;
             let bestIndex = -1;
             let bestDistance = Infinity;
-
             for (let i = 0; i < buffer.length; i++) {
               const existing = buffer[i].detection;
               if (existing.class_name !== detection.class_name) continue;
-
-              const ex =
-                (existing.bbox.x1 + existing.bbox.x2) / 2;
-              const ey =
-                (existing.bbox.y1 + existing.bbox.y2) / 2;
+              const ex = (existing.bbox.x1 + existing.bbox.x2) / 2;
+              const ey = (existing.bbox.y1 + existing.bbox.y2) / 2;
               const distance = Math.hypot(cx - ex, cy - ey);
-
               if (distance < bestDistance) {
                 bestDistance = distance;
                 bestIndex = i;
               }
             }
-
-            // Match moving objects conservatively; otherwise create a new
-            // detection so multiple vehicles/people can remain visible.
             const maxMatchDistance = Math.max(
               120,
               Math.min(event.frame.width, event.frame.height) * 0.12,
             );
-
             if (bestIndex >= 0 && bestDistance <= maxMatchDistance) {
-              buffer[bestIndex] = {
-                detection,
-                lastSeen: nowMs,
-              };
+              buffer[bestIndex] = { detection, lastSeen: nowMs };
             } else {
-              buffer.push({
-                detection,
-                lastSeen: nowMs,
-              });
+              buffer.push({ detection, lastSeen: nowMs });
             }
           }
 
