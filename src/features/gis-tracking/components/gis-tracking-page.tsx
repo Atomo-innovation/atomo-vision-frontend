@@ -263,8 +263,6 @@ export const GisTrackingPage = () => {
           iconSize: [30, 30],
           iconAnchor: [15, 15],
         }),
-        weight: 3,
-        fillOpacity: 0.95,
         pane: 'plate-detections',
       });
 
