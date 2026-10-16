@@ -950,7 +950,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           bufferExpiryTimerRef.current = window.setTimeout(() => {
             const expiryNow = Date.now();
             for (let i = buffer.length - 1; i >= 0; i--) {
-              if (expiryNow - buffer[i].lastSeen > BUFFER_MS) {
+              if (expiryNow - buffer[i].lastSeen > (isPlate(buffer[i].detection.class_name) ? PLATE_BUFFER_MS : BUFFER_MS)) {
                 buffer.splice(i, 1);
               }
             }
@@ -965,7 +965,8 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
                 : current,
             );
             bufferExpiryTimerRef.current = null;
-          }, BUFFER_MS + 50);
+          }, PLATE_BUFFER_MS + 50);
+          // Keep the existing expiry timer for non-plate classes on later packets.
         },
       );
 
