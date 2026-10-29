@@ -27,6 +27,8 @@ interface EventDetection {
   similarity?: number | null;
   model_name?: string;
   image_url?: string | null;
+  plate_confirmed?: boolean | null;
+  plate_status?: string | null;
 }
 
 export interface DetectionEventResult {
