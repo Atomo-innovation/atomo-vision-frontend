@@ -19,6 +19,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { DetectionEventDetailModal } from './detection-event-detail-modal';
 import { DetectionEventMedia } from './detection-event-media';
 import { getEventTypeColor } from './event-colors';
+import { getPlateConfirmation } from './plate-confirmation';
 
 const EVENT_TYPES: Array<{ label: string; value: string }> = [
   { label: 'All types', value: '' },
@@ -362,6 +363,7 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                 {items.map((event) => {
                   const color = getEventTypeColor(event.event_type || '');
+                  const plateConfirmation = getPlateConfirmation(event);
 
                   return (
                     <tr
@@ -408,8 +410,18 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                           {event.event_type || '—'}
                         </span>
                       </td>
-                      <td className="px-3 py-3 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                        {getObjectValue(event)}
+                      <td className="px-3 py-3 text-[11px] font-semibold">
+                        <span
+                          className={
+                            plateConfirmation
+                              ? plateConfirmation.confirmed
+                                ? 'text-green-600 dark:text-green-400'
+                                : 'text-red-600 dark:text-red-400'
+                              : 'text-slate-800 dark:text-slate-200'
+                          }
+                        >
+                          {getObjectValue(event)}
+                        </span>
                       </td>
                       <td className="px-3 py-3 font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
                         {formatConfidence(event.confidence)}
