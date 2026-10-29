@@ -92,7 +92,10 @@ const getObjectValue = (event: DetectionEventDto) => {
       if (typeof value === 'string' && value.trim()) return value.trim();
     }
   }
-  return '—';
+
+  const className = String(event.class_name ?? event.object_type ?? event.event_type ?? '').toLowerCase();
+  const isPlate = className.includes('plate') || className.includes('number_plate') || className.includes('license_plate');
+  return isPlate ? 'No Recognition' : '—';
 };
 
 export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
