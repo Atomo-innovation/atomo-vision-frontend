@@ -558,6 +558,9 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             });
           }
 
+          // Latest-frame mode: discard every prior box before mapping the
+          // current frame's detections. No tracking persistence or stale trails.
+          trackedBoxesRef.current = [];
           processIncomingDetections(
             event,
             width,
@@ -879,92 +882,18 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
           latestEventRef.current = renderEvent;
 
-          const nowMs = Date.now();
-          const BUFFER_MS = 1500;
-          const buffer = bufferedDetectionsRef.current;
-
-          // Remove model detections that have not been refreshed recently.
-          for (let i = buffer.length - 1; i >= 0; i--) {
-            if (nowMs - buffer[i].lastSeen > BUFFER_MS) {
-              buffer.splice(i, 1);
-            }
-          }
-
-          // Merge this model event into the camera's active detection set.
-          // Same-class objects are matched spatially; different classes
-          // (vehicle + number_plate + person + face + fire) coexist.
-          for (const detection of renderEvent.detections || []) {
-            const cx = (detection.bbox.x1 + detection.bbox.x2) / 2;
-            const cy = (detection.bbox.y1 + detection.bbox.y2) / 2;
-            let bestIndex = -1;
-            let bestDistance = Infinity;
-
-            for (let i = 0; i < buffer.length; i++) {
-              const existing = buffer[i].detection;
-              if (existing.class_name !== detection.class_name) continue;
-
-              const ex =
-                (existing.bbox.x1 + existing.bbox.x2) / 2;
-              const ey =
-                (existing.bbox.y1 + existing.bbox.y2) / 2;
-              const distance = Math.hypot(cx - ex, cy - ey);
-
-              if (distance < bestDistance) {
-                bestDistance = distance;
-                bestIndex = i;
-              }
-            }
-
-            // Match moving objects conservatively; otherwise create a new
-            // detection so multiple vehicles/people can remain visible.
-            const maxMatchDistance = Math.max(
-              120,
-              Math.min(event.frame.width, event.frame.height) * 0.12,
-            );
-
-            if (bestIndex >= 0 && bestDistance <= maxMatchDistance) {
-              buffer[bestIndex] = {
-                detection,
-                lastSeen: nowMs,
-              };
-            } else {
-              buffer.push({
-                detection,
-                lastSeen: nowMs,
-              });
-            }
-          }
-
-          const bufferedEvent: DetectionEvent = {
-            ...renderEvent,
-            detections: buffer.map((entry) => entry.detection),
-          };
-
-          setRenderEvent(bufferedEvent);
-          scheduleDraw();
-
+          // Draw only detections from this exact incoming frame.
+          // Do not merge detections from previous model packets: that leaves
+          // stale boxes behind and makes plate boxes appear detached from plates.
           if (bufferExpiryTimerRef.current !== null) {
             window.clearTimeout(bufferExpiryTimerRef.current);
-          }
-          bufferExpiryTimerRef.current = window.setTimeout(() => {
-            const expiryNow = Date.now();
-            for (let i = buffer.length - 1; i >= 0; i--) {
-              if (expiryNow - buffer[i].lastSeen > BUFFER_MS) {
-                buffer.splice(i, 1);
-              }
-            }
-
-            setRenderEvent((current) =>
-              current
-                ? {
-                    ...current,
-                    frame: renderEvent.frame,
-                    detections: buffer.map((entry) => entry.detection),
-                  }
-                : current,
-            );
             bufferExpiryTimerRef.current = null;
-          }, BUFFER_MS + 50);
+          }
+          bufferedDetectionsRef.current = [];
+          trackedBoxesRef.current = [];
+          lastProcessedEventRef.current = null;
+          setRenderEvent(renderEvent);
+          scheduleDraw();
         },
       );
 
