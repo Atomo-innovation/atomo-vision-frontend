@@ -45,14 +45,6 @@ export function getPlateConfirmation(event: DetectionEventDto): PlateConfirmatio
     detectionAttributes,
   ];
 
-  let confirmed: boolean | null = null;
-  for (const source of sources) {
-    confirmed = confirmationFrom(source);
-    if (confirmed !== null) break;
-  }
-
-  if (confirmed === null) return null;
-
   const plateLike = /plate/i.test(
     [
       event.class_name,
@@ -64,5 +56,27 @@ export function getPlateConfirmation(event: DetectionEventDto): PlateConfirmatio
     ].filter(Boolean).join(' '),
   );
 
-  return plateLike ? { confirmed } : null;
+  if (!plateLike) return null;
+
+  let confirmed: boolean | null = null;
+  for (const source of sources) {
+    confirmed = confirmationFrom(source);
+    if (confirmed !== null) break;
+  }
+
+  // The model publishes plate_number only after its OCR track meets the
+  // configured confirmation threshold. A recognized plate value is therefore
+  // stronger evidence than absent or stale status metadata on history events.
+  const recognizedPlate =
+    (typeof event.object_identifier === 'string' && event.object_identifier.trim()) ||
+    (typeof eventAttributes?.plate_number === 'string' && eventAttributes.plate_number.trim()) ||
+    (typeof eventAttributes?.plate_text === 'string' && eventAttributes.plate_text.trim()) ||
+    (typeof firstDetection?.object_identifier === 'string' && firstDetection.object_identifier.trim()) ||
+    (typeof detectionAttributes?.plate_number === 'string' && detectionAttributes.plate_number.trim()) ||
+    (typeof detectionAttributes?.plate_text === 'string' && detectionAttributes.plate_text.trim());
+
+  if (recognizedPlate) return { confirmed: true };
+  if (confirmed === null) return null;
+
+  return { confirmed };
 }
