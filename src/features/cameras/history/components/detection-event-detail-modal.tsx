@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { DetectionEventDto } from '../api/detection-types';
 import { useDetectionEvent } from '../api/get-detection-events';
 import { DetectionEventMedia } from './detection-event-media';
+import { getPlateConfirmation } from './plate-confirmation';
 
 type DetectionEventDetailModalProps = {
   eventId: string | null;
@@ -40,42 +41,6 @@ const DetailField: React.FC<{
     </dd>
   </div>
 );
-
-const getPlateConfirmation = (event: DetectionEventDto) => {
-  const attributes =
-    event.attributes && typeof event.attributes === 'object'
-      ? event.attributes
-      : {};
-  const resultDetection = event.result?.detections?.[0];
-  const status = String(
-    event.plate_status ??
-      attributes.plate_status ??
-      attributes.plateStatus ??
-      ''
-  ).toLowerCase();
-  const explicitConfirmed =
-    event.plate_confirmed ??
-    attributes.plate_confirmed ??
-    attributes.plateConfirmed ??
-    resultDetection?.plate_confirmed;
-
-  const isPlate =
-    /plate/i.test(
-      `${event.class_name ?? ''} ${event.object_type ?? ''} ${event.model_name ?? ''}`
-    ) ||
-    explicitConfirmed !== undefined ||
-    status !== '';
-
-  if (!isPlate) return null;
-
-  const confirmed =
-    explicitConfirmed === true ||
-    explicitConfirmed === 1 ||
-    String(explicitConfirmed).toLowerCase() === 'true' ||
-    status === 'confirmed';
-
-  return { confirmed };
-};
 
 export const DetectionEventDetailModal: React.FC<
   DetectionEventDetailModalProps
