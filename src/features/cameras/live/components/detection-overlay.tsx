@@ -93,22 +93,22 @@ const CLASS_COLORS: Record<
     text: '#fecaca',
   },
   number_plate: {
-    stroke: '#f59e0b',
-    fill: 'rgba(245, 158, 11, 0.14)',
-    badgeBg: 'rgba(120, 53, 15, 0.94)',
-    text: '#fef3c7',
+    stroke: '#22c55e',
+    fill: 'rgba(34, 197, 94, 0.10)',
+    badgeBg: 'rgba(5, 46, 22, 0.94)',
+    text: '#dcfce7',
   },
   license_plate: {
-    stroke: '#f59e0b',
-    fill: 'rgba(245, 158, 11, 0.14)',
-    badgeBg: 'rgba(120, 53, 15, 0.94)',
-    text: '#fef3c7',
+    stroke: '#22c55e',
+    fill: 'rgba(34, 197, 94, 0.10)',
+    badgeBg: 'rgba(5, 46, 22, 0.94)',
+    text: '#dcfce7',
   },
   plate: {
-    stroke: '#f59e0b',
-    fill: 'rgba(245, 158, 11, 0.14)',
-    badgeBg: 'rgba(120, 53, 15, 0.94)',
-    text: '#fef3c7',
+    stroke: '#22c55e',
+    fill: 'rgba(34, 197, 94, 0.10)',
+    badgeBg: 'rgba(5, 46, 22, 0.94)',
+    text: '#dcfce7',
   },
   smoke: {
     stroke: '#f87171', // red-400
@@ -558,6 +558,9 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             });
           }
 
+          // Latest-frame mode: discard every prior box before mapping the
+          // current frame's detections. No tracking persistence or stale trails.
+          trackedBoxesRef.current = [];
           processIncomingDetections(
             event,
             width,
