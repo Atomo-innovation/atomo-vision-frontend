@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { DetectionEventDto } from '../api/detection-types';
 import { useDetectionEvent } from '../api/get-detection-events';
 import { DetectionEventMedia } from './detection-event-media';
+import { getPlateConfirmation } from './plate-confirmation';
 
 type DetectionEventDetailModalProps = {
   eventId: string | null;
@@ -69,6 +70,9 @@ const DetailBody: React.FC<{
 }> = ({ eventId, event: initialEvent, onClose }) => {
   const detailQuery = useDetectionEvent({ eventId });
   const event = initialEvent ?? detailQuery.data;
+  const plateConfirmation = event ? getPlateConfirmation(event) : null;
+  const objectValue = event?.object_identifier || '—';
+
   return (
     <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#111724]">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 px-5 py-3.5 backdrop-blur dark:border-white/10 dark:bg-[#111724]/95">
@@ -77,7 +81,15 @@ const DetailBody: React.FC<{
             Detection Event Details
           </h3>
           {event?.object_identifier && (
-            <p className="mt-0.5 text-xs font-semibold text-[#1b55f5]">
+            <p
+              className={`mt-0.5 text-xs font-semibold ${
+                plateConfirmation
+                  ? plateConfirmation.confirmed
+                    ? 'text-green-600 dark:text-green-400'
+                    : 'text-red-600 dark:text-red-400'
+                  : 'text-[#1b55f5]'
+              }`}
+            >
               {event.object_identifier}
             </p>
           )}
@@ -136,15 +148,25 @@ const DetailBody: React.FC<{
               />
               <DetailField
                 label="Object"
-                value={event.object_identifier || '—'}
+                value={
+                  <span
+                    className={
+                      plateConfirmation
+                        ? plateConfirmation.confirmed
+                          ? 'text-green-600 dark:text-green-400'
+                          : 'text-red-600 dark:text-red-400'
+                        : undefined
+                    }
+                  >
+                    {objectValue}
+                  </span>
+                }
               />
               <DetailField
                 label="Confidence"
                 value={formatConfidence(event.confidence)}
               />
             </dl>
-
-
           </>
         ) : detailQuery.isPending ? (
           <div className="space-y-4 py-2">

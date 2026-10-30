@@ -882,18 +882,94 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
           latestEventRef.current = renderEvent;
 
-          // Draw only detections from this exact incoming frame.
-          // Do not merge detections from previous model packets: that leaves
-          // stale boxes behind and makes plate boxes appear detached from plates.
+          const nowMs = Date.now();
+          const BUFFER_MS = 1500;
+          const PLATE_BUFFER_MS = 250;
+          const buffer = bufferedDetectionsRef.current;
+          const isPlate = (className: string) =>
+            ['number_plate', 'license_plate', 'plate'].includes(
+              className.toLowerCase().replace(/[-\\s]+/g, '_'),
+            );
+          const incoming = renderEvent.detections || [];
+          const hasPlateFrame = incoming.some((det) => isPlate(det.class_name));
+
+          // Plate boxes are frame-only, not tracked: each new plate frame
+          // replaces all previous plate boxes, even when a car has moved.
+          // Other detection classes retain their existing buffering behavior.
+          for (let i = buffer.length - 1; i >= 0; i--) {
+            const entry = buffer[i];
+            if (
+              nowMs - entry.lastSeen >
+                (isPlate(entry.detection.class_name) ? PLATE_BUFFER_MS : BUFFER_MS) ||
+              (hasPlateFrame && isPlate(entry.detection.class_name))
+            ) {
+              buffer.splice(i, 1);
+            }
+          }
+
+          for (const detection of incoming) {
+            if (isPlate(detection.class_name)) {
+              buffer.push({ detection, lastSeen: nowMs });
+              continue;
+            }
+
+            const cx = (detection.bbox.x1 + detection.bbox.x2) / 2;
+            const cy = (detection.bbox.y1 + detection.bbox.y2) / 2;
+            let bestIndex = -1;
+            let bestDistance = Infinity;
+            for (let i = 0; i < buffer.length; i++) {
+              const existing = buffer[i].detection;
+              if (existing.class_name !== detection.class_name) continue;
+              const ex = (existing.bbox.x1 + existing.bbox.x2) / 2;
+              const ey = (existing.bbox.y1 + existing.bbox.y2) / 2;
+              const distance = Math.hypot(cx - ex, cy - ey);
+              if (distance < bestDistance) {
+                bestDistance = distance;
+                bestIndex = i;
+              }
+            }
+            const maxMatchDistance = Math.max(
+              120,
+              Math.min(event.frame.width, event.frame.height) * 0.12,
+            );
+            if (bestIndex >= 0 && bestDistance <= maxMatchDistance) {
+              buffer[bestIndex] = { detection, lastSeen: nowMs };
+            } else {
+              buffer.push({ detection, lastSeen: nowMs });
+            }
+          }
+
+          const bufferedEvent: DetectionEvent = {
+            ...renderEvent,
+            detections: buffer.map((entry) => entry.detection),
+          };
+
+          setRenderEvent(bufferedEvent);
+          scheduleDraw();
+
           if (bufferExpiryTimerRef.current !== null) {
             window.clearTimeout(bufferExpiryTimerRef.current);
-            bufferExpiryTimerRef.current = null;
           }
-          bufferedDetectionsRef.current = [];
-          trackedBoxesRef.current = [];
-          lastProcessedEventRef.current = null;
-          setRenderEvent(renderEvent);
-          scheduleDraw();
+          bufferExpiryTimerRef.current = window.setTimeout(() => {
+            const expiryNow = Date.now();
+            for (let i = buffer.length - 1; i >= 0; i--) {
+              if (expiryNow - buffer[i].lastSeen > (isPlate(buffer[i].detection.class_name) ? PLATE_BUFFER_MS : BUFFER_MS)) {
+                buffer.splice(i, 1);
+              }
+            }
+
+            setRenderEvent((current) =>
+              current
+                ? {
+                    ...current,
+                    frame: renderEvent.frame,
+                    detections: buffer.map((entry) => entry.detection),
+                  }
+                : current,
+            );
+            bufferExpiryTimerRef.current = null;
+          }, PLATE_BUFFER_MS + 50);
+          // Keep the existing expiry timer for non-plate classes on later packets.
         },
       );
 
