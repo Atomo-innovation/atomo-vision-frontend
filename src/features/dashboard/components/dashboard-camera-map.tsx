@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import L from 'leaflet';
+import * as protomapsL from 'protomaps-leaflet';
 import { Camera, MapPin } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
@@ -8,7 +9,10 @@ import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-ca
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 
-const DEFAULT_CENTER: L.LatLngExpression = [22.3, 72.6];
+const GANDHINAGAR_CENTER: L.LatLngExpression = [23.2156, 72.6369];
+const GANDHINAGAR_BOUNDS = L.latLngBounds([23.105, 72.515], [23.326, 72.758]);
+const MIN_ZOOM = 10;
+const MAX_ZOOM = 16;
 
 export const DashboardCameraMap = () => {
   const mapElementRef = useRef<HTMLDivElement | null>(null);
@@ -28,21 +32,25 @@ export const DashboardCameraMap = () => {
   useEffect(() => {
     if (!mapElementRef.current || mapRef.current) return;
 
-    const tiles = L.tileLayer(
-      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors',
-        subdomains: ['a', 'b', 'c'],
-      },
-    );
+    // Use the same bundled Gandhinagar PMTiles basemap as the GIS Tracking page.
+    // This keeps the dashboard map fully offline with no external tile requests.
+    const offlineBase = protomapsL.leafletLayer({
+      url: '/maps/gandhinagar.pmtiles',
+      flavor: 'light',
+      lang: 'en',
+    }) as unknown as L.Layer;
+
     const map = L.map(mapElementRef.current, {
-      center: DEFAULT_CENTER,
-      zoom: 7,
-      minZoom: 1,
-      maxZoom: 19,
-      worldCopyJump: true,
-      layers: [tiles],
+      center: GANDHINAGAR_CENTER,
+      zoom: 12,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+      maxBounds: GANDHINAGAR_BOUNDS,
+      maxBoundsViscosity: 1,
+      worldCopyJump: false,
+      zoomControl: true,
+      attributionControl: true,
+      layers: [offlineBase],
     });
     const markers = L.layerGroup().addTo(map);
     markerLayerRef.current = markers;
@@ -156,7 +164,7 @@ export const DashboardCameraMap = () => {
         animate: false,
       });
     } else {
-      map.setView(DEFAULT_CENTER, 7, { animate: false });
+      map.setView(GANDHINAGAR_CENTER, 12, { animate: false });
     }
     window.setTimeout(() => map.invalidateSize(), 100);
   }, [cameras]);
@@ -193,7 +201,7 @@ export const DashboardCameraMap = () => {
         <div ref={mapElementRef} className="absolute inset-0 z-0" />
         {mapError ? (
           <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 shadow">
-            Map tiles could not load. Check your internet connection.
+            Offline Gandhinagar map data could not be loaded. Check that /maps/gandhinagar.pmtiles is included in the frontend build.
           </div>
         ) : null}
         {!camerasQuery.isLoading && locatedCameraCount === 0 ? (
