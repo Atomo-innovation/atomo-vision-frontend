@@ -27,6 +27,7 @@ export type AdoptedCamera = {
   model: string;
   room: string;
   location: string;
+  zoneId?: string | null;
   zone: string;
   department: string;
   cameraGroup: string;

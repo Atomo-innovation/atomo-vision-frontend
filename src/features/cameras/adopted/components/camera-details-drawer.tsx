@@ -1,13 +1,32 @@
-import { Cable, LayoutGrid, Puzzle, Settings, X, Loader2 } from 'lucide-react';
-import { useEffect, useState, useMemo } from 'react';
+import {
+  Cable,
+  LayoutGrid,
+  Loader2,
+  Play,
+  Puzzle,
+  Settings,
+  Square,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useNotifications } from '@/components/ui/notifications';
+import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { useCameraModelAssignments } from '@/features/cameras/adopted/api/get-camera-model-assignments';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 import { useMediaServers } from '@/features/media-servers/api/manage-media-servers';
 import { useModels } from '@/features/models/api/get-models';
 import { getModelIcon } from '@/features/models/utils/icons';
+import { useUser } from '@/lib/auth';
+import {
+  useCameraAssignments,
+  useCreateCameraAssignment,
+  useUpdateCameraAssignment,
+} from '@/services/camera-assignments.service';
+import { useZones } from '@/services/zones.service';
+import type { DeviceCameraAssignmentDto } from '@/types/api';
 import { cn } from '@/utils/cn';
 
 export type DrawerTab = 'overview' | 'sources' | 'settings' | 'plugins';
@@ -15,6 +34,12 @@ export type DrawerTab = 'overview' | 'sources' | 'settings' | 'plugins';
 type CameraDetailsDrawerProps = {
   camera: AdoptedCamera | null;
   open: boolean;
+  assignment?: DeviceCameraAssignmentDto;
+  isTogglingJob?: boolean;
+  onToggleJob?: (
+    camera: AdoptedCamera,
+    assignment?: DeviceCameraAssignmentDto,
+  ) => void;
   onClose: () => void;
   onDeleted?: () => void;
 };
@@ -35,9 +60,58 @@ const statusClass = {
 export const CameraDetailsDrawer = ({
   camera,
   open,
+  assignment: assignmentProp,
+  isTogglingJob: isTogglingJobProp,
+  onToggleJob,
   onClose,
 }: CameraDetailsDrawerProps) => {
+  const { addNotification } = useNotifications();
   const [tab, setTab] = useState<DrawerTab>('overview');
+
+  const { data: currentUser } = useUser();
+  const { data: cameraDevices = [] } = useCameraDevices({
+    queryConfig: { enabled: open },
+  });
+  const activeDevice = useMemo(
+    () =>
+      cameraDevices.find(
+        (d) => d.companyDeviceId === camera?.companyDeviceId,
+      ) ?? cameraDevices[0],
+    [cameraDevices, camera?.companyDeviceId],
+  );
+  const { data: zones = [] } = useZones({
+    companyId: activeDevice?.companyId || currentUser?.company_id || '',
+    branchId: activeDevice?.branchId || '',
+    queryConfig: { enabled: open },
+  });
+  const resolvedZoneName = useMemo(() => {
+    if (!camera) return '—';
+    const fromLookup = camera.zoneId
+      ? zones.find((z) => z.zone_id === camera.zoneId)?.name
+      : undefined;
+    return fromLookup || camera.zone || camera.zoneId || '—';
+  }, [camera, zones]);
+
+  const cameraAssignmentsQuery = useCameraAssignments({
+    deviceId: activeDevice?.deviceId ?? '',
+    queryConfig: {
+      enabled:
+        open &&
+        Boolean(camera) &&
+        Boolean(activeDevice?.deviceId) &&
+        assignmentProp === undefined,
+    },
+  });
+  const createAssignment = useCreateCameraAssignment();
+  const updateAssignment = useUpdateCameraAssignment();
+
+  const resolvedAssignment = useMemo(() => {
+    if (assignmentProp !== undefined) return assignmentProp;
+    if (!camera) return undefined;
+    return (cameraAssignmentsQuery.data ?? []).find(
+      (item) => !item.is_deleted && item.camera_id === camera.id,
+    );
+  }, [assignmentProp, camera, cameraAssignmentsQuery.data]);
 
   const { data: allModels = [], isLoading: isLoadingModels } = useModels();
   const { data: mediaServers = [] } = useMediaServers({
@@ -61,6 +135,69 @@ export const CameraDetailsDrawer = ({
       assignments.filter((a: any) => !a.is_deleted).map((a: any) => a.model_id),
     );
   }, [assignments]);
+
+  const isTogglingJob =
+    isTogglingJobProp ||
+    createAssignment.isPending ||
+    updateAssignment.isPending;
+
+  const handleToggleJob = () => {
+    if (!camera) return;
+    if (onToggleJob) {
+      onToggleJob(camera, resolvedAssignment);
+      return;
+    }
+    if (!activeDevice?.deviceId) {
+      addNotification({
+        type: 'error',
+        title: 'No device linked',
+        message: 'Could not find device_id for this camera.',
+      });
+      return;
+    }
+
+    if (resolvedAssignment) {
+      const nextStatus =
+        resolvedAssignment.status === 'running' ? 'stopped' : 'running';
+      updateAssignment.mutate(
+        {
+          assignmentId: resolvedAssignment.model_assign_id,
+          data: { status: nextStatus },
+        },
+        {
+          onSuccess: () => {
+            addNotification({
+              type: 'success',
+              title: nextStatus === 'running' ? 'Job started' : 'Job stopped',
+              message: `${camera.name} AI job is now ${nextStatus}.`,
+            });
+          },
+        },
+      );
+    } else {
+      createAssignment.mutate(
+        {
+          deviceId: activeDevice.deviceId,
+          data: {
+            camera_id: camera.id,
+            confidence_threshold: 0.5,
+            status: 'running',
+            start_date: new Date().toISOString().slice(0, 10),
+            end_date: null,
+          },
+        },
+        {
+          onSuccess: () => {
+            addNotification({
+              type: 'success',
+              title: 'Job started',
+              message: `${camera.name} assigned and running on device.`,
+            });
+          },
+        },
+      );
+    }
+  };
 
   useEffect(() => {
     if (!open || !camera) return;
@@ -206,9 +343,63 @@ export const CameraDetailsDrawer = ({
                   <li className="flex items-center justify-between px-4 py-3 text-sm">
                     <span className="text-slate-500">Zone</span>
                     <strong className="text-slate-900">
-                      {camera.zone || '—'}
+                      {resolvedZoneName}
                     </strong>
                   </li>
+                  <li className="flex items-center justify-between px-4 py-3 text-sm">
+                    <span className="text-slate-500">AI Job Status</span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize',
+                          resolvedAssignment?.status === 'running'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : resolvedAssignment?.status === 'paused'
+                              ? 'bg-amber-50 text-amber-700'
+                              : resolvedAssignment
+                                ? 'bg-slate-100 text-slate-700'
+                                : 'bg-slate-100 text-slate-500',
+                        )}
+                      >
+                        {resolvedAssignment
+                          ? resolvedAssignment.status
+                          : 'Unassigned'}
+                      </span>
+                      {resolvedAssignment?.runtime_status ? (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+                          {resolvedAssignment.runtime_status}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={isTogglingJob}
+                        onClick={handleToggleJob}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors disabled:opacity-50',
+                          resolvedAssignment?.status === 'running'
+                            ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                            : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100',
+                        )}
+                      >
+                        {resolvedAssignment?.status === 'running' ? (
+                          <>
+                            <Square className="size-3" aria-hidden="true" />
+                            Stop Job
+                          </>
+                        ) : (
+                          <>
+                            <Play className="size-3" aria-hidden="true" />
+                            Start Job
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </li>
+                  {resolvedAssignment?.last_error ? (
+                    <li className="bg-red-50 px-4 py-2 text-xs text-red-700">
+                      Last error: {resolvedAssignment.last_error}
+                    </li>
+                  ) : null}
                   <li className="flex items-center justify-between px-4 py-3 text-sm">
                     <span className="text-slate-500">Department</span>
                     <strong className="text-slate-900">
@@ -303,9 +494,7 @@ export const CameraDetailsDrawer = ({
                   <span className="text-xs font-semibold uppercase text-slate-500">
                     Zone
                   </span>
-                  <strong className="text-slate-900">
-                    {camera.zone || '—'}
-                  </strong>
+                  <strong className="text-slate-900">{resolvedZoneName}</strong>
                 </li>
                 <li className="flex flex-col gap-1 px-4 py-3 text-sm">
                   <span className="text-xs font-semibold uppercase text-slate-500">

@@ -16,6 +16,7 @@ export type CameraLiveEvent = {
   label: string;
   kind: CameraLiveEventKind;
   confidence: number;
+  zoneId?: string | null;
   zone: string;
   durationSec: number;
   thumbnailSvg?: string;
@@ -77,6 +78,7 @@ const toCameraLiveEvent = (
     label: toReadableLabel(dto),
     kind: toEventKind(dto),
     confidence: normalizedConfidence,
+    zoneId: dto.zone_id ?? null,
     zone: dto.zone_name || dto.zone_id || 'General',
     durationSec: 15,
     videoClipUrl: dto.media_url ?? undefined,

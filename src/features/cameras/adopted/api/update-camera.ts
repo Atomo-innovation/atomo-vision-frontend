@@ -19,10 +19,10 @@ export const updateCamera = async ({
   cameraId,
   data,
 }: UpdateCameraInput): Promise<AdoptedCamera> => {
-  const camera = await api.patch<
-    CameraUpdatePayload,
-    CameraDto
-  >(`/cameras/${cameraId}`, data);
+  const camera = await api.patch<CameraUpdatePayload, CameraDto>(
+    `/cameras/${cameraId}`,
+    data,
+  );
 
   return parseCameraResponse(camera);
 };
@@ -42,6 +42,12 @@ export const useUpdateCamera = ({
     onSuccess: (...args) => {
       void queryClient.invalidateQueries({ queryKey: ['cameras'] });
       void queryClient.invalidateQueries({ queryKey: ['home'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'desired-jobs'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'assignments'],
+      });
       mutationConfig?.onSuccess?.(...args);
     },
   });

@@ -27,49 +27,49 @@ const formatLastSeen = (value?: string): string => {
   return date.toLocaleString();
 };
 
-export const mapCameraDto = (dto: CameraDto): AdoptedCamera => ({
-  id: String(dto.camera_id),
-  name: dto.camera_name,
-  status: toUiStatus(dto.camera_status),
-  cameraStatus: dto.camera_status,
-  companyDeviceId: String(dto.company_device_id),
-  mediaServerId: dto.media_server_id ?? null,
-  cameraType: dto.camera_type || 'RTSP',
-  manufacturer: dto.camera_type || '—',
-  model: dto.resolution?.trim() || '—',
-  room: dto.location?.trim() || dto.zone?.trim() || '—',
-  location: dto.location?.trim() || '',
-  zone: dto.zone?.trim() || '',
-  department: dto.department?.trim() || '',
-  cameraGroup: dto.camera_group?.trim() || '',
-  provider: dto.camera_type || 'RTSP',
-  lastSeen: formatLastSeen(dto.updated_at),
-  rtspUrl: dto.rtsp_url,
-  latitude: dto.latitude,
-  longitude: dto.longitude,
-  errorMessage:
-    dto.camera_status?.toLowerCase() === 'disconnected'
-      ? 'Camera disconnected'
-      : undefined,
-});
+export const mapCameraDto = (dto: CameraDto): AdoptedCamera => {
+  const zoneId = dto.zone_id?.trim() || null;
+  const zoneLabel = dto.zone_name?.trim() || dto.zone?.trim() || '';
+
+  return {
+    id: String(dto.camera_id),
+    name: dto.camera_name,
+    status: toUiStatus(dto.camera_status),
+    cameraStatus: dto.camera_status,
+    companyDeviceId: String(dto.company_device_id),
+    mediaServerId: dto.media_server_id ?? null,
+    cameraType: dto.camera_type || 'RTSP',
+    manufacturer: dto.camera_type || '—',
+    model: dto.resolution?.trim() || '—',
+    room: dto.location?.trim() || zoneLabel || '—',
+    location: dto.location?.trim() || '',
+    zoneId,
+    zone: zoneLabel,
+    department: dto.department?.trim() || '',
+    cameraGroup: dto.camera_group?.trim() || '',
+    provider: dto.camera_type || 'RTSP',
+    lastSeen: formatLastSeen(dto.updated_at),
+    rtspUrl: dto.rtsp_url,
+    latitude: dto.latitude,
+    longitude: dto.longitude,
+    errorMessage:
+      dto.camera_status?.toLowerCase() === 'disconnected'
+        ? 'Camera disconnected'
+        : undefined,
+  };
+};
 
 export const getAdoptedCameras = async (
   companyDeviceId?: string,
 ): Promise<AdoptedCamera[]> => {
   const response = companyDeviceId
-    ? await api.get<never, CameraDto[]>(
-        `/devices/${companyDeviceId}/cameras`,
-      )
-    : await api.get<never, CameraDto[]>(
-        '/cameras',
-      );
+    ? await api.get<never, CameraDto[]>(`/devices/${companyDeviceId}/cameras`)
+    : await api.get<never, CameraDto[]>('/cameras');
 
   return unwrapList(response).map(mapCameraDto);
 };
 
-export const parseCameraResponse = (
-  response: CameraDto,
-): AdoptedCamera => {
+export const parseCameraResponse = (response: CameraDto): AdoptedCamera => {
   const dto = unwrapOne(response);
   if (!dto?.camera_id) {
     throw new Error('Camera not found');

@@ -22,6 +22,7 @@ import React, {
 import { createPortal } from 'react-dom';
 
 import { useNotifications } from '@/components/ui/notifications';
+import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { IncidentReplayModal } from '@/features/cameras/components/incident-replay-modal';
 import {
@@ -35,6 +36,8 @@ import {
   type StreamPlayerRef,
   type StreamStatus,
 } from '@/features/cameras/live/components/stream-player';
+import { useUser } from '@/lib/auth';
+import { useZones } from '@/services/zones.service';
 import { cn } from '@/utils/cn';
 
 type CameraUILiveModalProps = {
@@ -53,8 +56,43 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
   allCameras = [],
 }) => {
   const { addNotification } = useNotifications();
+  const { data: currentUser } = useUser();
+  const { data: cameraDevices = [] } = useCameraDevices({
+    queryConfig: { enabled: open },
+  });
+  const activeDevice = useMemo(
+    () =>
+      cameraDevices.find(
+        (d) => d.companyDeviceId === camera?.companyDeviceId,
+      ) ?? cameraDevices[0],
+    [cameraDevices, camera?.companyDeviceId],
+  );
+  const { data: zones = [] } = useZones({
+    companyId: activeDevice?.companyId || currentUser?.company_id || '',
+    branchId: activeDevice?.branchId || '',
+    queryConfig: { enabled: open },
+  });
+  const zoneNameById = useMemo(
+    () => new Map(zones.map((z) => [z.zone_id, z.name])),
+    [zones],
+  );
+
   const eventsQuery = useCameraEvents({ cameraId: camera?.id || '' });
-  const events = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data]);
+  const events = useMemo(() => {
+    const raw = eventsQuery.data ?? [];
+    return raw.map((event) => {
+      const resolvedZone =
+        (event.zoneId ? zoneNameById.get(event.zoneId) : undefined) ||
+        (camera?.zoneId && event.zoneId === camera.zoneId
+          ? camera.zone
+          : undefined) ||
+        event.zone;
+      return {
+        ...event,
+        zone: resolvedZone || 'General',
+      };
+    });
+  }, [eventsQuery.data, zoneNameById, camera?.zoneId, camera?.zone]);
 
   // UI States
   const [qualityProfile, setQualityProfile] = useState<'hd' | 'sd'>('hd');
@@ -473,7 +511,8 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                     aria-hidden="true"
                   />
                   <span>
-                    WebRTC · {qualityProfile.toUpperCase()} · {camera.cameraType || 'RTSP'}
+                    WebRTC · {qualityProfile.toUpperCase()} ·{' '}
+                    {camera.cameraType || 'RTSP'}
                   </span>
                 </div>
               ) : null}

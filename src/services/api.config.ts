@@ -59,5 +59,17 @@ export const API_URLS = {
       url: '/companies/{companyId}/branches/{branchId}/zones',
       method: 'GET',
     },
+    createByBranch: {
+      url: '/companies/{companyId}/branches/{branchId}/zones',
+      method: 'POST',
+    },
+    update: {
+      url: '/zones/{zoneId}',
+      method: 'PATCH',
+    },
+    delete: {
+      url: '/zones/{zoneId}',
+      method: 'DELETE',
+    },
   },
 } as const;

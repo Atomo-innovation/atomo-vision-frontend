@@ -42,7 +42,9 @@ export const EditCameraDialog = ({
     });
 
   const initialAssignedModelIds = useMemo(() => {
-    return new Set(assignments.map((a: any) => a.model_id));
+    return new Set(
+      assignments.filter((a) => !a.is_deleted).map((a) => a.model_id),
+    );
   }, [assignments]);
 
   useEffect(() => {

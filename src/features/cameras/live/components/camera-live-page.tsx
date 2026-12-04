@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { paths } from '@/config/paths';
+import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { IncidentReplayModal } from '@/features/cameras/components/incident-replay-modal';
@@ -31,6 +32,8 @@ import {
   type StreamPlayerRef,
   type StreamStatus,
 } from '@/features/cameras/live/components/stream-player';
+import { useUser } from '@/lib/auth';
+import { useZones } from '@/services/zones.service';
 import { cn } from '@/utils/cn';
 
 type CameraLivePageProps = {
@@ -46,6 +49,22 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
 }) => {
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
+  const { data: currentUser } = useUser();
+  const { data: cameraDevices = [] } = useCameraDevices();
+  const activeDevice = useMemo(
+    () =>
+      cameraDevices.find((d) => d.companyDeviceId === camera.companyDeviceId) ??
+      cameraDevices[0],
+    [cameraDevices, camera.companyDeviceId],
+  );
+  const { data: zones = [] } = useZones({
+    companyId: activeDevice?.companyId || currentUser?.company_id || '',
+    branchId: activeDevice?.branchId || '',
+  });
+  const zoneNameById = useMemo(
+    () => new Map(zones.map((z) => [z.zone_id, z.name])),
+    [zones],
+  );
   const camerasQuery = useAdoptedCameras();
   const eventsQuery = useCameraEvents({ cameraId: camera.id });
 
@@ -68,11 +87,21 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
   }, [camerasQuery.data, camera]);
 
   const events = useMemo(() => {
-    const list = eventsQuery.data ?? [];
+    const raw = eventsQuery.data ?? [];
+    const resolved = raw.map((event) => ({
+      ...event,
+      zone:
+        (event.zoneId ? zoneNameById.get(event.zoneId) : undefined) ||
+        (camera.zoneId && event.zoneId === camera.zoneId
+          ? camera.zone
+          : undefined) ||
+        event.zone ||
+        'General',
+    }));
     return filter === 'All'
-      ? list
-      : list.filter((event) => event.kind === filter);
-  }, [eventsQuery.data, filter]);
+      ? resolved
+      : resolved.filter((event) => event.kind === filter);
+  }, [eventsQuery.data, filter, zoneNameById, camera.zoneId, camera.zone]);
 
   const handleBack = useCallback(() => {
     if (onClose) {

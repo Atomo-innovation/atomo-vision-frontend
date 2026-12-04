@@ -26,21 +26,29 @@ export const CameraModelsEditor = ({ camera }: CameraModelsEditorProps) => {
 
   const { addNotification } = useNotifications();
 
+  const activeAssignments = useMemo(
+    () => assignments.filter((a) => !a.is_deleted),
+    [assignments],
+  );
+
   const assignedModelIds = useMemo(() => {
-    return new Set(assignments.map((a: any) => a.model_id));
-  }, [assignments]);
+    return new Set(activeAssignments.map((a) => a.model_id));
+  }, [activeAssignments]);
 
   const handleToggle = async (modelId: string, isAssigned: boolean) => {
     if (isAssigned) {
       // Find the assignment to delete
-      const assignment = assignments.find((a: any) => a.model_id === modelId);
+      const assignment = activeAssignments.find((a) => a.model_id === modelId);
       if (assignment) {
         deleteAssignment.mutate(assignment.camera_model_assign_id, {
           onError: (error: any) => {
             addNotification({
               type: 'error',
               title: 'Failed to unassign model',
-              message: error.message,
+              message:
+                error?.response?.data?.detail ||
+                error?.message ||
+                'Could not unassign model.',
             });
           },
         });
@@ -53,11 +61,17 @@ export const CameraModelsEditor = ({ camera }: CameraModelsEditorProps) => {
         queryClient.invalidateQueries({
           queryKey: ['camera-model-assignments', camera.id],
         });
+        queryClient.invalidateQueries({
+          queryKey: ['devices', 'desired-jobs'],
+        });
       } catch (error: any) {
         addNotification({
           type: 'error',
           title: 'Failed to assign model',
-          message: error.message || 'Unknown error occurred.',
+          message:
+            error?.response?.data?.detail ||
+            error?.message ||
+            'Unknown error occurred.',
         });
       }
     }

@@ -13,11 +13,7 @@ export const commonValidations = {
     .min(2, 'Must be at least 2 characters')
     .max(64, 'Must be at most 64 characters')
     .regex(/[a-zA-Z]/, 'Must include at least one letter'),
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Required')
-    .email('Invalid email'),
+  email: z.string().trim().min(1, 'Required').email('Invalid email'),
   mobile: z
     .string()
     .trim()
@@ -34,15 +30,17 @@ export const commonValidations = {
   deviceStatus: z.enum(['Active', 'Inactive', 'Maintenance', 'offline']),
 };
 
-export const userSchema = z.object({
-  name: z.string().min(1, 'Required').max(80, 'Too long'),
-  email: commonValidations.email,
-  password: commonValidations.password,
-  confirmPassword: z.string().min(1, 'Required'),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ['confirmPassword'],
-});
+export const userSchema = z
+  .object({
+    name: z.string().min(1, 'Required').max(80, 'Too long'),
+    email: commonValidations.email,
+    password: commonValidations.password,
+    confirmPassword: z.string().min(1, 'Required'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords don't match",
+    path: ['confirmPassword'],
+  });
 
 export type UserFormInput = z.infer<typeof userSchema>;
 
@@ -89,7 +87,11 @@ export const addressSchema = z.object({
     .trim()
     .min(1, 'Required')
     .max(128, 'Must be at most 128 characters'),
-  landmark: z.string().trim().min(1, 'Required').max(128, 'Must be at most 128 characters'),
+  landmark: z
+    .string()
+    .trim()
+    .min(1, 'Required')
+    .max(128, 'Must be at most 128 characters'),
   street: z
     .string()
     .trim()
@@ -131,11 +133,13 @@ export type DeviceSettingsFields = z.infer<typeof deviceSettingsSchema>;
 const optionalCoordinate = (label: string, min: number, max: number) =>
   z.preprocess(
     (value) => {
-      if (value === '' || value === null || value === undefined) return undefined;
+      if (value === '' || value === null || value === undefined)
+        return undefined;
       const parsed = Number(value);
       return Number.isFinite(parsed) ? parsed : value;
     },
-    z.number()
+    z
+      .number()
       .min(min, `${label} must be between ${min} and ${max}`)
       .max(max, `${label} must be between ${min} and ${max}`)
       .optional(),
@@ -146,6 +150,7 @@ export const cameraFieldsSchema = z.object({
   cameraType: z.enum(['RTSP', 'USB', 'MIPI']).default('RTSP'),
   mediaServerId: z.string().optional().nullable(),
   location: commonValidations.stringMin1,
+  zoneId: z.string().optional(),
   zone: z.string().optional(),
   department: z.string().optional(),
   cameraGroup: z.string().optional(),

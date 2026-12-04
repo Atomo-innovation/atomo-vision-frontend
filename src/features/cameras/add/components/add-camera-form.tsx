@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
+import { ZoneSelectorField } from '@/components/zones/zone-selector-field';
 import { paths } from '@/config/paths';
 import type { CameraDeviceOption } from '@/features/cameras/add/api/get-camera-devices';
 import { useCurrentDevice } from '@/features/device/api/get-current-device';
@@ -33,6 +34,7 @@ export type AddCameraInput = {
   mediaServerId?: string | null;
   companyDeviceId: string;
   location: string;
+  zoneId?: string | null;
   zone?: string;
   department?: string;
   cameraGroup?: string;
@@ -40,6 +42,7 @@ export type AddCameraInput = {
   longitude?: number;
   sources: CameraSource[];
   selectedModelIds: string[];
+  activateJobImmediately?: boolean;
 };
 
 type AddCameraFormProps = {
@@ -85,6 +88,12 @@ export const AddCameraForm = ({
     initialCompanyDeviceId || devices[0]?.companyDeviceId || '',
   );
   const [isAddServerOpen, setIsAddServerOpen] = useState(false);
+  const [activateJobImmediately, setActivateJobImmediately] = useState(true);
+
+  const activeModels = useMemo(
+    () => models.filter((m) => !m.is_deleted),
+    [models],
+  );
 
   const activeDevice = useMemo(
     () =>
@@ -149,12 +158,20 @@ export const AddCameraForm = ({
           return;
         }
         setSourcesError(null);
+        const activeIds = new Set(activeModels.map((m) => m.model_id));
+        const normalizedSelectedModelIds =
+          activeIds.size > 0
+            ? [...selectedModelIds].filter((id) => activeIds.has(id))
+            : [...selectedModelIds];
+
         onSave({
           ...values,
+          zoneId: values.zoneId?.trim() || null,
           cameraType: values.cameraType ?? 'RTSP',
           mediaServerId: values.mediaServerId?.trim() || null,
           sources: sources.filter((s) => s.url.trim()),
-          selectedModelIds: [...selectedModelIds],
+          selectedModelIds: normalizedSelectedModelIds,
+          activateJobImmediately,
         });
       }}
       options={{
@@ -165,6 +182,7 @@ export const AddCameraForm = ({
           cameraType: 'RTSP',
           mediaServerId: mediaServers[0]?.media_server_id || '',
           location: '',
+          zoneId: '',
           zone: '',
           department: '',
           cameraGroup: '',
@@ -178,7 +196,7 @@ export const AddCameraForm = ({
         const cameraType = watch('cameraType') ?? 'RTSP';
         const mediaServerId = watch('mediaServerId') ?? '';
         const location = watch('location');
-        const zone = watch('zone');
+        const zoneId = watch('zoneId');
         const department = watch('department');
         const cameraGroup = watch('cameraGroup');
         const watchedDeviceId = watch('companyDeviceId');
@@ -190,7 +208,8 @@ export const AddCameraForm = ({
         const selectedServer = mediaServers.find(
           (s) => s.media_server_id === mediaServerId,
         );
-        const requiresRtsp = Boolean(mediaServerId?.trim()) || cameraType === 'RTSP';
+        const requiresRtsp =
+          Boolean(mediaServerId?.trim()) || cameraType === 'RTSP';
 
         const nameOk = Boolean(name?.trim());
         const locationOk = Boolean(location?.trim());
@@ -315,26 +334,18 @@ export const AddCameraForm = ({
                       registration={register('longitude')}
                       placeholder="72.5714"
                     />
-                    {zones.length > 0 ? (
-                      <Select
-                        label="Zone"
-                        error={formState.errors['zone']}
-                        registration={register('zone')}
-                        options={[
-                          { label: 'None', value: '' },
-                          ...zones.map((z) => ({
-                            label: z.name,
-                            value: z.zone_id,
-                          })),
-                        ]}
+                    <div className="sm:col-span-2">
+                      <ZoneSelectorField
+                        companyId={companyId}
+                        branchId={branchId}
+                        value={zoneId}
+                        error={formState.errors['zoneId']}
+                        registration={register('zoneId')}
+                        onSelectZoneId={(nextZoneId) => {
+                          setValue('zoneId', nextZoneId, { shouldDirty: true });
+                        }}
                       />
-                    ) : (
-                      <Input
-                        label="Zone"
-                        error={formState.errors['zone']}
-                        registration={register('zone')}
-                      />
-                    )}
+                    </div>
                     <Input
                       label="Department"
                       error={formState.errors['department']}
@@ -367,89 +378,112 @@ export const AddCameraForm = ({
                         />
                       ))}
                     </div>
-                  ) : models.length === 0 ? (
+                  ) : activeModels.length === 0 ? (
                     <p className="text-sm text-slate-400">
                       No models available.
                     </p>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {models
-                        .filter((m) => !m.is_deleted)
-                        .map((model) => {
-                          const isSelected = selectedModelIds.has(
-                            model.model_id,
-                          );
-                          const Icon = getModelIcon(model.model_name);
-                          return (
-                            <button
-                              key={model.model_id}
-                              type="button"
-                              onClick={() => toggleModel(model.model_id)}
+                      {activeModels.map((model) => {
+                        const isSelected = selectedModelIds.has(model.model_id);
+                        const Icon = getModelIcon(model.model_name);
+                        return (
+                          <button
+                            key={model.model_id}
+                            type="button"
+                            onClick={() => toggleModel(model.model_id)}
+                            className={cn(
+                              'flex items-center gap-3 rounded-lg border p-3 text-left transition-all',
+                              isSelected
+                                ? 'border-indigo-300 bg-indigo-50 ring-1 ring-indigo-200'
+                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
+                            )}
+                          >
+                            <div
                               className={cn(
-                                'flex items-center gap-3 rounded-lg border p-3 text-left transition-all',
+                                'flex size-9 shrink-0 items-center justify-center rounded-lg border',
                                 isSelected
-                                  ? 'border-indigo-300 bg-indigo-50 ring-1 ring-indigo-200'
-                                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
+                                  ? 'border-indigo-200 bg-indigo-100 text-indigo-700'
+                                  : 'border-slate-200 bg-slate-50 text-slate-500',
                               )}
                             >
-                              <div
+                              <Icon className="size-4" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p
                                 className={cn(
-                                  'flex size-9 shrink-0 items-center justify-center rounded-lg border',
+                                  'text-sm font-medium',
                                   isSelected
-                                    ? 'border-indigo-200 bg-indigo-100 text-indigo-700'
-                                    : 'border-slate-200 bg-slate-50 text-slate-500',
+                                    ? 'text-indigo-900'
+                                    : 'text-slate-900',
                                 )}
                               >
-                                <Icon className="size-4" />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p
-                                  className={cn(
-                                    'text-sm font-medium',
-                                    isSelected
-                                      ? 'text-indigo-900'
-                                      : 'text-slate-900',
-                                  )}
+                                {model.model_name}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                Threshold:{' '}
+                                {(model.confidence_threshold * 100).toFixed(0)}%
+                              </p>
+                            </div>
+                            <div
+                              className={cn(
+                                'flex size-5 shrink-0 items-center justify-center rounded border transition-colors',
+                                isSelected
+                                  ? 'border-indigo-500 bg-indigo-500 text-white'
+                                  : 'border-slate-300 bg-white',
+                              )}
+                            >
+                              {isSelected && (
+                                <svg
+                                  className="size-3"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  strokeWidth={3}
                                 >
-                                  {model.model_name}
-                                </p>
-                                <p className="text-xs text-slate-500">
-                                  Threshold:{' '}
-                                  {(model.confidence_threshold * 100).toFixed(
-                                    0,
-                                  )}
-                                  %
-                                </p>
-                              </div>
-                              <div
-                                className={cn(
-                                  'flex size-5 shrink-0 items-center justify-center rounded border transition-colors',
-                                  isSelected
-                                    ? 'border-indigo-500 bg-indigo-500 text-white'
-                                    : 'border-slate-300 bg-white',
-                                )}
-                              >
-                                {isSelected && (
-                                  <svg
-                                    className="size-3"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke="currentColor"
-                                    strokeWidth={3}
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      d="M5 13l4 4L19 7"
-                                    />
-                                  </svg>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
+
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={activateJobImmediately}
+                        onChange={(e) =>
+                          setActivateJobImmediately(e.target.checked)
+                        }
+                        className="mt-0.5 size-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <div className="text-xs">
+                        <p className="font-semibold text-slate-900">
+                          Activate AI job on device immediately
+                        </p>
+                        <p className="mt-0.5 text-slate-600">
+                          Automatically starts running inference on the device
+                          after saving when a Zone and at least one Model are
+                          selected.
+                        </p>
+                        {activateJobImmediately &&
+                        (!zoneId?.trim() || selectedModelIds.size === 0) ? (
+                          <p className="mt-1 font-medium text-amber-700">
+                            Requires both a Zone and at least 1 Detection Model
+                            to activate immediately.
+                          </p>
+                        ) : null}
+                      </div>
+                    </label>
+                  </div>
                 </section>
 
                 <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
@@ -631,8 +665,8 @@ export const AddCameraForm = ({
                     <li className="flex justify-between gap-2">
                       <span className="text-slate-500">Zone</span>
                       <strong className="text-right text-slate-900">
-                        {zones.find((z) => z.zone_id === zone)?.name ||
-                          zone?.trim() ||
+                        {zones.find((z) => z.zone_id === zoneId)?.name ||
+                          zoneId?.trim() ||
                           '—'}
                       </strong>
                     </li>

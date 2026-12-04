@@ -170,6 +170,8 @@ export type CameraDto = {
   rtsp_url?: string | null;
   camera_status: string;
   location?: string | null;
+  zone_id?: string | null;
+  zone_name?: string | null;
   zone?: string | null;
   department?: string | null;
   camera_group?: string | null;
@@ -191,6 +193,7 @@ export type CameraCreatePayload = {
   rtsp_url?: string | null;
   camera_status?: string;
   location?: string | null;
+  zone_id?: string | null;
   zone?: string | null;
   department?: string | null;
   camera_group?: string | null;
@@ -207,6 +210,7 @@ export type CameraUpdatePayload = {
   camera_type?: 'RTSP' | 'USB' | 'MIPI' | string;
   rtsp_url?: string | null;
   location?: string | null;
+  zone_id?: string | null;
   zone?: string | null;
   department?: string | null;
   camera_group?: string | null;
@@ -245,14 +249,29 @@ export type MediaServerCreate = {
 
 export type MediaServerUpdate = Partial<MediaServerCreate>;
 
-/** Zones — GET /companies/{company_id}/branches/{branch_id}/zones */
+/** Zones — GET/POST /companies/{company_id}/branches/{branch_id}/zones */
 export type ZoneDto = {
   zone_id: string;
   id?: string;
   name?: string;
   zone_name?: string;
+  parent_id?: string | null;
   branch_id?: string;
   company_id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type ZoneCreatePayload = {
+  name: string;
+  parent_id?: string | null;
+  branch_id: string;
+  company_id: string;
+};
+
+export type ZoneUpdatePayload = {
+  name?: string;
+  parent_id?: string | null;
 };
 
 /** Nested assignment on DeviceDTO */
@@ -355,6 +374,9 @@ export type DeviceCameraAssignmentDto = {
   status: string;
   start_date: string;
   end_date?: string | null;
+  runtime_status?: string | null;
+  last_error?: string | null;
+  last_synced_at?: string | null;
   is_deleted?: boolean;
   created_at?: string;
   updated_at?: string;
@@ -363,9 +385,39 @@ export type DeviceCameraAssignmentDto = {
 export type DeviceCameraAssignmentCreatePayload = {
   camera_id: string;
   confidence_threshold: number;
-  status?: string;
+  status?: 'running' | 'stopped' | 'paused' | string;
   start_date: string;
   end_date?: string | null;
+};
+
+export type DeviceCameraAssignmentUpdatePayload = {
+  confidence_threshold?: number;
+  status?: 'running' | 'stopped' | 'paused' | string;
+  start_date?: string;
+  end_date?: string | null;
+};
+
+export type SlaveJobAssignPayload = {
+  camera_id: string;
+  camera_name?: string;
+  rtsp_url?: string | null;
+  zone_id?: string | null;
+  zone_name?: string | null;
+  model_id?: string;
+  confidence_threshold?: number;
+  models?: Array<{
+    model_id?: string;
+    model_name?: string;
+    model_type?: string;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+};
+
+export type DeviceDesiredJobsDto = {
+  device_name: string;
+  updated_at?: string | null;
+  jobs: Record<string, SlaveJobAssignPayload>;
 };
 
 export type RoleDto = {

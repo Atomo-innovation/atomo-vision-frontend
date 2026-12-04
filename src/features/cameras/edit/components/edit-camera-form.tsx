@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Form, Input, Select } from '@/components/ui/form';
 import { useNotifications } from '@/components/ui/notifications';
+import { ZoneSelectorField } from '@/components/zones/zone-selector-field';
 import { paths } from '@/config/paths';
 import type { CameraDeviceOption } from '@/features/cameras/add/api/get-camera-devices';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
@@ -33,6 +34,7 @@ export type EditCameraInput = {
   mediaServerId?: string | null;
   companyDeviceId: string;
   location: string;
+  zoneId?: string | null;
   zone?: string;
   department?: string;
   cameraGroup?: string;
@@ -108,6 +110,16 @@ export const EditCameraForm = ({
     defaultSourcesForCamera(camera),
   );
   const [sourcesError, setSourcesError] = useState<string | null>(null);
+
+  const activeModels = useMemo(
+    () => models.filter((m) => !m.is_deleted),
+    [models],
+  );
+  const activeModelIds = useMemo(
+    () => new Set(activeModels.map((m) => m.model_id)),
+    [activeModels],
+  );
+
   const [selectedModelIds, setSelectedModelIds] = useState<Set<string>>(
     initialAssignedModelIds,
   );
@@ -117,8 +129,16 @@ export const EditCameraForm = ({
   const [isAddServerOpen, setIsAddServerOpen] = useState(false);
 
   useEffect(() => {
-    setSelectedModelIds(initialAssignedModelIds);
-  }, [initialAssignedModelIds]);
+    if (activeModels.length === 0) {
+      setSelectedModelIds(new Set(initialAssignedModelIds));
+      return;
+    }
+    setSelectedModelIds(
+      new Set(
+        [...initialAssignedModelIds].filter((id) => activeModelIds.has(id)),
+      ),
+    );
+  }, [initialAssignedModelIds, activeModels.length, activeModelIds]);
 
   const activeDevice = useMemo(
     () =>
@@ -138,20 +158,12 @@ export const EditCameraForm = ({
     branchId,
   });
 
-  const zoneOptions = useMemo(() => {
-    const list = zones.map((z) => ({
-      label: z.name,
-      value: z.zone_id,
-    }));
-    const existingZone = camera.zone?.trim();
-    if (
-      existingZone &&
-      !list.some((opt) => opt.value === existingZone || opt.label === existingZone)
-    ) {
-      list.unshift({ label: existingZone, value: existingZone });
-    }
-    return list;
-  }, [zones, camera.zone]);
+  const visibleSelectedModelIds = useMemo(() => {
+    if (activeModels.length === 0) return [...selectedModelIds];
+    return activeModels
+      .filter((m) => selectedModelIds.has(m.model_id))
+      .map((m) => m.model_id);
+  }, [activeModels, selectedModelIds]);
 
   const toggleModel = (modelId: string) => {
     setSelectedModelIds((prev) => {
@@ -200,10 +212,11 @@ export const EditCameraForm = ({
         setSourcesError(null);
         onSave({
           ...values,
+          zoneId: values.zoneId?.trim() || null,
           cameraType: values.cameraType ?? 'RTSP',
           mediaServerId: values.mediaServerId?.trim() || null,
           sources: sources.filter((s) => s.url.trim()),
-          selectedModelIds: [...selectedModelIds],
+          selectedModelIds: visibleSelectedModelIds,
         });
       }}
       options={{
@@ -214,6 +227,7 @@ export const EditCameraForm = ({
           cameraType: toCameraType(camera.cameraType),
           mediaServerId: camera.mediaServerId || '',
           location: camera.location || '',
+          zoneId: camera.zoneId || '',
           zone: camera.zone || '',
           department: camera.department || '',
           cameraGroup: camera.cameraGroup || '',
@@ -228,7 +242,7 @@ export const EditCameraForm = ({
         const cameraType = watch('cameraType') ?? 'RTSP';
         const mediaServerId = watch('mediaServerId') ?? '';
         const location = watch('location');
-        const zone = watch('zone');
+        const zoneId = watch('zoneId');
         const department = watch('department');
         const cameraGroup = watch('cameraGroup');
         const watchedDeviceId = watch('companyDeviceId');
@@ -240,7 +254,8 @@ export const EditCameraForm = ({
         const selectedServer = mediaServers.find(
           (s) => s.media_server_id === mediaServerId,
         );
-        const requiresRtsp = Boolean(mediaServerId?.trim()) || cameraType === 'RTSP';
+        const requiresRtsp =
+          Boolean(mediaServerId?.trim()) || cameraType === 'RTSP';
 
         const nameOk = Boolean(name?.trim());
         const locationOk = Boolean(location?.trim());
@@ -372,23 +387,20 @@ export const EditCameraForm = ({
                       registration={register('longitude')}
                       placeholder="72.5714"
                     />
-                    {zones.length > 0 ? (
-                      <Select
-                        label="Zone"
-                        error={formState.errors['zone']}
-                        registration={register('zone')}
-                        options={[
-                          { label: 'None', value: '' },
-                          ...zoneOptions,
-                        ]}
+                    <div className="sm:col-span-2">
+                      <ZoneSelectorField
+                        companyId={companyId}
+                        branchId={branchId}
+                        value={zoneId}
+                        initialZoneId={camera.zoneId}
+                        initialZoneName={camera.zone}
+                        error={formState.errors['zoneId']}
+                        registration={register('zoneId')}
+                        onSelectZoneId={(nextZoneId) => {
+                          setValue('zoneId', nextZoneId, { shouldDirty: true });
+                        }}
                       />
-                    ) : (
-                      <Input
-                        label="Zone"
-                        error={formState.errors['zone']}
-                        registration={register('zone')}
-                      />
-                    )}
+                    </div>
                     <Input
                       label="Department"
                       error={formState.errors['department']}
@@ -421,87 +433,80 @@ export const EditCameraForm = ({
                         />
                       ))}
                     </div>
-                  ) : models.length === 0 ? (
+                  ) : activeModels.length === 0 ? (
                     <p className="text-sm text-slate-400">
                       No models available.
                     </p>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {models
-                        .filter((m) => !m.is_deleted)
-                        .map((model) => {
-                          const isSelected = selectedModelIds.has(
-                            model.model_id,
-                          );
-                          const Icon = getModelIcon(model.model_name);
-                          return (
-                            <button
-                              key={model.model_id}
-                              type="button"
-                              onClick={() => toggleModel(model.model_id)}
+                      {activeModels.map((model) => {
+                        const isSelected = selectedModelIds.has(model.model_id);
+                        const Icon = getModelIcon(model.model_name);
+                        return (
+                          <button
+                            key={model.model_id}
+                            type="button"
+                            onClick={() => toggleModel(model.model_id)}
+                            className={cn(
+                              'flex items-center gap-3 rounded-lg border p-3 text-left transition-all',
+                              isSelected
+                                ? 'border-indigo-300 bg-indigo-50 ring-1 ring-indigo-200'
+                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
+                            )}
+                          >
+                            <div
                               className={cn(
-                                'flex items-center gap-3 rounded-lg border p-3 text-left transition-all',
+                                'flex size-9 shrink-0 items-center justify-center rounded-lg border',
                                 isSelected
-                                  ? 'border-indigo-300 bg-indigo-50 ring-1 ring-indigo-200'
-                                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
+                                  ? 'border-indigo-200 bg-indigo-100 text-indigo-700'
+                                  : 'border-slate-200 bg-slate-50 text-slate-500',
                               )}
                             >
-                              <div
+                              <Icon className="size-4" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p
                                 className={cn(
-                                  'flex size-9 shrink-0 items-center justify-center rounded-lg border',
+                                  'text-sm font-medium',
                                   isSelected
-                                    ? 'border-indigo-200 bg-indigo-100 text-indigo-700'
-                                    : 'border-slate-200 bg-slate-50 text-slate-500',
+                                    ? 'text-indigo-900'
+                                    : 'text-slate-900',
                                 )}
                               >
-                                <Icon className="size-4" />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p
-                                  className={cn(
-                                    'text-sm font-medium',
-                                    isSelected
-                                      ? 'text-indigo-900'
-                                      : 'text-slate-900',
-                                  )}
+                                {model.model_name}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                Threshold:{' '}
+                                {(model.confidence_threshold * 100).toFixed(0)}%
+                              </p>
+                            </div>
+                            <div
+                              className={cn(
+                                'flex size-5 shrink-0 items-center justify-center rounded border transition-colors',
+                                isSelected
+                                  ? 'border-indigo-500 bg-indigo-500 text-white'
+                                  : 'border-slate-300 bg-white',
+                              )}
+                            >
+                              {isSelected && (
+                                <svg
+                                  className="size-3"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  strokeWidth={3}
                                 >
-                                  {model.model_name}
-                                </p>
-                                <p className="text-xs text-slate-500">
-                                  Threshold:{' '}
-                                  {(model.confidence_threshold * 100).toFixed(
-                                    0,
-                                  )}
-                                  %
-                                </p>
-                              </div>
-                              <div
-                                className={cn(
-                                  'flex size-5 shrink-0 items-center justify-center rounded border transition-colors',
-                                  isSelected
-                                    ? 'border-indigo-500 bg-indigo-500 text-white'
-                                    : 'border-slate-300 bg-white',
-                                )}
-                              >
-                                {isSelected && (
-                                  <svg
-                                    className="size-3"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke="currentColor"
-                                    strokeWidth={3}
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      d="M5 13l4 4L19 7"
-                                    />
-                                  </svg>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </section>
@@ -685,8 +690,9 @@ export const EditCameraForm = ({
                     <li className="flex justify-between gap-2">
                       <span className="text-slate-500">Zone</span>
                       <strong className="text-right text-slate-900">
-                        {zones.find((z) => z.zone_id === zone)?.name ||
-                          zone?.trim() ||
+                        {zones.find((z) => z.zone_id === zoneId)?.name ||
+                          camera.zone ||
+                          zoneId?.trim() ||
                           '—'}
                       </strong>
                     </li>
@@ -714,8 +720,8 @@ export const EditCameraForm = ({
                     <li className="flex justify-between gap-2">
                       <span className="text-slate-500">Models</span>
                       <strong className="text-slate-900">
-                        {selectedModelIds.size > 0
-                          ? `${selectedModelIds.size} selected`
+                        {visibleSelectedModelIds.length > 0
+                          ? `${visibleSelectedModelIds.length} selected`
                           : '—'}
                       </strong>
                     </li>
@@ -757,12 +763,13 @@ export const EditCameraForm = ({
                     </li>
                     <li
                       className={cn(
-                        selectedModelIds.size > 0
+                        visibleSelectedModelIds.length > 0
                           ? 'text-emerald-700'
                           : 'text-slate-400',
                       )}
                     >
-                      {selectedModelIds.size > 0 ? '✓' : '○'} Models selected{' '}
+                      {visibleSelectedModelIds.length > 0 ? '✓' : '○'} Models
+                      selected{' '}
                       <span className="text-slate-400">(optional)</span>
                     </li>
                   </ul>
