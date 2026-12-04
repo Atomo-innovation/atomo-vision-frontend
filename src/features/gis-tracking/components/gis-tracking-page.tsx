@@ -56,6 +56,7 @@ export const GisTrackingPage = () => {
         maxZoom: MAX_ZOOM,
         attribution: '&copy; OpenStreetMap contributors',
         subdomains: ['a', 'b', 'c'],
+        crossOrigin: 'anonymous',
       },
     );
 
