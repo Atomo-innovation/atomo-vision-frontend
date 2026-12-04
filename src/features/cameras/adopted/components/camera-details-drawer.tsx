@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useCameraModelAssignments } from '@/features/cameras/adopted/api/get-camera-model-assignments';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
+import { useMediaServers } from '@/features/media-servers/api/manage-media-servers';
 import { useModels } from '@/features/models/api/get-models';
 import { getModelIcon } from '@/features/models/utils/icons';
 import { cn } from '@/utils/cn';
@@ -39,6 +40,16 @@ export const CameraDetailsDrawer = ({
   const [tab, setTab] = useState<DrawerTab>('overview');
 
   const { data: allModels = [], isLoading: isLoadingModels } = useModels();
+  const { data: mediaServers = [] } = useMediaServers({
+    queryConfig: { enabled: open },
+  });
+  const assignedMediaServer = useMemo(
+    () =>
+      camera?.mediaServerId
+        ? mediaServers.find((s) => s.media_server_id === camera.mediaServerId)
+        : undefined,
+    [mediaServers, camera?.mediaServerId],
+  );
   const { data: assignments = [], isLoading: isLoadingAssignments } =
     useCameraModelAssignments({
       cameraId: camera?.id ?? '',
@@ -210,6 +221,14 @@ export const CameraDetailsDrawer = ({
                       {camera.cameraGroup || '—'}
                     </strong>
                   </li>
+                  <li className="flex items-center justify-between gap-2 px-4 py-3 text-sm">
+                    <span className="text-slate-500">Media Server</span>
+                    <strong className="text-right text-slate-900">
+                      {assignedMediaServer
+                        ? `${assignedMediaServer.name} (${assignedMediaServer.type})`
+                        : camera.mediaServerId || 'Not assigned'}
+                    </strong>
+                  </li>
                 </ul>
               </div>
 
@@ -240,18 +259,8 @@ export const CameraDetailsDrawer = ({
                   </span>
                 </div>
                 <p className="break-all text-sm text-slate-600">
-                  {camera.rtspUrl || `rtsp://192.168.1.10/${camera.id}/high`}
+                  {camera.rtspUrl || 'No RTSP URL configured'}
                 </p>
-              </div>
-
-              <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-slate-900">Snapshot</p>
-                  <span className="rounded border bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                    snapshot
-                  </span>
-                </div>
-                <p className="break-all text-sm text-slate-600">{`rtsp://192.168.1.10/${camera.id}/snapshot`}</p>
               </div>
             </div>
           ) : null}
@@ -312,6 +321,24 @@ export const CameraDetailsDrawer = ({
                   </span>
                   <strong className="text-slate-900">
                     {camera.cameraGroup || '—'}
+                  </strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Camera Type
+                  </span>
+                  <strong className="text-slate-900">
+                    {camera.cameraType || 'RTSP'}
+                  </strong>
+                </li>
+                <li className="flex flex-col gap-1 px-4 py-3 text-sm">
+                  <span className="text-xs font-semibold uppercase text-slate-500">
+                    Media Server
+                  </span>
+                  <strong className="text-slate-900">
+                    {assignedMediaServer
+                      ? `${assignedMediaServer.name} (${assignedMediaServer.type} · ${assignedMediaServer.host})`
+                      : camera.mediaServerId || 'Not assigned'}
                   </strong>
                 </li>
                 <li className="flex flex-col gap-1 px-4 py-3 text-sm">

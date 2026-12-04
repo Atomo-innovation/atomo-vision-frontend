@@ -21,6 +21,7 @@ export type AdoptedCamera = {
   status: CameraStatus;
   cameraStatus: string;
   companyDeviceId: string;
+  mediaServerId?: string | null;
   cameraType: string;
   manufacturer: string;
   model: string;

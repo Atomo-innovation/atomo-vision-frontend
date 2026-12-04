@@ -33,6 +33,7 @@ export const mapCameraDto = (dto: CameraDto): AdoptedCamera => ({
   status: toUiStatus(dto.camera_status),
   cameraStatus: dto.camera_status,
   companyDeviceId: String(dto.company_device_id),
+  mediaServerId: dto.media_server_id ?? null,
   cameraType: dto.camera_type || 'RTSP',
   manufacturer: dto.camera_type || '—',
   model: dto.resolution?.trim() || '—',

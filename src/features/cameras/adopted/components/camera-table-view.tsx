@@ -1,11 +1,12 @@
-import { Edit2, Info, Trash2, Video } from 'lucide-react';
-import React, { useEffect, useRef } from 'react';
+import { Edit2, Info, Server, Trash2, Video } from 'lucide-react';
+import React, { useEffect, useMemo, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import type {
   AdoptedCamera,
   CameraStatus,
 } from '@/features/cameras/adopted/components/adopted-cameras';
+import type { MediaServerDTO } from '@/types/api';
 import { cn } from '@/utils/cn';
 
 const statusBadgeClass: Record<CameraStatus, string> = {
@@ -19,6 +20,7 @@ const statusBadgeClass: Record<CameraStatus, string> = {
 
 type CameraTableViewProps = {
   cameras: AdoptedCamera[];
+  mediaServers?: MediaServerDTO[];
   selectedCameraIds: Set<string>;
   onToggleSelectCamera: (id: string) => void;
   onToggleSelectAll: () => void;
@@ -31,6 +33,7 @@ type CameraTableViewProps = {
 
 export const CameraTableView: React.FC<CameraTableViewProps> = ({
   cameras,
+  mediaServers = [],
   selectedCameraIds,
   onToggleSelectCamera,
   onToggleSelectAll,
@@ -41,6 +44,12 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
   onAddCamera,
 }) => {
   const masterCheckboxRef = useRef<HTMLInputElement>(null);
+
+  const mediaServerById = useMemo(
+    () =>
+      new Map(mediaServers.map((server) => [server.media_server_id, server])),
+    [mediaServers],
+  );
 
   const allSelected =
     cameras.length > 0 && cameras.every((c) => selectedCameraIds.has(c.id));
@@ -73,7 +82,8 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
               <th className="px-4 py-3.5">Status</th>
               <th className="px-4 py-3.5">Camera Name</th>
               <th className="px-4 py-3.5">RTSP / Stream Endpoint</th>
-              <th className="px-4 py-3.5">Manufacturer / Model</th>
+              <th className="px-4 py-3.5">Media Server</th>
+              <th className="px-4 py-3.5">Type / Model</th>
               <th className="px-4 py-3.5">Department</th>
               <th className="px-4 py-3.5 pr-6 text-right">Actions</th>
             </tr>
@@ -84,7 +94,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
             {cameras.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="py-16 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   <div className="flex flex-col items-center justify-center">
@@ -112,6 +122,9 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
             ) : (
               cameras.map((camera) => {
                 const isSelected = selectedCameraIds.has(camera.id);
+                const assignedServer = camera.mediaServerId
+                  ? mediaServerById.get(camera.mediaServerId)
+                  : undefined;
 
                 return (
                   <tr
@@ -171,19 +184,40 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
                           camera.rtspUrl.replace(/:\/\/.*@/, '://***@')
                         ) : (
                           <span className="text-slate-400 dark:text-slate-500">
-                            Direct WebRTC Feed
+                            No RTSP URL
                           </span>
                         )}
                       </span>
                     </td>
 
-                    {/* Manufacturer & Model */}
+                    {/* Media Server */}
+                    <td className="px-4 py-3.5">
+                      {assignedServer ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:border-blue-800/40 dark:bg-blue-950/40 dark:text-blue-300">
+                          <Server className="size-3" aria-hidden="true" />
+                          <span>{assignedServer.name}</span>
+                          <span className="font-mono text-[10px] opacity-75">
+                            ({assignedServer.type})
+                          </span>
+                        </span>
+                      ) : camera.mediaServerId ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/10 dark:text-slate-300">
+                          {camera.mediaServerId.slice(0, 8)}…
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                          Unassigned
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Type & Model */}
                     <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300">
                       <div className="font-semibold text-slate-800 dark:text-slate-200">
-                        {camera.manufacturer || 'Standard IP Camera'}
+                        {camera.cameraType || camera.manufacturer || 'RTSP'}
                       </div>
                       <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        {camera.model || 'ONVIF Profile S'}
+                        {camera.model || '—'}
                       </div>
                     </td>
 

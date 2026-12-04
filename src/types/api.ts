@@ -165,6 +165,7 @@ export type CameraDto = {
   camera_id: string;
   camera_name: string;
   company_device_id: string;
+  media_server_id?: string | null;
   camera_type: string;
   rtsp_url?: string | null;
   camera_status: string;
@@ -185,7 +186,8 @@ export type CameraDto = {
 export type CameraCreatePayload = {
   camera_name: string;
   company_device_id: string;
-  camera_type: string;
+  media_server_id?: string | null;
+  camera_type: 'RTSP' | 'USB' | 'MIPI' | string;
   rtsp_url?: string | null;
   camera_status?: string;
   location?: string | null;
@@ -201,7 +203,8 @@ export type CameraCreatePayload = {
 /** Body for PATCH /cameras/{id} */
 export type CameraUpdatePayload = {
   camera_name?: string;
-  camera_type?: string;
+  media_server_id?: string | null;
+  camera_type?: 'RTSP' | 'USB' | 'MIPI' | string;
   rtsp_url?: string | null;
   location?: string | null;
   zone?: string | null;
@@ -211,6 +214,45 @@ export type CameraUpdatePayload = {
   fps_limit?: number | null;
   latitude?: number | null;
   longitude?: number | null;
+};
+
+/** Media Servers — /api/v1/media-servers */
+export type MediaServerType = 'go2rtc' | 'mediamtx';
+
+export type MediaServerDTO = {
+  media_server_id: string;
+  name: string;
+  type: MediaServerType;
+  host: string;
+  rtsp_port?: number | null;
+  http_port?: number | null;
+  webrtc_port?: number | null;
+  username?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type MediaServerCreate = {
+  name: string;
+  type: MediaServerType;
+  host: string;
+  rtsp_port?: number | null;
+  http_port?: number | null;
+  webrtc_port?: number | null;
+  username?: string | null;
+  password?: string | null;
+};
+
+export type MediaServerUpdate = Partial<MediaServerCreate>;
+
+/** Zones — GET /companies/{company_id}/branches/{branch_id}/zones */
+export type ZoneDto = {
+  zone_id: string;
+  id?: string;
+  name?: string;
+  zone_name?: string;
+  branch_id?: string;
+  company_id?: string;
 };
 
 /** Nested assignment on DeviceDTO */

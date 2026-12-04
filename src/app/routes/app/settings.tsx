@@ -5,6 +5,7 @@ import { SecuritySettings } from '@/features/auth/components/security-settings';
 import { CompanySettings } from '@/features/company/components/company-settings';
 import { AddressSettings } from '@/features/company-address/components/address-settings';
 import { BranchSettings } from '@/features/company-branch/components/branch-settings';
+import { MediaServersSettings } from '@/features/media-servers/components/media-servers-settings';
 import { SettingsPage } from '@/features/settings/components/settings-page';
 import { readSetupState } from '@/features/setup/config';
 import { useUser } from '@/lib/auth';
@@ -40,6 +41,11 @@ const SettingsRoute = () => {
                 <AddressSettings addressId={addressId} />
               </div>
             ),
+          },
+          {
+            id: 'media-servers',
+            label: 'Media Servers',
+            content: <MediaServersSettings />,
           },
           { id: 'security', label: 'Security', content: <SecuritySettings /> },
         ]}

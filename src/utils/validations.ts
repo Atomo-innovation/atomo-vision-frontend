@@ -143,6 +143,8 @@ const optionalCoordinate = (label: string, min: number, max: number) =>
 export const cameraFieldsSchema = z.object({
   name: commonValidations.stringMin1,
   companyDeviceId: z.string().trim().min(1, 'Select a device'),
+  cameraType: z.enum(['RTSP', 'USB', 'MIPI']).default('RTSP'),
+  mediaServerId: z.string().optional().nullable(),
   location: commonValidations.stringMin1,
   zone: z.string().optional(),
   department: z.string().optional(),

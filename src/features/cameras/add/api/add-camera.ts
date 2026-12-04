@@ -29,7 +29,10 @@ const toCreatePayload = (data: AddCameraInput): CameraCreatePayload => {
   return {
     camera_name: data.name.trim(),
     company_device_id: data.companyDeviceId.trim(),
-    camera_type: 'RTSP',
+    media_server_id: data.mediaServerId?.trim()
+      ? data.mediaServerId.trim()
+      : null,
+    camera_type: data.cameraType || 'RTSP',
     rtsp_url: liveSource?.url.trim() || null,
     camera_status: 'offline',
     location: data.location.trim(),

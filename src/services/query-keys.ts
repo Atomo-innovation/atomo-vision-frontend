@@ -28,4 +28,12 @@ export const queryKeys = {
     list: (filters: Record<string, unknown>) => [...queryKeys.alertRules.lists(), filters] as const,
     detail: (id: string) => [...queryKeys.alertRules.all, 'detail', id] as const,
   },
+  mediaServers: {
+    all: ['media-servers'] as const,
+    detail: (id: string) => [...queryKeys.mediaServers.all, id] as const,
+  },
+  zones: {
+    byBranch: (companyId: string, branchId: string) =>
+      ['zones', companyId, branchId] as const,
+  },
 };

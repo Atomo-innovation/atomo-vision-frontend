@@ -1,13 +1,14 @@
-import React from 'react';
 import { Radio } from 'lucide-react';
+import React from 'react';
 
 export const StreamTelemetryHUD = React.memo(
-  ({ isVisible }: { isVisible: boolean }) => {
-    const [fps, setFps] = React.useState(30);
-    const [bitrate, setBitrate] = React.useState(2450);
-    const [latency, setLatency] = React.useState(48);
-    const [npuInferenceMs, setNpuInferenceMs] = React.useState(3.8);
-    const [npuLoad, setNpuLoad] = React.useState(34);
+  ({
+    isVisible,
+    protocolLabel,
+  }: {
+    isVisible: boolean;
+    protocolLabel?: string;
+  }) => {
     const [clockString, setClockString] = React.useState('');
 
     React.useEffect(() => {
@@ -22,22 +23,8 @@ export const StreamTelemetryHUD = React.memo(
       updateClock();
       const clockTimer = window.setInterval(updateClock, 1000);
 
-      const telemetryTimer = window.setInterval(() => {
-        const getSecureRandom = () => {
-          const array = new Uint32Array(1);
-          window.crypto.getRandomValues(array);
-          return array[0] / (0xffffffff + 1);
-        };
-        setFps(Math.floor(29 + getSecureRandom() * 2));
-        setBitrate(Math.floor(2300 + getSecureRandom() * 300));
-        setLatency(Math.floor(42 + getSecureRandom() * 12));
-        setNpuInferenceMs(Number((3.4 + getSecureRandom() * 0.8).toFixed(1)));
-        setNpuLoad(Math.floor(30 + getSecureRandom() * 12));
-      }, 2500);
-
       return () => {
         window.clearInterval(clockTimer);
-        window.clearInterval(telemetryTimer);
       };
     }, [isVisible]);
 
@@ -50,19 +37,11 @@ export const StreamTelemetryHUD = React.memo(
           />
           <span>{clockString}</span>
         </div>
-        <div className="flex items-center gap-2 font-mono text-xs text-emerald-300 drop-shadow-sm">
-          <span className="font-semibold text-emerald-400">
-            ⚡ {npuInferenceMs}ms (NPU)
-          </span>
-          <span>•</span>
-          <span>Load: {npuLoad}%</span>
-          <span>•</span>
-          <span>{bitrate} kbps</span>
-          <span>•</span>
-          <span>{fps} FPS</span>
-          <span>•</span>
-          <span>{latency} ms</span>
-        </div>
+        {protocolLabel ? (
+          <div className="font-mono text-[11px] text-emerald-300 drop-shadow-sm">
+            {protocolLabel}
+          </div>
+        ) : null}
       </div>
     );
   },

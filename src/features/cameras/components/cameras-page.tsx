@@ -30,6 +30,7 @@ import {
 import { useNetworkScanner } from '@/features/cameras/discover/hooks/use-network-scanner';
 import { EditCameraDialog } from '@/features/cameras/edit/components/edit-camera-dialog';
 import type { EditCameraInput } from '@/features/cameras/edit/components/edit-camera-form';
+import { useMediaServers } from '@/features/media-servers/api/manage-media-servers';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 
@@ -54,6 +55,11 @@ export const CamerasPage: React.FC = () => {
     companyDeviceId: selectedCompanyDeviceId || undefined,
     queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
   });
+  const mediaServersQuery = useMediaServers();
+  const mediaServers = useMemo(
+    () => mediaServersQuery.data ?? [],
+    [mediaServersQuery.data],
+  );
 
   const addCamera = useAddCamera();
   const deleteCamera = useDeleteCamera();
@@ -347,19 +353,25 @@ export const CamerasPage: React.FC = () => {
       const { deleteCameraModelAssignment } =
         await import('@/features/cameras/adopted/api/delete-camera-model-assignment');
 
-      const highStream = values.sources.find((s) => s.role === 'high');
+      const highStream =
+        values.sources.find((s) => s.role === 'high' && s.url.trim()) ??
+        values.sources.find((s) => s.role !== 'snapshot' && s.url.trim());
 
       await updateCamera({
         cameraId: editCamera.id,
         data: {
           camera_name: values.name,
+          camera_type: values.cameraType,
+          media_server_id: values.mediaServerId?.trim()
+            ? values.mediaServerId.trim()
+            : null,
           location: values.location,
-          zone: values.zone,
-          department: values.department,
-          camera_group: values.cameraGroup,
+          zone: values.zone || null,
+          department: values.department || null,
+          camera_group: values.cameraGroup || null,
           latitude: values.latitude ?? null,
           longitude: values.longitude ?? null,
-          rtsp_url: highStream?.url || '',
+          rtsp_url: highStream?.url.trim() || null,
         },
       });
 
@@ -406,6 +418,7 @@ export const CamerasPage: React.FC = () => {
         await deleteCameraModelAssignment(assignment.camera_model_assign_id);
       }
 
+      queryClient.invalidateQueries({ queryKey: ['cameras'] });
       queryClient.invalidateQueries({ queryKey: ['adopted-cameras'] });
       queryClient.invalidateQueries({
         queryKey: ['camera-model-assignments', editCamera.id],
@@ -537,6 +550,7 @@ export const CamerasPage: React.FC = () => {
         <section aria-label="Tabular Camera View">
           <CameraTableView
             cameras={filteredCameras}
+            mediaServers={mediaServers}
             selectedCameraIds={selectedCameraIds}
             onToggleSelectCamera={handleToggleSelectCamera}
             onToggleSelectAll={handleToggleSelectAll}
