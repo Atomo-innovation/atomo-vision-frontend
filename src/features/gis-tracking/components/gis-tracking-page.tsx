@@ -19,7 +19,6 @@ export const GisTrackingPage = () => {
   const cameraLayerRef = useRef<L.LayerGroup | null>(null);
   const plateLayerRef = useRef<L.LayerGroup | null>(null);
   const [mapError, setMapError] = useState(false);
-  const [offlineCacheReady, setOfflineCacheReady] = useState(false);
   const camerasQuery = useAdoptedCameras();
   const [plateDetections, setPlateDetections] = useState<DetectionEventDto[]>([]);
   const [allPlateDetections, setAllPlateDetections] = useState<DetectionEventDto[]>([]);
@@ -33,8 +32,6 @@ export const GisTrackingPage = () => {
 
   useEffect(() => {
     let cancelled = false;
-    let map: L.Map | null = null;
-
     const initializeMap = async () => {
       // The service worker caches standard OSM tiles as they are viewed, so
       // previously visited Gandhinagar areas remain available without internet.
@@ -42,9 +39,7 @@ export const GisTrackingPage = () => {
         try {
           await navigator.serviceWorker.register('/map-tile-cache-sw.js');
           await navigator.serviceWorker.ready;
-          if (!cancelled) setOfflineCacheReady(true);
         } catch {
-          if (!cancelled) setOfflineCacheReady(false);
         }
       }
 
@@ -124,8 +119,8 @@ export const GisTrackingPage = () => {
 
     return () => {
       cancelled = true;
-      map = mapRef.current;
-      if (map) map.remove();
+      const currentMap = mapRef.current;
+      if (currentMap) currentMap.remove();
       mapRef.current = null;
       cameraLayerRef.current = null;
       plateLayerRef.current = null;
