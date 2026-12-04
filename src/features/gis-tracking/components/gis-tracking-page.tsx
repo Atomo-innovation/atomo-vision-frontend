@@ -12,7 +12,7 @@ import type { DetectionEventDto } from '@/features/cameras/history/api/detection
 
 const GANDHINAGAR_CENTER: L.LatLngExpression = [23.2156, 72.6369];
 const GANDHINAGAR_BOUNDS = L.latLngBounds([23.105, 72.515], [23.326, 72.758]);
-const MAX_ZOOM = 17;
+const MAX_ZOOM = 16;
 
 export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
