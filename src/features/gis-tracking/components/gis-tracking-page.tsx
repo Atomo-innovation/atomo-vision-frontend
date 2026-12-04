@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import L from 'leaflet';
+import * as protomapsL from 'protomaps-leaflet';
 import { MapPin, Search, WifiOff, X, Route } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
@@ -31,49 +32,17 @@ export const GisTrackingPage = () => {
   const searchRequestIdRef = useRef(0);
 
   useEffect(() => {
-    let cancelled = false;
-    const initializeMap = async () => {
-      // The service worker caches standard OSM tiles as they are viewed, so
-      // previously visited Gandhinagar areas remain available without internet.
-      if ('serviceWorker' in navigator) {
-        try {
-          await navigator.serviceWorker.register('/map-tile-cache-sw.js');
-          await navigator.serviceWorker.ready;
-        } catch {
-        }
-      }
+    if (!mapContainerRef.current || mapRef.current) return;
 
-      if (cancelled || !mapContainerRef.current || mapRef.current) return;
+      if (!mapContainerRef.current || mapRef.current) return;
 
-    const osm = L.tileLayer(
-      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      {
-        maxZoom: MAX_ZOOM,
-        attribution: '&copy; OpenStreetMap contributors',
-        subdomains: ['a', 'b', 'c'],
-        crossOrigin: 'anonymous',
-      },
-    );
-
-    const hot = L.tileLayer(
-      'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-      {
-        maxZoom: MAX_ZOOM,
-        attribution:
-          '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team hosted by OpenStreetMap France',
-        subdomains: ['a', 'b', 'c'],
-      },
-    );
-
-    const topo = L.tileLayer(
-      'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-      {
-        maxZoom: 17,
-        attribution:
-          'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap',
-        subdomains: ['a', 'b', 'c'],
-      },
-    );
+    // Read the basemap from the PMTiles archive shipped with this app.
+    // No remote tile endpoint and no runtime cache are used.
+    const offlineBase = protomapsL.leafletLayer({
+      url: '/maps/gandhinagar.pmtiles',
+      flavor: 'light',
+      lang: 'en',
+    });
 
     const map = L.map(mapContainerRef.current, {
       center: GANDHINAGAR_CENTER,
@@ -85,20 +54,8 @@ export const GisTrackingPage = () => {
       worldCopyJump: false,
       zoomControl: true,
       attributionControl: true,
-      layers: [osm],
+      layers: [offlineBase],
     });
-
-    L.control
-      .layers(
-        {
-          'OpenStreetMap Standard': osm,
-          'OpenStreetMap HOT': hot,
-          'OpenTopoMap': topo,
-        },
-        undefined,
-        { position: 'topright', collapsed: true },
-      )
-      .addTo(map);
 
     const cameraLayer = L.layerGroup().addTo(map);
     const plateLayer = L.layerGroup().addTo(map);
@@ -454,7 +411,7 @@ export const GisTrackingPage = () => {
           <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          Gandhinagar offline-ready map with camera locations and number-plate vehicle detections.
+          Fully offline Gandhinagar map with camera locations and number-plate vehicle detections.
         </p>
       </header>
 
@@ -497,10 +454,10 @@ export const GisTrackingPage = () => {
               <WifiOff className="mt-0.5 size-4 shrink-0 text-amber-700" />
               <div>
                 <p className="text-xs font-semibold text-amber-900">
-                  Map tiles are unavailable
+                  Offline map data could not be loaded
                 </p>
                 <p className="mt-1 text-[11px] leading-4 text-amber-800">
-                  Connect once to load map areas. Standard OpenStreetMap tiles already viewed are cached on this device for offline use.
+                  The packaged Gandhinagar PMTiles archive is missing or could not be read. Check that public/maps/gandhinagar.pmtiles is included in the deployment.
                 </p>
               </div>
             </div>
@@ -567,8 +524,7 @@ export const GisTrackingPage = () => {
       ) : null}
 
       <p className="text-[11px] text-slate-400">
-        Map data: &copy; OpenStreetMap contributors. Standard map tiles are cached as you browse
-        and can be reused offline; no bulk tile download is performed. Vehicle dots use only
+        Map data: &copy; OpenStreetMap contributors. The basemap is read from the PMTiles archive bundled with this application. Vehicle dots use only
         number-plate detections containing latitude and longitude.
       </p>
     </div>
