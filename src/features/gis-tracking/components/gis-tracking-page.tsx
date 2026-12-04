@@ -40,7 +40,7 @@ export const GisTrackingPage = () => {
       url: '/maps/gandhinagar.pmtiles',
       flavor: 'light',
       lang: 'en',
-    });
+    }) as unknown as L.Layer;
 
     const map = L.map(mapContainerRef.current, {
       center: GANDHINAGAR_CENTER,
