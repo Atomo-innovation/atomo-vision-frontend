@@ -1,14 +1,11 @@
-# Gandhinagar offline-ready GIS map
+# Fully offline Gandhinagar basemap
 
-The GIS Tracking page opens centered on Gandhinagar, Gujarat and constrains map navigation to the local area. Camera GPS markers, WebRTC stream popups, number-plate search, detection markers, and optional detection paths remain connected to the existing APIs.
+The GIS page reads a local vector PMTiles archive at `public/maps/gandhinagar.pmtiles`. It does not use remote tile servers and does not depend on browser caching.
 
-## Offline behavior
+## Required binary asset
 
-- The standard OpenStreetMap layer is cached at runtime by `public/map-tile-cache-sw.js`.
-- Tiles are cached only when a user views them while online; there is no bulk prefetch.
-- Previously viewed tiles can be displayed when the device is offline.
-- Connect to the internet and browse the required streets/zoom levels before going offline.
-- HOT and OpenTopoMap are optional online layers and are not included in the offline cache.
-- Browser storage limits and browser cache eviction apply, so this is a device cache rather than a prepackaged guaranteed-coverage map.
+A verified Gandhinagar PMTiles archive still needs to be generated and placed at that path before the map is fully operational offline. The archive must cover the displayed Gandhinagar bounds and the required zoom levels (10–17). The deployment host must support HTTP byte-range requests for PMTiles.
 
-Map data © OpenStreetMap contributors.
+## Attribution
+
+Map data © OpenStreetMap contributors, ODbL 1.0.
