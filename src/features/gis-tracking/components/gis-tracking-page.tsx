@@ -34,10 +34,8 @@ export const GisTrackingPage = () => {
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
-      if (!mapContainerRef.current || mapRef.current) return;
-
-    // Read the basemap from the PMTiles archive shipped with this app.
-    // No remote tile endpoint and no runtime cache are used.
+    // The vector basemap is read from a PMTiles archive packaged with the app.
+    // No network tile provider or runtime tile cache is involved.
     const offlineBase = protomapsL.leafletLayer({
       url: '/maps/gandhinagar.pmtiles',
       flavor: 'light',
@@ -59,7 +57,6 @@ export const GisTrackingPage = () => {
 
     const cameraLayer = L.layerGroup().addTo(map);
     const plateLayer = L.layerGroup().addTo(map);
-    // Keep plate detections above camera markers so blue locations are always visible.
     map.createPane('plate-detections');
     const platePane = map.getPane('plate-detections');
     if (platePane) platePane.style.zIndex = '650';
@@ -68,16 +65,10 @@ export const GisTrackingPage = () => {
 
     map.on('tileerror', () => setMapError(true));
     map.on('load', () => setMapError(false));
-
     mapRef.current = map;
-    };
-
-    void initializeMap();
 
     return () => {
-      cancelled = true;
-      const currentMap = mapRef.current;
-      if (currentMap) currentMap.remove();
+      map.remove();
       mapRef.current = null;
       cameraLayerRef.current = null;
       plateLayerRef.current = null;
