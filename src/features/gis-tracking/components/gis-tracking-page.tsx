@@ -9,8 +9,9 @@ import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 import { getDetectionEvent, getDetectionEvents, searchDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import type { DetectionEventDto } from '@/features/cameras/history/api/detection-types';
 
-const GUJARAT_CENTER: L.LatLngExpression = [22.3, 72.6];
-const MAX_ZOOM = 19;
+const GANDHINAGAR_CENTER: L.LatLngExpression = [23.2156, 72.6369];
+const GANDHINAGAR_BOUNDS = L.latLngBounds([23.105, 72.515], [23.326, 72.758]);
+const MAX_ZOOM = 17;
 
 export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -18,6 +19,7 @@ export const GisTrackingPage = () => {
   const cameraLayerRef = useRef<L.LayerGroup | null>(null);
   const plateLayerRef = useRef<L.LayerGroup | null>(null);
   const [mapError, setMapError] = useState(false);
+  const [offlineCacheReady, setOfflineCacheReady] = useState(false);
   const camerasQuery = useAdoptedCameras();
   const [plateDetections, setPlateDetections] = useState<DetectionEventDto[]>([]);
   const [allPlateDetections, setAllPlateDetections] = useState<DetectionEventDto[]>([]);
@@ -30,7 +32,23 @@ export const GisTrackingPage = () => {
   const searchRequestIdRef = useRef(0);
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+    let cancelled = false;
+    let map: L.Map | null = null;
+
+    const initializeMap = async () => {
+      // The service worker caches standard OSM tiles as they are viewed, so
+      // previously visited Gandhinagar areas remain available without internet.
+      if ('serviceWorker' in navigator) {
+        try {
+          await navigator.serviceWorker.register('/map-tile-cache-sw.js');
+          await navigator.serviceWorker.ready;
+          if (!cancelled) setOfflineCacheReady(true);
+        } catch {
+          if (!cancelled) setOfflineCacheReady(false);
+        }
+      }
+
+      if (cancelled || !mapContainerRef.current || mapRef.current) return;
 
     const osm = L.tileLayer(
       'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -62,11 +80,13 @@ export const GisTrackingPage = () => {
     );
 
     const map = L.map(mapContainerRef.current, {
-      center: GUJARAT_CENTER,
-      zoom: 7,
-      minZoom: 1,
+      center: GANDHINAGAR_CENTER,
+      zoom: 12,
+      minZoom: 10,
       maxZoom: MAX_ZOOM,
-      worldCopyJump: true,
+      maxBounds: GANDHINAGAR_BOUNDS,
+      maxBoundsViscosity: 1,
+      worldCopyJump: false,
       zoomControl: true,
       attributionControl: true,
       layers: [osm],
@@ -97,9 +117,14 @@ export const GisTrackingPage = () => {
     map.on('load', () => setMapError(false));
 
     mapRef.current = map;
+    };
+
+    void initializeMap();
 
     return () => {
-      map.remove();
+      cancelled = true;
+      map = mapRef.current;
+      if (map) map.remove();
       mapRef.current = null;
       cameraLayerRef.current = null;
       plateLayerRef.current = null;
@@ -433,7 +458,7 @@ export const GisTrackingPage = () => {
           <h1 className="text-xl font-bold tracking-tight">GIS Tracking</h1>
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          Worldwide online map with camera locations and number-plate vehicle detections.
+          Gandhinagar offline-ready map with camera locations and number-plate vehicle detections.
         </p>
       </header>
 
@@ -476,10 +501,10 @@ export const GisTrackingPage = () => {
               <WifiOff className="mt-0.5 size-4 shrink-0 text-amber-700" />
               <div>
                 <p className="text-xs font-semibold text-amber-900">
-                  Online map tiles could not be loaded
+                  Map tiles are unavailable
                 </p>
                 <p className="mt-1 text-[11px] leading-4 text-amber-800">
-                  Check the device internet connection and the selected map provider.
+                  Connect once to load map areas. Standard OpenStreetMap tiles already viewed are cached on this device for offline use.
                 </p>
               </div>
             </div>
@@ -546,8 +571,9 @@ export const GisTrackingPage = () => {
       ) : null}
 
       <p className="text-[11px] text-slate-400">
-        Online map: &copy; OpenStreetMap contributors. Vehicle dots are created only
-        from number-plate detections that contain latitude and longitude.
+        Map data: &copy; OpenStreetMap contributors. Standard map tiles are cached as you browse
+        and can be reused offline; no bulk tile download is performed. Vehicle dots use only
+        number-plate detections containing latitude and longitude.
       </p>
     </div>
   );
