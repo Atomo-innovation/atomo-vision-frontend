@@ -35,6 +35,22 @@ export interface DetectionEventResult {
   detections: EventDetection[];
 }
 
+export interface DetectionEventObjectDto {
+  object_id: string;
+  object_type?: string;
+  object_identifier?: string | null;
+  confidence?: number | string | null;
+  searchable_text?: string | null;
+  attributes?: Record<string, unknown> | null;
+}
+
+export interface DetectionEventTelemetryDto {
+  telemetry_id: string;
+  class_name?: string;
+  event_type?: string;
+  objects?: DetectionEventObjectDto[];
+}
+
 export interface DetectionEventDto {
   event_id: string;
   frame_id?: number;
@@ -53,6 +69,7 @@ export interface DetectionEventDto {
   received_at?: string;
   created_at?: string;
   result?: DetectionEventResult;
+  telemetry?: DetectionEventTelemetryDto[];
   // Fields returned by the normalized /detection-events/search endpoint.
   message_id?: string;
   job_id?: string;
