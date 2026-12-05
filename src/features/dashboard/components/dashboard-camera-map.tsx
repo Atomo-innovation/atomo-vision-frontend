@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import L from 'leaflet';
+import * as protomapsL from 'protomaps-leaflet';
 import { Camera, MapPin } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
@@ -8,7 +9,8 @@ import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-ca
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 
-const DEFAULT_CENTER: L.LatLngExpression = [22.3, 72.6];
+const GANDHINAGAR_CENTER: L.LatLngExpression = [23.2156, 72.6369];
+const GANDHINAGAR_BOUNDS = L.latLngBounds([23.105, 72.515], [23.326, 72.758]);
 
 export const DashboardCameraMap = () => {
   const mapElementRef = useRef<HTMLDivElement | null>(null);
@@ -28,21 +30,31 @@ export const DashboardCameraMap = () => {
   useEffect(() => {
     if (!mapElementRef.current || mapRef.current) return;
 
-    const tiles = L.tileLayer(
-      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors',
-        subdomains: ['a', 'b', 'c'],
-      },
-    );
+    // Use the same bundled Gandhinagar PMTiles basemap as the GIS Tracking page.
+    // This keeps the dashboard map fully offline with no external tile requests.
+    const offlineBase = protomapsL.leafletLayer({
+      url: '/maps/gandhinagar.pmtiles',
+      flavor: 'light',
+      lang: 'en',
+    }) as unknown as L.Layer;
+
     const map = L.map(mapElementRef.current, {
-      center: DEFAULT_CENTER,
-      zoom: 7,
-      minZoom: 1,
-      maxZoom: 19,
-      worldCopyJump: true,
-      layers: [tiles],
+      center: GANDHINAGAR_CENTER,
+      zoom: 12,
+      minZoom: 12,
+      maxZoom: 12,
+      maxBounds: GANDHINAGAR_BOUNDS,
+      maxBoundsViscosity: 1,
+      worldCopyJump: false,
+      zoomControl: false,
+      attributionControl: true,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: false,
+      boxZoom: false,
+      keyboard: false,
+      layers: [offlineBase],
     });
     const markers = L.layerGroup().addTo(map);
     markerLayerRef.current = markers;
@@ -68,7 +80,6 @@ export const DashboardCameraMap = () => {
     popupRootsRef.current.clear();
     layer.clearLayers();
 
-    const bounds: L.LatLngExpression[] = [];
     for (const camera of cameras) {
       const latitude = Number(camera.latitude);
       const longitude = Number(camera.longitude);
@@ -85,7 +96,6 @@ export const DashboardCameraMap = () => {
         continue;
       }
 
-      bounds.push([latitude, longitude]);
       const marker = L.marker([latitude, longitude], {
         title: camera.name || 'Camera',
         icon: L.divIcon({
@@ -147,18 +157,16 @@ export const DashboardCameraMap = () => {
       marker.addTo(layer);
     }
 
-    if (bounds.length === 1) {
-      map.setView(bounds[0], 15, { animate: false });
-    } else if (bounds.length > 1) {
-      map.fitBounds(L.latLngBounds(bounds), {
-        padding: [24, 24],
-        maxZoom: 15,
-        animate: false,
-      });
-    } else {
-      map.setView(DEFAULT_CENTER, 7, { animate: false });
-    }
-    window.setTimeout(() => map.invalidateSize(), 100);
+    // Dashboard map is a fixed, non-interactive overview. Camera markers remain clickable.
+    map.setView(GANDHINAGAR_CENTER, 12, { animate: false });
+    // Keep Leaflet's canvas in sync with the dashboard's responsive flex layout.
+    // The map can mount before its final height is applied by the parent.
+    const resizeObserver = new ResizeObserver(() => {
+      requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    });
+    if (mapElementRef.current) resizeObserver.observe(mapElementRef.current);
+    window.setTimeout(() => map.invalidateSize({ pan: false }), 150);
+    return () => resizeObserver.disconnect();
   }, [cameras]);
 
   const locatedCameraCount = cameras.filter(
@@ -174,26 +182,28 @@ export const DashboardCameraMap = () => {
   ).length;
 
   return (
-    <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-white/10 dark:bg-[#111724]">
-      <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-white/10">
-        <div className="flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+    <section className="atomo-dashboard-map flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm [&_.leaflet-control-zoom]:!hidden dark:border-white/10 dark:bg-[#111724]">
+      <header className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-4 py-2.5 dark:border-white/10">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
             <MapPin className="size-4" />
           </span>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Camera Locations</h2>
+          <div className="flex min-w-0 flex-col">
+            <div className="flex flex-nowrap items-center gap-2">
+              <h2 className="whitespace-nowrap text-sm font-bold text-slate-900 dark:text-white">Camera Locations</h2>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                {locatedCameraCount} cameras
+              </span>
+            </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">Select a camera marker to view its live stream</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-          {locatedCameraCount} cameras
-        </span>
       </header>
-      <div className="relative min-h-[420px] flex-1">
+      <div className="relative min-h-0 flex-1">
         <div ref={mapElementRef} className="absolute inset-0 z-0" />
         {mapError ? (
           <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 shadow">
-            Map tiles could not load. Check your internet connection.
+            Offline Gandhinagar map data could not be loaded. Check that /maps/gandhinagar.pmtiles is included in the frontend build.
           </div>
         ) : null}
         {!camerasQuery.isLoading && locatedCameraCount === 0 ? (

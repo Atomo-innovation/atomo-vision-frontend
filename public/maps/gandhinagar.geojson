@@ -1,0 +1,19 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Gandhinagar offline coverage" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [72.515, 23.105],
+          [72.758, 23.105],
+          [72.758, 23.326],
+          [72.515, 23.326],
+          [72.515, 23.105]
+        ]]
+      }
+    }
+  ]
+}

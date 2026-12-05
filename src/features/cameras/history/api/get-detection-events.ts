@@ -12,11 +12,12 @@ import type {
   DetectionEventDto,
   DetectionEventFilters,
   DetectionEventListDto,
+  DetectionEventObjectDto,
+  NumberPlateCorrectionDto,
 } from './detection-types';
 
 const HISTORY_ENDPOINT = '/detection-events';
 const SEARCH_ENDPOINT = '/detection-events/search';
-const DETECTION_EVENTS_REFRESH_INTERVAL_MS = 3000;
 
 /** Build a clean query string, dropping empty/undefined filter values */
 export const buildDetectionEventParams = (
@@ -184,9 +185,13 @@ export const getDetectionEventsQueryOptions = (
       buildDetectionEventSearchParams(filters),
     ],
     queryFn: () => searchDetectionEvents(filters),
-    refetchInterval: DETECTION_EVENTS_REFRESH_INTERVAL_MS,
-    refetchIntervalInBackground: false,
     enabled: true,
+    // History is a manual-refresh view: do not refetch on tab remount,
+    // window focus, or network reconnect. Filter changes still fetch their own query.
+    staleTime: Infinity,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
 type UseDetectionEventsOptions = {
@@ -214,9 +219,62 @@ export const getDetectionEvent = async (
   if (!response || typeof response !== 'object') {
     throw new Error('Detection event not found');
   }
-  return 'event_id' in response
+  const payload = ('event_id' in response
     ? response
-    : ((response as { data?: DetectionEventDto }).data as DetectionEventDto);
+    : (response as { data?: DetectionEventDto }).data) as DetectionEventDto | undefined;
+  if (!payload) throw new Error('Detection event not found');
+
+  // Detail responses store OCR values under telemetry[].objects[]. Normalize them to the same shape as search results.
+  const objects = (payload.telemetry ?? []).flatMap((telemetry) => telemetry.objects ?? []);
+  const plateObject = objects.find((object) => String(object.object_type ?? '').toLowerCase().includes('plate'));
+  const primaryObject: DetectionEventObjectDto | undefined = plateObject ?? objects[0];
+  const objectAttributes = primaryObject?.attributes ?? {};
+  const attributePlateValue = [
+    'plate_text', 'license_plate', 'license_plate_text', 'plate_number',
+    'number_plate', 'number_plate_text', 'ocr_text', 'text', 'name',
+  ].map((key) => objectAttributes[key]).find((value) =>
+    (typeof value === 'string' || typeof value === 'number') && String(value).trim().length > 0,
+  );
+  const normalizedObjectIdentifier = primaryObject?.object_identifier ??
+    (attributePlateValue !== undefined ? String(attributePlateValue).trim() : null);
+  const fallbackDetection = payload.result?.detections?.find((detection) => String(detection.class_name ?? '').toLowerCase().includes('plate')) ?? payload.result?.detections?.[0];
+
+  return {
+    ...payload,
+    ...(primaryObject ? {
+      object_id: primaryObject.object_id,
+      object_type: primaryObject.object_type,
+      object_identifier: normalizedObjectIdentifier,
+      searchable_text: primaryObject.searchable_text,
+      attributes: primaryObject.attributes,
+    } : {}),
+    ...(fallbackDetection && !primaryObject ? {
+      object_type: fallbackDetection.class_name,
+      object_identifier: fallbackDetection.object_identifier ?? null,
+      attributes: { ...fallbackDetection },
+    } : {}),
+    class_name: payload.telemetry?.[0]?.class_name ?? fallbackDetection?.class_name,
+    event_type: payload.telemetry?.[0]?.event_type ?? payload.event_type,
+  };
+};
+
+/** Persist a manually corrected OCR number plate on a normalized detection object. */
+export const correctDetectionNumberPlate = async (
+  objectId: string,
+  plateNumber: string,
+): Promise<NumberPlateCorrectionDto> => {
+  const response = await api.patch<unknown, NumberPlateCorrectionDto>(
+    `${HISTORY_ENDPOINT}/objects/${encodeURIComponent(objectId)}/number-plate`,
+    { plate_number: plateNumber },
+  );
+  const payload =
+    response && typeof response === 'object' && 'object_identifier' in response
+      ? response
+      : (response as { data?: NumberPlateCorrectionDto })?.data;
+  if (!payload?.object_identifier) {
+    throw new Error('The backend did not confirm the number plate correction.');
+  }
+  return payload;
 };
 
 export const getDetectionEventQueryOptions = (eventId: string | number) =>

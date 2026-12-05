@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Filter,
   Inbox,
+  RefreshCw,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -18,8 +19,6 @@ import { useDebounce } from '@/hooks/use-debounce';
 
 import { DetectionEventDetailModal } from './detection-event-detail-modal';
 import { DetectionEventMedia } from './detection-event-media';
-import { getEventTypeColor } from './event-colors';
-import { getPlateConfirmation } from './plate-confirmation';
 
 const EVENT_TYPES: Array<{ label: string; value: string }> = [
   { label: 'All types', value: '' },
@@ -56,13 +55,6 @@ const formatDateTime = (value?: string) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString();
-};
-
-const formatConfidence = (value?: number | string | null) => {
-  if (value === undefined || value === null || value === '') return '—';
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return String(value);
-  return `${(numeric <= 1 ? numeric * 100 : numeric).toFixed(1)}%`;
 };
 
 const formatClassName = (value?: string | null) => {
@@ -186,9 +178,22 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               Historical AI detections across all cameras.
             </p>
           </div>
-          <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
-            {total} Events
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
+              {total} Events
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => eventsQuery.refetch()}
+              disabled={eventsQuery.isFetching}
+              className="h-8 gap-2"
+            >
+              <RefreshCw className={`size-3.5 ${eventsQuery.isFetching ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
@@ -339,20 +344,17 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="min-w-[1280px] w-full border-collapse text-left">
+            <table className="min-w-[1050px] w-full border-collapse text-left">
               <thead className="bg-slate-50/80 dark:bg-[#182030]/60">
                 <tr className="border-b border-slate-200 dark:border-white/10">
                   {[
                     'Occurred at',
+                    'Image',
+                    'Object',
                     'Branch',
                     'Device',
                     'Camera',
                     'Zone',
-                    'Class',
-                    'Event type',
-                    'Object',
-                    'Confidence',
-                    'Image',
                   ].map((heading) => (
                     <th
                       key={heading}
@@ -365,9 +367,6 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                 {items.map((event) => {
-                  const color = getEventTypeColor(event.event_type || '');
-                  const plateConfirmation = getPlateConfirmation(event);
-
                   return (
                     <tr
                       key={event.event_id}
@@ -389,6 +388,17 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                       <td className="whitespace-nowrap px-3 py-3 text-[11px] tabular-nums text-slate-700 dark:text-slate-300">
                         {formatDateTime(event.occurred_at || event.created_at)}
                       </td>
+                      <td className="px-3 py-2.5">
+                        <DetectionEventMedia
+                          eventId={event.event_id}
+                          src={event.media_url}
+                          alt={getObjectValue(event)}
+                          className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
+                        />
+                      </td>
+                      <td className="px-3 py-3 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                        {getObjectValue(event)}
+                      </td>
                       <td className="max-w-[150px] truncate px-3 py-3 text-[11px] font-medium text-slate-700 dark:text-slate-300">
                         {event.branch_name || '—'}
                       </td>
@@ -402,40 +412,6 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                       </td>
                       <td className="max-w-[140px] truncate px-3 py-3 text-[11px] text-slate-600 dark:text-slate-400">
                         {event.zone_name || '—'}
-                      </td>
-                      <td className="px-3 py-3 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                        {formatClassName(event.class_name || event.object_type)}
-                      </td>
-                      <td className="px-3 py-3">
-                        <span
-                          className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 font-mono text-[10px] font-bold uppercase ring-1 ${color.badge}`}
-                        >
-                          {event.event_type || '—'}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-[11px] font-semibold">
-                        <span
-                          className={
-                            plateConfirmation
-                              ? plateConfirmation.confirmed
-                                ? 'text-green-600 dark:text-green-400'
-                                : 'text-red-600 dark:text-red-400'
-                              : 'text-slate-800 dark:text-slate-200'
-                          }
-                        >
-                          {getObjectValue(event)}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
-                        {formatConfidence(event.confidence)}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <DetectionEventMedia
-                          eventId={event.event_id}
-                          src={event.media_url}
-                          alt={getObjectValue(event)}
-                          className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
-                        />
                       </td>
                     </tr>
                   );
