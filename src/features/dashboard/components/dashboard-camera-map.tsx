@@ -48,7 +48,7 @@ export const DashboardCameraMap = () => {
       maxBounds: GANDHINAGAR_BOUNDS,
       maxBoundsViscosity: 1,
       worldCopyJump: false,
-      zoomControl: true,
+      zoomControl: false,
       attributionControl: true,
       layers: [offlineBase],
     });
@@ -183,7 +183,7 @@ export const DashboardCameraMap = () => {
 
   return (
     <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-white/10 dark:bg-[#111724]">
-      <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-white/10">
+      <header className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-4 py-2.5 dark:border-white/10">
         <div className="flex items-center gap-2">
           <span className="flex size-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
             <MapPin className="size-4" />
@@ -197,7 +197,7 @@ export const DashboardCameraMap = () => {
           {locatedCameraCount} cameras
         </span>
       </header>
-      <div className="relative min-h-[420px] flex-1">
+      <div className="relative min-h-0 flex-1">
         <div ref={mapElementRef} className="absolute inset-0 z-0" />
         {mapError ? (
           <div className="absolute left-3 right-3 top-3 z-[500] rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 shadow">
