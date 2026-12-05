@@ -97,6 +97,9 @@ export const MainDashboard: React.FC = () => {
   const numberPlateCountQuery = useQuery({
     queryKey: ['dashboard', 'vehicle-detection-count'],
     queryFn: getTodayNumberPlateCount,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const cameras = camerasQuery.data ?? [];
