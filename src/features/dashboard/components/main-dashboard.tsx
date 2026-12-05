@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Car, ShieldAlert, Activity, AlertTriangle } from 'lucide-react';
+import { Camera, Car, ShieldAlert, Activity, AlertTriangle, RefreshCw } from 'lucide-react';
 
 import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
 import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
@@ -8,8 +8,6 @@ import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-ca
 import { DashboardCameraMap } from './dashboard-camera-map';
 import { getFaceClusters } from '@/features/face-recognition/api/get-face-events';
 import { api } from '@/lib/api-client';
-
-const DASHBOARD_REFRESH_MS = 3000;
 
 const getLocalDayStart = (): string => {
   const now = new Date();
@@ -88,6 +86,7 @@ const getTodayKnownFaceCount = async (): Promise<number> => {
 };
 
 export const MainDashboard: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const camerasQuery = useAdoptedCameras({
     queryConfig: {
       refetchInterval: 5000,
@@ -98,8 +97,6 @@ export const MainDashboard: React.FC = () => {
   const numberPlateCountQuery = useQuery({
     queryKey: ['dashboard', 'vehicle-detection-count'],
     queryFn: getTodayNumberPlateCount,
-    refetchInterval: DASHBOARD_REFRESH_MS,
-    refetchIntervalInBackground: false,
   });
 
   const cameras = camerasQuery.data ?? [];
@@ -112,7 +109,7 @@ export const MainDashboard: React.FC = () => {
   const knownFaceCountQuery = useQuery({
     queryKey: ['dashboard', 'known-face-recognition-count'],
     queryFn: getTodayKnownFaceCount,
-    refetchInterval: DASHBOARD_REFRESH_MS,
+    refetchInterval: 3000,
     refetchIntervalInBackground: false,
   });
 
@@ -131,6 +128,29 @@ export const MainDashboard: React.FC = () => {
         </p>
       </div>
 
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          onClick={() => setActiveTab('overview')}
+          className={`border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${activeTab === 'overview' ? 'border-[#1b55f5] text-[#1b55f5]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'history'}
+          onClick={() => setActiveTab('history')}
+          className={`border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${activeTab === 'history' ? 'border-[#1b55f5] text-[#1b55f5]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}`}
+        >
+          History
+        </button>
+      </div>
+
+      {activeTab === 'overview' ? (
+      <>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
           <div className="flex items-center gap-4">
@@ -177,9 +197,20 @@ export const MainDashboard: React.FC = () => {
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-slate-900 dark:text-white">{numberPlateDetectionCount}</span>
-            <span className="text-sm font-medium text-slate-500">vehicles detected today</span>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold text-slate-900 dark:text-white">{numberPlateDetectionCount}</span>
+              <span className="text-sm font-medium text-slate-500">number plates detected today</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => numberPlateCountQuery.refetch()}
+              disabled={numberPlateCountQuery.isFetching}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+            >
+              <RefreshCw className={`size-3.5 ${numberPlateCountQuery.isFetching ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
           </div>
         </div>
 
@@ -197,15 +228,15 @@ export const MainDashboard: React.FC = () => {
         </div>
       </div>
 
-      <section
-        aria-label="Camera map and detection events"
-        className="grid min-w-0 grid-cols-1 items-stretch gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
-      >
+      <section aria-label="Dashboard overview" className="grid min-w-0 grid-cols-1 items-stretch gap-6">
         <DashboardCameraMap />
-        <div className="min-w-0">
-          <DetectionEventHistory />
-        </div>
       </section>
+      </>
+      ) : (
+        <section aria-label="Detection history" className="min-w-0">
+          <DetectionEventHistory />
+        </section>
+      )}
     </div>
   );
 };
