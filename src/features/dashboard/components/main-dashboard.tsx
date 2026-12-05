@@ -159,69 +159,67 @@ export const MainDashboard: React.FC = () => {
           <DashboardCameraMap />
         </section>
 
-        <section aria-label="Dashboard analytics" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
-          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-            <div className="flex items-center gap-4">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
-                <Camera className="size-6" />
+        <section aria-label="Dashboard analytics" className="flex min-h-0 min-w-0 flex-col gap-4 overflow-hidden">
+          <div className="flex min-h-0 flex-col gap-2">
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-2 dark:border-white/10">
+              <Camera className="size-4 text-blue-600 dark:text-blue-400" />
+              <h2 className="text-sm font-bold tracking-wide text-slate-800 dark:text-slate-100">Camera Information</h2>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="flex min-h-[104px] min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"><Camera className="size-5" /></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Cameras</p>
+                  <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-blue-50 px-2 py-0.5 text-sm font-bold tabular-nums text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">{totalCameras}</span>
+                </div>
               </div>
-              <div className="flex min-w-0 items-center gap-2">
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Total Cameras</p>
-                <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-blue-50 px-2.5 py-1 text-lg font-bold tabular-nums text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">{totalCameras}</span>
+              <div className="flex min-h-[104px] min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"><Activity className="size-5" /></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Online Cameras</p>
+                  <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-emerald-50 px-2 py-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{onlineCameras}</span>
+                </div>
+              </div>
+              <div className="flex min-h-[104px] min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400"><AlertTriangle className="size-5" /></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Offline Cameras</p>
+                  <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-red-50 px-2 py-0.5 text-sm font-bold tabular-nums text-red-700 dark:bg-red-500/10 dark:text-red-300">{offlineCameras}</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-            <div className="flex items-center gap-4">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-                <Activity className="size-6" />
-              </div>
-              <div className="flex min-w-0 items-center gap-2">
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Online Cameras</p>
-                <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-emerald-50 px-2.5 py-1 text-lg font-bold tabular-nums text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{onlineCameras}</span>
-              </div>
+          <div className="flex min-h-0 flex-col gap-2">
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-2 dark:border-white/10">
+              <Activity className="size-4 text-indigo-600 dark:text-indigo-400" />
+              <h2 className="text-sm font-bold tracking-wide text-slate-800 dark:text-slate-100">Detection Analytics</h2>
             </div>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-            <div className="flex items-center gap-4">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400">
-                <AlertTriangle className="size-6" />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex min-h-[112px] min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400"><Car className="size-5" /></div>
+                  <h3 className="min-w-0 text-sm font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
+                  <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-indigo-50 px-2 py-0.5 text-sm font-bold tabular-nums text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{numberPlateDetectionCount}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => numberPlateCountQuery.refetch()}
+                  disabled={numberPlateCountQuery.isFetching}
+                  className="inline-flex w-fit items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                >
+                  <RefreshCw className={`size-3.5 ${numberPlateCountQuery.isFetching ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
               </div>
-              <div className="flex min-w-0 items-center gap-2">
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Offline Cameras</p>
-                <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-red-50 px-2.5 py-1 text-lg font-bold tabular-nums text-red-700 dark:bg-red-500/10 dark:text-red-300">{offlineCameras}</span>
+              <div className="flex min-h-[112px] min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"><ShieldAlert className="size-5" /></div>
+                  <h3 className="min-w-0 text-sm font-bold text-slate-900 dark:text-white">Suspected Person</h3>
+                  <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-rose-50 px-2 py-0.5 text-sm font-bold tabular-nums text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{knownFaceRecognizedCount}</span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Known faces recognized today</p>
               </div>
-            </div>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
-                <Car className="size-5" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
-              <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-indigo-50 px-3 py-1 text-lg font-bold tabular-nums text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{numberPlateDetectionCount}</span>
-              <button
-                type="button"
-                onClick={() => numberPlateCountQuery.refetch()}
-                disabled={numberPlateCountQuery.isFetching}
-                className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-              >
-                <RefreshCw className={`size-3.5 ${numberPlateCountQuery.isFetching ? 'animate-spin' : ''}`} />
-                Refresh
-              </button>
-            </div>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col justify-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
-                <ShieldAlert className="size-5" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Suspected Person</h3>
-              <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-rose-50 px-3 py-1 text-lg font-bold tabular-nums text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{knownFaceRecognizedCount}</span>
             </div>
           </div>
         </section>
