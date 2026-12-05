@@ -155,10 +155,6 @@ export const MainDashboard: React.FC = () => {
       {activeTab === 'overview' ? (
       <>
       <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-3 overflow-hidden lg:grid-cols-2">
-        <section aria-label="Camera locations" className="flex min-h-0 min-w-0 flex-col">
-          <DashboardCameraMap />
-        </section>
-
         <section aria-label="Dashboard analytics" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden">
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 pb-2 dark:border-white/10">
@@ -248,6 +244,10 @@ export const MainDashboard: React.FC = () => {
               </div>
             </div>
           </div>
+        </section>
+
+        <section aria-label="Camera locations" className="flex min-h-0 min-w-0 flex-col">
+          <DashboardCameraMap />
         </section>
       </div>
       </>
