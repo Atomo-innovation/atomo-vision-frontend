@@ -73,10 +73,12 @@ const DetailBody: React.FC<{
   const queryClient = useQueryClient();
   const event = detailQuery.data ?? initialEvent;
   const [plateDraft, setPlateDraft] = useState('');
+  const [isEditingPlate, setIsEditingPlate] = useState(false);
   const [plateError, setPlateError] = useState<string | null>(null);
 
   useEffect(() => {
     setPlateDraft(event?.object_identifier ?? '');
+    setIsEditingPlate(!event?.object_identifier);
     setPlateError(null);
   }, [event?.event_id, event?.object_identifier]);
 
@@ -84,6 +86,7 @@ const DetailBody: React.FC<{
     mutationFn: (plateNumber: string) => correctDetectionNumberPlate(event?.object_id || '', plateNumber),
     onSuccess: async (result) => {
       setPlateDraft(result.object_identifier);
+      setIsEditingPlate(false);
       setPlateError(null);
       queryClient.setQueryData(['detection-events', 'detail', String(eventId)], (current: DetectionEventDto | undefined) =>
         current ? { ...current, object_identifier: result.object_identifier, searchable_text: result.searchable_text, attributes: result.attributes } : current,
@@ -92,7 +95,7 @@ const DetailBody: React.FC<{
     },
     onError: (error) => setPlateError(error instanceof Error ? error.message : 'Could not save the number plate.'),
   });
-  const objectValue = event?.object_identifier || 'No Recognition';
+  const objectValue = event?.object_identifier || ''; 
   const isPlateEvent = Boolean(event && (
     String(event.class_name || event.object_type || '').toLowerCase().includes('plate') ||
     String(event.event_type || '').toLowerCase().includes('number_plate')
@@ -166,35 +169,49 @@ const DetailBody: React.FC<{
                   <label htmlFor="detection-number-plate" className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Object / Number Plate
                   </label>
-                  <div className="mt-2 flex items-center gap-2">
-                    <input
-                      id="detection-number-plate"
-                      value={plateDraft}
-                      onChange={(e) => setPlateDraft(e.target.value.toUpperCase())}
-                      placeholder="Enter recognized number plate"
-                      maxLength={32}
-                      className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold uppercase text-slate-800 outline-none focus:border-[#1b55f5] focus:ring-1 focus:ring-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
-                    />
-                    {plateChanged && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="h-9 gap-1.5"
-                        disabled={plateMutation.isPending || !plateDraft.trim() || !event?.object_id}
-                        onClick={() => plateMutation.mutate(plateDraft.trim())}
-                      >
-                        <Check className="size-3.5" />
-                        {plateMutation.isPending ? 'Saving…' : 'Save'}
-                      </Button>
-                    )}
-                  </div>
-                  {plateError && <p className="mt-2 text-xs text-red-600">{plateError}</p>}
-                  {plateMutation.isSuccess && !plateChanged && (
-                    <p className="mt-2 text-xs text-green-600">Number plate saved successfully.</p>
+                  {objectValue && !isEditingPlate ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlateDraft(objectValue);
+                        setIsEditingPlate(true);
+                        setPlateError(null);
+                      }}
+                      aria-label={`Edit recognized number plate ${objectValue}`}
+                      className="mt-2 block w-full rounded-md border border-transparent px-0 py-1 text-left text-sm font-bold uppercase text-green-700 transition-colors hover:border-slate-200 hover:bg-white hover:px-2 dark:text-green-400 dark:hover:border-white/10 dark:hover:bg-[#0c121e]"
+                      title="Click the number plate to edit it"
+                    >
+                      {objectValue}
+                    </button>
+                  ) : (
+                    <div className="mt-2 flex items-center gap-2">
+                      <input
+                        id="detection-number-plate"
+                        autoFocus
+                        value={plateDraft}
+                        onChange={(e) => setPlateDraft(e.target.value.toUpperCase())}
+                        placeholder="No Recognition — enter number plate"
+                        maxLength={32}
+                        className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold uppercase text-slate-800 outline-none focus:border-[#1b55f5] focus:ring-1 focus:ring-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
+                      />
+                      {plateChanged && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-9 gap-1.5"
+                          disabled={plateMutation.isPending || !plateDraft.trim() || !event?.object_id}
+                          onClick={() => plateMutation.mutate(plateDraft.trim())}
+                        >
+                          <Check className="size-3.5" />
+                          {plateMutation.isPending ? 'Saving…' : 'Save'}
+                        </Button>
+                      )}
+                    </div>
                   )}
+                  {plateError && <p className="mt-2 text-xs text-red-600">{plateError}</p>}
                 </div>
               ) : (
-                <DetailField label="Object" value={objectValue} />
+                <DetailField label="Object" value={objectValue || '—'} />
               )}
               <DetailField
                 label="Confidence"
