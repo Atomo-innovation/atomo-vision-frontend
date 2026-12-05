@@ -184,6 +184,12 @@ export const getDetectionEventsQueryOptions = (
     ],
     queryFn: () => searchDetectionEvents(filters),
     enabled: true,
+    // History is a manual-refresh view: do not refetch on tab remount,
+    // window focus, or network reconnect. Filter changes still fetch their own query.
+    staleTime: Infinity,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
 type UseDetectionEventsOptions = {
