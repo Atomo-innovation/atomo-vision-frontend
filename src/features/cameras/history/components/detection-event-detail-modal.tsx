@@ -97,7 +97,7 @@ const DetailBody: React.FC<{
     String(event.class_name || event.object_type || '').toLowerCase().includes('plate') ||
     String(event.event_type || '').toLowerCase().includes('number_plate')
   ));
-  const normalizePlate = (value: string) => value.toUpperCase().replace(/[\\s-]/g, '');
+  const normalizePlate = (value: string) => value.toUpperCase().replace(/[\s-]/g, '');
   const plateChanged = normalizePlate(plateDraft) !== normalizePlate(event?.object_identifier || '');
 
   return (
