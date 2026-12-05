@@ -4,15 +4,17 @@ import {
   ChevronRight,
   Filter,
   Inbox,
+  Pencil,
   RefreshCw,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import type { DetectionEventDto } from '../api/detection-types';
-import { useDetectionEvents } from '../api/get-detection-events';
+import { correctDetectionNumberPlate, useDetectionEvents } from '../api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { useDebounce } from '@/hooks/use-debounce';
 
@@ -167,6 +169,24 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
     cameras?.forEach((camera) => map.set(camera.id, camera));
     return map;
   }, [cameras]);
+
+  const queryClient = useQueryClient();
+  const [editingPlate, setEditingPlate] = useState<DetectionEventDto | null>(null);
+  const [plateDraft, setPlateDraft] = useState('');
+  const [plateError, setPlateError] = useState<string | null>(null);
+  const plateMutation = useMutation({
+    mutationFn: ({ objectId, plateNumber }: { objectId: string; plateNumber: string }) =>
+      correctDetectionNumberPlate(objectId, plateNumber),
+    onSuccess: async () => {
+      setEditingPlate(null);
+      setPlateDraft('');
+      setPlateError(null);
+      await queryClient.invalidateQueries({ queryKey: ['detection-events', 'search'] });
+    },
+    onError: (error) => {
+      setPlateError(error instanceof Error ? error.message : 'Could not save the number plate.');
+    },
+  });
 
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<DetectionEventDto | null>(
@@ -428,17 +448,37 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                         </span>
                       </td>
                       <td className="px-3 py-3 text-[11px] font-semibold">
-                        <span
-                          className={
-                            plateConfirmation
-                              ? plateConfirmation.confirmed
-                                ? 'text-green-600 dark:text-green-400'
-                                : 'text-red-600 dark:text-red-400'
-                              : 'text-slate-800 dark:text-slate-200'
-                          }
-                        >
-                          {getObjectValue(event)}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={
+                              plateConfirmation
+                                ? plateConfirmation.confirmed
+                                  ? 'text-green-600 dark:text-green-400'
+                                  : 'text-red-600 dark:text-red-400'
+                                : 'text-slate-800 dark:text-slate-200'
+                            }
+                          >
+                            {getObjectValue(event)}
+                          </span>
+                          {(String(event.class_name || event.object_type || '').toLowerCase().includes('plate') ||
+                            String(event.event_type || '').toLowerCase().includes('number_plate')) && event.object_id && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-[10px]"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingPlate(event);
+                                setPlateDraft(event.object_identifier || '');
+                                setPlateError(null);
+                              }}
+                            >
+                              <Pencil className="size-3" />
+                              Edit
+                            </Button>
+                          )}
+                        </div>
                       </td>
                       <td className="px-3 py-3 font-mono text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
                         {formatConfidence(event.confidence)}
@@ -487,6 +527,57 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
             </div>
           </footer>
         </>
+      )}
+
+      {editingPlate && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4" role="presentation">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-number-plate-title"
+            className="w-full max-w-md space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#111724]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 id="edit-number-plate-title" className="text-base font-bold text-slate-900 dark:text-white">
+                Correct Number Plate
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Update the OCR result. The corrected value will be saved to the detection database.
+              </p>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Vehicle number plate</span>
+              <input
+                autoFocus
+                value={plateDraft}
+                onChange={(e) => setPlateDraft(e.target.value.toUpperCase())}
+                placeholder="e.g. GJ01AB1234"
+                maxLength={32}
+                className={`${selectClass} h-10 w-full text-sm uppercase`}
+              />
+            </label>
+            {plateError && <p className="text-xs text-red-600">{plateError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditingPlate(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={plateMutation.isPending || !plateDraft.trim()}
+                onClick={() => {
+                  if (!editingPlate?.object_id) return;
+                  plateMutation.mutate({
+                    objectId: editingPlate.object_id,
+                    plateNumber: plateDraft.trim(),
+                  });
+                }}
+              >
+                {plateMutation.isPending ? 'Saving…' : 'Save correction'}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       <DetectionEventDetailModal
