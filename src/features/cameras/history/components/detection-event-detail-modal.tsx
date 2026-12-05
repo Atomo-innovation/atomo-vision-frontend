@@ -1,12 +1,13 @@
-import { X } from 'lucide-react';
-import React from 'react';
+import { Check, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 
 import type { DetectionEventDto } from '../api/detection-types';
-import { useDetectionEvent } from '../api/get-detection-events';
+import { correctDetectionNumberPlate, useDetectionEvent } from '../api/get-detection-events';
 import { DetectionEventMedia } from './detection-event-media';
-import { getPlateConfirmation } from './plate-confirmation';
 
 type DetectionEventDetailModalProps = {
   eventId: string | null;
@@ -69,9 +70,35 @@ const DetailBody: React.FC<{
   onClose: () => void;
 }> = ({ eventId, event: initialEvent, onClose }) => {
   const detailQuery = useDetectionEvent({ eventId });
-  const event = initialEvent ?? detailQuery.data;
-  const plateConfirmation = event ? getPlateConfirmation(event) : null;
-  const objectValue = event?.object_identifier || '—';
+  const queryClient = useQueryClient();
+  const event = detailQuery.data ?? initialEvent;
+  const [plateDraft, setPlateDraft] = useState('');
+  const [plateError, setPlateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPlateDraft(event?.object_identifier ?? '');
+    setPlateError(null);
+  }, [event?.event_id, event?.object_identifier]);
+
+  const plateMutation = useMutation({
+    mutationFn: (plateNumber: string) => correctDetectionNumberPlate(event?.object_id || '', plateNumber),
+    onSuccess: async (result) => {
+      setPlateDraft(result.object_identifier);
+      setPlateError(null);
+      queryClient.setQueryData(['detection-events', 'detail', String(eventId)], (current: DetectionEventDto | undefined) =>
+        current ? { ...current, object_identifier: result.object_identifier, searchable_text: result.searchable_text, attributes: result.attributes } : current,
+      );
+      await queryClient.invalidateQueries({ queryKey: ['detection-events', 'search'] });
+    },
+    onError: (error) => setPlateError(error instanceof Error ? error.message : 'Could not save the number plate.'),
+  });
+  const objectValue = event?.object_identifier || 'No Recognition';
+  const isPlateEvent = Boolean(event && (
+    String(event.class_name || event.object_type || '').toLowerCase().includes('plate') ||
+    String(event.event_type || '').toLowerCase().includes('number_plate')
+  ));
+  const normalizePlate = (value: string) => value.toUpperCase().replace(/[\\s-]/g, '');
+  const plateChanged = normalizePlate(plateDraft) !== normalizePlate(event?.object_identifier || '');
 
   return (
     <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#111724]">
@@ -146,22 +173,41 @@ const DetailBody: React.FC<{
                 label="Event type"
                 value={event.event_type || '—'}
               />
-              <DetailField
-                label="Object"
-                value={
-                  <span
-                    className={
-                      plateConfirmation
-                        ? plateConfirmation.confirmed
-                          ? 'text-green-600 dark:text-green-400'
-                          : 'text-red-600 dark:text-red-400'
-                        : undefined
-                    }
-                  >
-                    {objectValue}
-                  </span>
-                }
-              />
+              {isPlateEvent ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-white/10 dark:bg-[#182030]/60">
+                  <label htmlFor="detection-number-plate" className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Object / Number Plate
+                  </label>
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      id="detection-number-plate"
+                      value={plateDraft}
+                      onChange={(e) => setPlateDraft(e.target.value.toUpperCase())}
+                      placeholder="Enter recognized number plate"
+                      maxLength={32}
+                      className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold uppercase text-slate-800 outline-none focus:border-[#1b55f5] focus:ring-1 focus:ring-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
+                    />
+                    {plateChanged && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-9 gap-1.5"
+                        disabled={plateMutation.isPending || !plateDraft.trim() || !event?.object_id}
+                        onClick={() => plateMutation.mutate(plateDraft.trim())}
+                      >
+                        <Check className="size-3.5" />
+                        {plateMutation.isPending ? 'Saving…' : 'Save'}
+                      </Button>
+                    )}
+                  </div>
+                  {plateError && <p className="mt-2 text-xs text-red-600">{plateError}</p>}
+                  {plateMutation.isSuccess && !plateChanged && (
+                    <p className="mt-2 text-xs text-green-600">Number plate saved successfully.</p>
+                  )}
+                </div>
+              ) : (
+                <DetailField label="Object" value={objectValue} />
+              )}
               <DetailField
                 label="Confidence"
                 value={formatConfidence(event.confidence)}
