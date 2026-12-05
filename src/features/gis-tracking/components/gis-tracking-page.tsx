@@ -1,11 +1,9 @@
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import L from 'leaflet';
 import { MapPin, Route, Search, WifiOff, X } from 'lucide-react';
+import * as protomapsL from 'protomaps-leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import L from 'leaflet';
-import * as protomapsL from 'protomaps-leaflet';
-import { MapPin, Search, WifiOff, X, Route } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
