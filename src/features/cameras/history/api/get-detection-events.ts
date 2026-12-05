@@ -12,6 +12,7 @@ import type {
   DetectionEventDto,
   DetectionEventFilters,
   DetectionEventListDto,
+  DetectionEventObjectDto,
   NumberPlateCorrectionDto,
 } from './detection-types';
 
@@ -218,9 +219,34 @@ export const getDetectionEvent = async (
   if (!response || typeof response !== 'object') {
     throw new Error('Detection event not found');
   }
-  return 'event_id' in response
+  const payload = ('event_id' in response
     ? response
-    : ((response as { data?: DetectionEventDto }).data as DetectionEventDto);
+    : (response as { data?: DetectionEventDto }).data) as DetectionEventDto | undefined;
+  if (!payload) throw new Error('Detection event not found');
+
+  // Detail responses store OCR values under telemetry[].objects[]. Normalize them to the same shape as search results.
+  const objects = (payload.telemetry ?? []).flatMap((telemetry) => telemetry.objects ?? []);
+  const plateObject = objects.find((object) => String(object.object_type ?? '').toLowerCase().includes('plate'));
+  const primaryObject: DetectionEventObjectDto | undefined = plateObject ?? objects[0];
+  const fallbackDetection = payload.result?.detections?.find((detection) => String(detection.class_name ?? '').toLowerCase().includes('plate')) ?? payload.result?.detections?.[0];
+
+  return {
+    ...payload,
+    ...(primaryObject ? {
+      object_id: primaryObject.object_id,
+      object_type: primaryObject.object_type,
+      object_identifier: primaryObject.object_identifier,
+      searchable_text: primaryObject.searchable_text,
+      attributes: primaryObject.attributes,
+    } : {}),
+    ...(fallbackDetection && !primaryObject ? {
+      object_type: fallbackDetection.class_name,
+      object_identifier: fallbackDetection.object_identifier ?? null,
+      attributes: { ...fallbackDetection },
+    } : {}),
+    class_name: payload.telemetry?.[0]?.class_name ?? fallbackDetection?.class_name,
+    event_type: payload.telemetry?.[0]?.event_type ?? payload.event_type,
+  };
 };
 
 /** Persist a manually corrected OCR number plate on a normalized detection object. */
