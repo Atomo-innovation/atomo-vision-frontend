@@ -228,6 +228,15 @@ export const getDetectionEvent = async (
   const objects = (payload.telemetry ?? []).flatMap((telemetry) => telemetry.objects ?? []);
   const plateObject = objects.find((object) => String(object.object_type ?? '').toLowerCase().includes('plate'));
   const primaryObject: DetectionEventObjectDto | undefined = plateObject ?? objects[0];
+  const objectAttributes = primaryObject?.attributes ?? {};
+  const attributePlateValue = [
+    'plate_text', 'license_plate', 'license_plate_text', 'plate_number',
+    'number_plate', 'number_plate_text', 'ocr_text', 'text', 'name',
+  ].map((key) => objectAttributes[key]).find((value) =>
+    (typeof value === 'string' || typeof value === 'number') && String(value).trim().length > 0,
+  );
+  const normalizedObjectIdentifier = primaryObject?.object_identifier ??
+    (attributePlateValue !== undefined ? String(attributePlateValue).trim() : null);
   const fallbackDetection = payload.result?.detections?.find((detection) => String(detection.class_name ?? '').toLowerCase().includes('plate')) ?? payload.result?.detections?.[0];
 
   return {
@@ -235,7 +244,7 @@ export const getDetectionEvent = async (
     ...(primaryObject ? {
       object_id: primaryObject.object_id,
       object_type: primaryObject.object_type,
-      object_identifier: primaryObject.object_identifier,
+      object_identifier: normalizedObjectIdentifier,
       searchable_text: primaryObject.searchable_text,
       attributes: primaryObject.attributes,
     } : {}),
