@@ -194,20 +194,17 @@ export const MainDashboard: React.FC = () => {
 
       <div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-2">
         <div className="flex h-[104px] flex-col justify-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
               <Car className="size-5" />
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
             <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-indigo-50 px-3 py-1 text-lg font-bold tabular-nums text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{numberPlateDetectionCount}</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-slate-500">number plates detected today</span>
             <button
               type="button"
               onClick={() => numberPlateCountQuery.refetch()}
               disabled={numberPlateCountQuery.isFetching}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+              className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             >
               <RefreshCw className={`size-3.5 ${numberPlateCountQuery.isFetching ? 'animate-spin' : ''}`} />
               Refresh
@@ -216,14 +213,13 @@ export const MainDashboard: React.FC = () => {
         </div>
 
         <div className="flex h-[104px] flex-col justify-center rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
               <ShieldAlert className="size-5" />
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Suspected Person</h3>
             <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-rose-50 px-3 py-1 text-lg font-bold tabular-nums text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{knownFaceRecognizedCount}</span>
           </div>
-          <span className="text-sm font-medium text-slate-500">known faces recognized</span>
         </div>
       </div>
 
