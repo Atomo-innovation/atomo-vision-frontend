@@ -163,29 +163,29 @@ export const MainDashboard: React.FC = () => {
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 pb-2 dark:border-white/10">
               <Camera className="size-4 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-sm font-bold tracking-wide text-slate-800 dark:text-slate-100">Camera Information</h2>
+              <h2 className="text-base font-bold tracking-wide text-slate-800 dark:text-slate-100">Camera Information</h2>
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="flex min-h-0 min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-                <Camera className="size-5 text-blue-600 dark:text-blue-400" />
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Cameras</p>
-                  <span className="text-2xl font-bold tabular-nums text-blue-700 dark:text-blue-300">{totalCameras}</span>
+              <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex items-center gap-2.5">
+                  <Camera className="size-6 shrink-0 text-blue-600 dark:text-blue-400" />
+                  <p className="text-base font-semibold text-slate-700 dark:text-slate-200">Total Cameras</p>
                 </div>
+                <span className="text-4xl font-bold leading-none tabular-nums text-blue-700 dark:text-blue-300">{totalCameras}</span>
               </div>
-              <div className="flex min-h-0 min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-                <Activity className="size-5 text-emerald-600 dark:text-emerald-400" />
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Online Cameras</p>
-                  <span className="text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{onlineCameras}</span>
+              <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex items-center gap-2.5">
+                  <Activity className="size-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <p className="text-base font-semibold text-slate-700 dark:text-slate-200">Online Cameras</p>
                 </div>
+                <span className="text-4xl font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-300">{onlineCameras}</span>
               </div>
-              <div className="flex min-h-0 min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-                <AlertTriangle className="size-5 text-red-600 dark:text-red-400" />
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Offline Cameras</p>
-                  <span className="text-2xl font-bold tabular-nums text-red-700 dark:text-red-300">{offlineCameras}</span>
+              <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex items-center gap-2.5">
+                  <AlertTriangle className="size-6 shrink-0 text-red-600 dark:text-red-400" />
+                  <p className="text-base font-semibold text-slate-700 dark:text-slate-200">Offline Cameras</p>
                 </div>
+                <span className="text-4xl font-bold leading-none tabular-nums text-red-700 dark:text-red-300">{offlineCameras}</span>
               </div>
             </div>
           </div>
@@ -193,13 +193,13 @@ export const MainDashboard: React.FC = () => {
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 pb-2 dark:border-white/10">
               <Activity className="size-4 text-indigo-600 dark:text-indigo-400" />
-              <h2 className="text-sm font-bold tracking-wide text-slate-800 dark:text-slate-100">Detection Analytics</h2>
+              <h2 className="text-base font-bold tracking-wide text-slate-800 dark:text-slate-100">Detection Analytics</h2>
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex min-h-0 min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Car className="size-5 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                  <h3 className="min-w-0 text-sm font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
+              <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Car className="size-6 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                  <h3 className="min-w-0 text-base font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
                   <button
                     type="button"
                     onClick={() => numberPlateCountQuery.refetch()}
@@ -216,14 +216,14 @@ export const MainDashboard: React.FC = () => {
                   <span className="text-2xl font-bold tabular-nums text-indigo-700 dark:text-indigo-300">{numberPlateDetectionCount}</span>
                 </div>
               </div>
-              <div className="flex min-h-0 min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-                <div className="flex min-w-0 items-center gap-2">
-                  <ShieldAlert className="size-5 shrink-0 text-rose-600 dark:text-rose-400" />
-                  <h3 className="min-w-0 text-sm font-bold text-slate-900 dark:text-white">Suspected Person</h3>
+              <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <ShieldAlert className="size-6 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <h3 className="min-w-0 text-base font-bold text-slate-900 dark:text-white">Suspected Person</h3>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Known faces recognized today</p>
-                  <span className="text-2xl font-bold tabular-nums text-rose-700 dark:text-rose-300">{knownFaceRecognizedCount}</span>
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Known faces recognized today</p>
+                  <span className="text-4xl font-bold leading-none tabular-nums text-rose-700 dark:text-rose-300">{knownFaceRecognizedCount}</span>
                 </div>
               </div>
             </div>
