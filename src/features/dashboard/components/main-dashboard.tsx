@@ -160,9 +160,9 @@ export const MainDashboard: React.FC = () => {
             <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
               <Camera className="size-6" />
             </div>
-            <div>
+            <div className="flex min-w-0 items-center gap-2">
               <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Total Cameras</p>
-              <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{totalCameras}</h3>
+              <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-blue-50 px-2.5 py-1 text-lg font-bold tabular-nums text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">{totalCameras}</span>
             </div>
           </div>
         </div>
@@ -172,9 +172,9 @@ export const MainDashboard: React.FC = () => {
             <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
               <Activity className="size-6" />
             </div>
-            <div>
+            <div className="flex min-w-0 items-center gap-2">
               <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Online Cameras</p>
-              <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{onlineCameras}</h3>
+              <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-emerald-50 px-2.5 py-1 text-lg font-bold tabular-nums text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{onlineCameras}</span>
             </div>
           </div>
         </div>
@@ -184,9 +184,9 @@ export const MainDashboard: React.FC = () => {
             <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400">
               <AlertTriangle className="size-6" />
             </div>
-            <div>
+            <div className="flex min-w-0 items-center gap-2">
               <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Offline Cameras</p>
-              <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{offlineCameras}</h3>
+              <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-red-50 px-2.5 py-1 text-lg font-bold tabular-nums text-red-700 dark:bg-red-500/10 dark:text-red-300">{offlineCameras}</span>
             </div>
           </div>
         </div>
@@ -194,17 +194,15 @@ export const MainDashboard: React.FC = () => {
 
       <div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-2">
         <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="mb-4 flex items-center gap-3">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
               <Car className="size-5" />
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Vehicle Detection</h3>
+            <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-indigo-50 px-3 py-1 text-lg font-bold tabular-nums text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{numberPlateDetectionCount}</span>
           </div>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl font-extrabold text-slate-900 dark:text-white">{numberPlateDetectionCount}</span>
-              <span className="text-sm font-medium text-slate-500">number plates detected today</span>
-            </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium text-slate-500">number plates detected today</span>
             <button
               type="button"
               onClick={() => numberPlateCountQuery.refetch()}
@@ -218,16 +216,14 @@ export const MainDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="mb-4 flex items-center gap-3">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
               <ShieldAlert className="size-5" />
             </div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Suspected Person</h3>
+            <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-rose-50 px-3 py-1 text-lg font-bold tabular-nums text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{knownFaceRecognizedCount}</span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-slate-900 dark:text-white">{knownFaceRecognizedCount}</span>
-            <span className="text-sm font-medium text-slate-500">known faces recognized</span>
-          </div>
+          <span className="text-sm font-medium text-slate-500">known faces recognized</span>
         </div>
       </div>
 
