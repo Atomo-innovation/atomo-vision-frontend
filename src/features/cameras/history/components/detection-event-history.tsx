@@ -413,16 +413,6 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                       <td className="max-w-[140px] truncate px-3 py-3 text-[11px] text-slate-600 dark:text-slate-400">
                         {event.zone_name || '—'}
                       </td>
-                      <td className="px-3 py-3 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                        {formatClassName(event.class_name || event.object_type)}
-                      </td>
-                      <td className="px-3 py-3">
-                        <span
-                          className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 font-mono text-[10px] font-bold uppercase ring-1 ${color.badge}`}
-                        >
-                          {event.event_type || '—'}
-                        </span>
-                      </td>
                     </tr>
                   );
                 })}
