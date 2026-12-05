@@ -171,21 +171,39 @@ export const MainDashboard: React.FC = () => {
                   <Camera className="size-6 shrink-0 text-blue-600 dark:text-blue-400" />
                   <p className="text-base font-semibold text-slate-700 dark:text-slate-200">Total Cameras</p>
                 </div>
-                <span className="text-4xl font-bold leading-none tabular-nums text-blue-700 dark:text-blue-300">{totalCameras}</span>
+                <div className="flex flex-1 items-center justify-center">
+                  <div className="flex items-center gap-4 rounded-2xl bg-blue-50/80 px-6 py-4 dark:bg-blue-500/10">
+                    <span className="text-5xl font-extrabold leading-none tabular-nums text-blue-700 dark:text-blue-300">{totalCameras}</span>
+                    <span className="max-w-24 text-sm font-medium leading-snug text-blue-800/80 dark:text-blue-200/80">registered cameras</span>
+                  </div>
+                </div>
+                <p className="text-xs font-medium text-slate-400 dark:text-slate-500">System-wide camera inventory</p>
               </div>
               <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
                 <div className="flex items-center gap-2.5">
                   <Activity className="size-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <p className="text-base font-semibold text-slate-700 dark:text-slate-200">Online Cameras</p>
                 </div>
-                <span className="text-4xl font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-300">{onlineCameras}</span>
+                <div className="flex flex-1 items-center justify-center">
+                  <div className="flex items-center gap-4 rounded-2xl bg-emerald-50/80 px-6 py-4 dark:bg-emerald-500/10">
+                    <span className="text-5xl font-extrabold leading-none tabular-nums text-emerald-700 dark:text-emerald-300">{onlineCameras}</span>
+                    <span className="max-w-24 text-sm font-medium leading-snug text-emerald-800/80 dark:text-emerald-200/80">online now</span>
+                  </div>
+                </div>
+                <p className="text-xs font-medium text-slate-400 dark:text-slate-500">Currently reachable cameras</p>
               </div>
               <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
                 <div className="flex items-center gap-2.5">
                   <AlertTriangle className="size-6 shrink-0 text-red-600 dark:text-red-400" />
                   <p className="text-base font-semibold text-slate-700 dark:text-slate-200">Offline Cameras</p>
                 </div>
-                <span className="text-4xl font-bold leading-none tabular-nums text-red-700 dark:text-red-300">{offlineCameras}</span>
+                <div className="flex flex-1 items-center justify-center">
+                  <div className="flex items-center gap-4 rounded-2xl bg-red-50/80 px-6 py-4 dark:bg-red-500/10">
+                    <span className="text-5xl font-extrabold leading-none tabular-nums text-red-700 dark:text-red-300">{offlineCameras}</span>
+                    <span className="max-w-24 text-sm font-medium leading-snug text-red-800/80 dark:text-red-200/80">offline</span>
+                  </div>
+                </div>
+                <p className="text-xs font-medium text-slate-400 dark:text-slate-500">Cameras currently unavailable</p>
               </div>
             </div>
           </div>
@@ -211,20 +229,22 @@ export const MainDashboard: React.FC = () => {
                     Refresh
                   </button>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Number plates detected today</p>
-                  <span className="text-2xl font-bold tabular-nums text-indigo-700 dark:text-indigo-300">{numberPlateDetectionCount}</span>
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl bg-indigo-50/70 px-4 py-5 text-center dark:bg-indigo-500/10">
+                  <span className="text-5xl font-extrabold leading-none tabular-nums text-indigo-700 dark:text-indigo-300">{numberPlateDetectionCount}</span>
+                  <p className="text-sm font-medium text-indigo-900/75 dark:text-indigo-200/80">Number plates detected today</p>
                 </div>
+                <p className="text-xs font-medium text-slate-400 dark:text-slate-500">Daily vehicle recognition count</p>
               </div>
               <div className="flex min-h-0 min-w-0 flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <ShieldAlert className="size-6 shrink-0 text-rose-600 dark:text-rose-400" />
                   <h3 className="min-w-0 text-base font-bold text-slate-900 dark:text-white">Suspected Person</h3>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Known faces recognized today</p>
-                  <span className="text-4xl font-bold leading-none tabular-nums text-rose-700 dark:text-rose-300">{knownFaceRecognizedCount}</span>
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl bg-rose-50/70 px-4 py-5 text-center dark:bg-rose-500/10">
+                  <span className="text-5xl font-extrabold leading-none tabular-nums text-rose-700 dark:text-rose-300">{knownFaceRecognizedCount}</span>
+                  <p className="text-sm font-medium text-rose-900/75 dark:text-rose-200/80">Known faces recognized today</p>
                 </div>
+                <p className="text-xs font-medium text-slate-400 dark:text-slate-500">Daily person recognition count</p>
               </div>
             </div>
           </div>
