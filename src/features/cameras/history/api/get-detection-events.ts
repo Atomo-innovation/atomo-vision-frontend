@@ -16,7 +16,6 @@ import type {
 
 const HISTORY_ENDPOINT = '/detection-events';
 const SEARCH_ENDPOINT = '/detection-events/search';
-const DETECTION_EVENTS_REFRESH_INTERVAL_MS = 3000;
 
 /** Build a clean query string, dropping empty/undefined filter values */
 export const buildDetectionEventParams = (
@@ -184,8 +183,6 @@ export const getDetectionEventsQueryOptions = (
       buildDetectionEventSearchParams(filters),
     ],
     queryFn: () => searchDetectionEvents(filters),
-    refetchInterval: DETECTION_EVENTS_REFRESH_INTERVAL_MS,
-    refetchIntervalInBackground: false,
     enabled: true,
   });
 
