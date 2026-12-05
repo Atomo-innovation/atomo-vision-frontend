@@ -107,19 +107,7 @@ const DetailBody: React.FC<{
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             Detection Event Details
           </h3>
-          {event?.object_identifier && (
-            <p
-              className={`mt-0.5 text-xs font-semibold ${
-                plateConfirmation
-                  ? plateConfirmation.confirmed
-                    ? 'text-green-600 dark:text-green-400'
-                    : 'text-red-600 dark:text-red-400'
-                  : 'text-[#1b55f5]'
-              }`}
-            >
-              {event.object_identifier}
-            </p>
-          )}
+          <p className="mt-0.5 text-xs font-medium text-slate-500">Review or correct the detected object below.</p>
         </div>
         <button
           type="button"
