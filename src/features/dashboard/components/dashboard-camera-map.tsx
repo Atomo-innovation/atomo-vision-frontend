@@ -11,8 +11,6 @@ import { StreamPlayer } from '@/features/cameras/live/components/stream-player';
 
 const GANDHINAGAR_CENTER: L.LatLngExpression = [23.2156, 72.6369];
 const GANDHINAGAR_BOUNDS = L.latLngBounds([23.105, 72.515], [23.326, 72.758]);
-const MIN_ZOOM = 10;
-const MAX_ZOOM = 16;
 
 export const DashboardCameraMap = () => {
   const mapElementRef = useRef<HTMLDivElement | null>(null);
@@ -43,13 +41,19 @@ export const DashboardCameraMap = () => {
     const map = L.map(mapElementRef.current, {
       center: GANDHINAGAR_CENTER,
       zoom: 12,
-      minZoom: MIN_ZOOM,
-      maxZoom: MAX_ZOOM,
+      minZoom: 12,
+      maxZoom: 12,
       maxBounds: GANDHINAGAR_BOUNDS,
       maxBoundsViscosity: 1,
       worldCopyJump: false,
       zoomControl: false,
       attributionControl: true,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: false,
+      boxZoom: false,
+      keyboard: false,
       layers: [offlineBase],
     });
     const markers = L.layerGroup().addTo(map);
@@ -76,7 +80,6 @@ export const DashboardCameraMap = () => {
     popupRootsRef.current.clear();
     layer.clearLayers();
 
-    const bounds: L.LatLngExpression[] = [];
     for (const camera of cameras) {
       const latitude = Number(camera.latitude);
       const longitude = Number(camera.longitude);
@@ -93,7 +96,6 @@ export const DashboardCameraMap = () => {
         continue;
       }
 
-      bounds.push([latitude, longitude]);
       const marker = L.marker([latitude, longitude], {
         title: camera.name || 'Camera',
         icon: L.divIcon({
@@ -155,17 +157,8 @@ export const DashboardCameraMap = () => {
       marker.addTo(layer);
     }
 
-    if (bounds.length === 1) {
-      map.setView(bounds[0], 15, { animate: false });
-    } else if (bounds.length > 1) {
-      map.fitBounds(L.latLngBounds(bounds), {
-        padding: [24, 24],
-        maxZoom: 15,
-        animate: false,
-      });
-    } else {
-      map.setView(GANDHINAGAR_CENTER, 12, { animate: false });
-    }
+    // Dashboard map is a fixed, non-interactive overview. Camera markers remain clickable.
+    map.setView(GANDHINAGAR_CENTER, 12, { animate: false });
     // Keep Leaflet's canvas in sync with the dashboard's responsive flex layout.
     // The map can mount before its final height is applied by the parent.
     const resizeObserver = new ResizeObserver(() => {
