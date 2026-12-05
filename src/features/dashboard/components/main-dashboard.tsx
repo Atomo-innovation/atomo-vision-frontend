@@ -121,8 +121,8 @@ export const MainDashboard: React.FC = () => {
   const numberPlateDetectionCount = numberPlateCountQuery.data ?? 0;
 
   return (
-    <div className="flex h-full flex-col gap-6 p-6">
-      <div className="flex flex-col gap-1">
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-4">
+      <div className="shrink-0 flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           Dashboard
         </h1>
@@ -131,7 +131,7 @@ export const MainDashboard: React.FC = () => {
         </p>
       </div>
 
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10">
+      <div className="shrink-0 flex items-center gap-2 border-b border-slate-200 dark:border-white/10">
         <button
           type="button"
           role="tab"
@@ -154,8 +154,8 @@ export const MainDashboard: React.FC = () => {
 
       {activeTab === 'overview' ? (
       <>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+      <div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
           <div className="flex items-center gap-4">
             <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
               <Camera className="size-6" />
@@ -192,7 +192,7 @@ export const MainDashboard: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-2">
         <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
@@ -231,12 +231,12 @@ export const MainDashboard: React.FC = () => {
         </div>
       </div>
 
-      <section aria-label="Dashboard overview" className="grid min-w-0 grid-cols-1 items-stretch gap-6">
+      <section aria-label="Dashboard overview" className="flex min-h-0 min-w-0 flex-1 flex-col">
         <DashboardCameraMap />
       </section>
       </>
       ) : (
-        <section aria-label="Detection history" className="min-w-0">
+        <section aria-label="Detection history" className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <DetectionEventHistory />
         </section>
       )}
