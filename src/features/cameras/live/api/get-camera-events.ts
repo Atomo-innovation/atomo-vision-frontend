@@ -1,5 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
+import type { DetectionEventDto } from '@/features/cameras/history/api/detection-types';
+import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { QueryConfig } from '@/lib/react-query';
 
 export type CameraLiveEventKind =
@@ -10,112 +12,98 @@ export type CameraLiveEvent = {
   cameraId: string;
   cameraName: string;
   time: string;
-  timestampOffsetSec: number; // Offset from past 60 minutes (0 to 3600)
+  timestampOffsetSec: number;
   label: string;
   kind: CameraLiveEventKind;
   confidence: number;
+  zoneId?: string | null;
   zone: string;
   durationSec: number;
   thumbnailSvg?: string;
   videoClipUrl?: string;
 };
 
-// Generates realistic mock incident detection events for a camera
-function generateMockEventsForCamera(cameraId: string): CameraLiveEvent[] {
-  const hash = cameraId
-    .split('')
-    .reduce((acc, char) => acc + char.charCodeAt(0), 0);
+const toEventKind = (dto: DetectionEventDto): CameraLiveEventKind => {
+  const raw =
+    `${dto.event_type ?? ''} ${dto.class_name ?? ''} ${dto.object_type ?? ''}`.toLowerCase();
+  if (raw.includes('face')) return 'Face';
+  if (raw.includes('person')) return 'Person';
+  if (raw.includes('vehicle') || raw.includes('car') || raw.includes('plate')) {
+    return 'Vehicle';
+  }
+  if (raw.includes('doorbell')) return 'Doorbell';
+  return 'Motion';
+};
 
-  const sampleEvents: Array<{
-    kind: CameraLiveEventKind;
-    label: string;
-    zone: string;
-    confidence: number;
-    offsetMinutes: number;
-    duration: number;
-  }> = [
-    {
-      kind: 'Person',
-      label: 'Person Detected',
-      zone: 'Main Entrance Corridor',
-      confidence: 96.4 + (hash % 3),
-      offsetMinutes: 2,
-      duration: 18,
-    },
-    {
-      kind: 'Vehicle',
-      label: 'Vehicle Entered',
-      zone: 'Front Parking Bay 04',
-      confidence: 98.1 - (hash % 2),
-      offsetMinutes: 8,
-      duration: 24,
-    },
-    {
-      kind: 'Motion',
-      label: 'Motion Alert in Perimeter',
-      zone: 'North Fence Line',
-      confidence: 91.5,
-      offsetMinutes: 19,
-      duration: 12,
-    },
-    {
-      kind: 'Person',
-      label: 'Delivery Person at Door',
-      zone: 'Front Porch / Gate',
-      confidence: 94.8,
-      offsetMinutes: 34,
-      duration: 45,
-    },
-    {
-      kind: 'Doorbell',
-      label: 'Chime Button Pressed',
-      zone: 'Smart Video Intercom',
-      confidence: 99.0,
-      offsetMinutes: 47,
-      duration: 30,
-    },
-    {
-      kind: 'Vehicle',
-      label: 'Delivery Van Parked',
-      zone: 'Loading Dock Zone B',
-      confidence: 97.2,
-      offsetMinutes: 56,
-      duration: 60,
-    },
-  ];
+const toReadableLabel = (dto: DetectionEventDto): string => {
+  const rawLabel =
+    dto.class_name || dto.object_type || dto.event_type || 'Detection Event';
+  return rawLabel
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+};
 
-  return sampleEvents.map((item, idx) => {
-    const eventTime = new Date(Date.now() - item.offsetMinutes * 60 * 1000);
-    const timeStr = eventTime.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+const toCameraLiveEvent = (
+  dto: DetectionEventDto,
+  fallbackCameraId: string,
+): CameraLiveEvent => {
+  const timestamp = dto.occurred_at || dto.created_at;
+  const parsedMs = timestamp ? Date.parse(timestamp) : NaN;
+  const diffSec = Number.isFinite(parsedMs)
+    ? Math.max(0, Math.min(3600, Math.floor((Date.now() - parsedMs) / 1000)))
+    : 0;
 
-    return {
-      id: `evt-${cameraId}-${idx}-${item.offsetMinutes}`,
-      cameraId,
-      cameraName: `Camera ${cameraId.slice(-4)}`,
-      time:
-        item.offsetMinutes <= 3
-          ? 'Just now'
-          : `${item.offsetMinutes}m ago (${timeStr})`,
-      timestampOffsetSec: item.offsetMinutes * 60,
-      label: item.label,
-      kind: item.kind,
-      confidence: Number(item.confidence.toFixed(1)),
-      zone: item.zone,
-      durationSec: item.duration,
-    };
-  });
-}
+  const rawConfidence = Number(
+    dto.confidence ?? dto.result?.detections?.[0]?.confidence ?? 0,
+  );
+  const normalizedConfidence = Number.isFinite(rawConfidence)
+    ? Number(
+        (rawConfidence <= 1 ? rawConfidence * 100 : rawConfidence).toFixed(1),
+      )
+    : 0;
 
-/** Get recent camera detection events */
+  const time = Number.isFinite(parsedMs)
+    ? new Date(parsedMs).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—';
+
+  return {
+    id: String(dto.event_id),
+    cameraId: String(dto.camera_id || fallbackCameraId),
+    cameraName: dto.camera_name || fallbackCameraId,
+    time,
+    timestampOffsetSec: diffSec,
+    label: toReadableLabel(dto),
+    kind: toEventKind(dto),
+    confidence: normalizedConfidence,
+    zoneId: dto.zone_id ?? null,
+    zone: dto.zone_name || dto.zone_id || 'General',
+    durationSec: 15,
+    videoClipUrl: dto.media_url ?? undefined,
+  };
+};
+
+/** Get recent camera detection events from backend /detection-events */
 export const getCameraEvents = async (
   cameraId: string,
 ): Promise<CameraLiveEvent[]> => {
   if (!cameraId) return [];
-  // Return deterministic realistic incident events for live timeline scrubbing
-  return generateMockEventsForCamera(cameraId);
+
+  try {
+    const result = await getDetectionEvents({
+      camera_id: cameraId,
+      page: 1,
+      page_size: 20,
+      sort_by: 'created_at',
+      sort_order: 'desc',
+    });
+
+    return (result.items ?? []).map((dto) => toCameraLiveEvent(dto, cameraId));
+  } catch {
+    return [];
+  }
 };
 
 export const getCameraEventsQueryOptions = (cameraId: string) =>

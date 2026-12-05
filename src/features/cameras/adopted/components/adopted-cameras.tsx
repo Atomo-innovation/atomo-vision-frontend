@@ -21,11 +21,13 @@ export type AdoptedCamera = {
   status: CameraStatus;
   cameraStatus: string;
   companyDeviceId: string;
+  mediaServerId?: string | null;
   cameraType: string;
   manufacturer: string;
   model: string;
   room: string;
   location: string;
+  zoneId?: string | null;
   zone: string;
   department: string;
   cameraGroup: string;

@@ -1,19 +1,21 @@
-import { X, Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 
+import type { CameraDeviceOption } from '@/features/cameras/add/api/get-camera-devices';
 import { useCameraModelAssignments } from '@/features/cameras/adopted/api/get-camera-model-assignments';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import {
   EditCameraForm,
   type EditCameraInput,
 } from '@/features/cameras/edit/components/edit-camera-form';
+import { useMediaServers } from '@/features/media-servers/api/manage-media-servers';
 import { useModels } from '@/features/models/api/get-models';
 
 type EditCameraDialogProps = {
   open: boolean;
   camera: AdoptedCamera | null;
-  devices: { companyDeviceId: string; name: string }[];
+  devices: CameraDeviceOption[];
   onClose: () => void;
   onSave: (values: EditCameraInput) => void;
 };
@@ -28,6 +30,10 @@ export const EditCameraDialog = ({
   const { data: models = [], isLoading: isLoadingModels } = useModels({
     queryConfig: { enabled: open },
   });
+  const { data: mediaServers = [], isLoading: isLoadingMediaServers } =
+    useMediaServers({
+      queryConfig: { enabled: open },
+    });
 
   const { data: assignments = [], isLoading: isLoadingAssignments } =
     useCameraModelAssignments({
@@ -36,7 +42,9 @@ export const EditCameraDialog = ({
     });
 
   const initialAssignedModelIds = useMemo(() => {
-    return new Set(assignments.map((a: any) => a.model_id));
+    return new Set(
+      assignments.filter((a) => !a.is_deleted).map((a) => a.model_id),
+    );
   }, [assignments]);
 
   useEffect(() => {
@@ -82,7 +90,8 @@ export const EditCameraDialog = ({
               Edit camera
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Update camera identity, placement, models and streams.
+              Update camera identity, media server, placement, models and
+              streams.
             </p>
           </div>
           <button
@@ -106,6 +115,8 @@ export const EditCameraDialog = ({
               key={camera.id}
               camera={camera}
               devices={devices}
+              mediaServers={mediaServers}
+              isLoadingMediaServers={isLoadingMediaServers}
               models={models}
               initialAssignedModelIds={initialAssignedModelIds}
               isLoadingModels={isLoadingModels}

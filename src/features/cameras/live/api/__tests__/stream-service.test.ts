@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildMediaServerBaseUrl,
+  createStreamConnection,
   extractStreamNameFromRtsp,
   getDefaultGatewayUrl,
+  resolveMediaServerStreamEndpoints,
   resolveStreamEndpoints,
 } from '../stream-service';
 
@@ -82,5 +85,71 @@ describe('Stream Service & Endpoint Resolver', () => {
       'rtsp://admin:pass@192.168.1.105:554/stream1?token=abc',
     );
     expect(streamName).toBe('stream1');
+  });
+
+  it('normalizes media server hosts with or without protocol', () => {
+    expect(buildMediaServerBaseUrl('192.168.1.28', 8889)).toBe(
+      'http://192.168.1.28:8889',
+    );
+    expect(buildMediaServerBaseUrl('http://192.168.1.28', 8889)).toBe(
+      'http://192.168.1.28:8889',
+    );
+    expect(buildMediaServerBaseUrl('https://media.example.com:9997/', 8889)).toBe(
+      'https://media.example.com:8889',
+    );
+  });
+
+  it('builds mediamtx WHEP URL using camera_id and webrtc_port', () => {
+    const resolved = resolveMediaServerStreamEndpoints(
+      '550e8400-e29b-41d4-a716-446655440000',
+      {
+        media_server_id: 'srv-1',
+        name: 'Lab MediaMTX',
+        type: 'mediamtx',
+        host: '192.168.1.28',
+        rtsp_port: 8554,
+        http_port: 9997,
+        webrtc_port: 8889,
+      },
+    );
+
+    expect(resolved.streamName).toBe('550e8400-e29b-41d4-a716-446655440000');
+    expect(resolved.endpoints.webrtcWhepUrl).toBe(
+      'http://192.168.1.28:8889/550e8400-e29b-41d4-a716-446655440000/whep',
+    );
+  });
+
+  it('builds go2rtc WebRTC URL using camera_id and http_port', () => {
+    const resolved = resolveMediaServerStreamEndpoints(
+      '550e8400-e29b-41d4-a716-446655440000',
+      {
+        media_server_id: 'srv-2',
+        name: 'Edge go2rtc',
+        type: 'go2rtc',
+        host: 'http://192.168.1.29',
+        rtsp_port: 8554,
+        http_port: 1984,
+        webrtc_port: null,
+      },
+    );
+
+    expect(resolved.streamName).toBe('550e8400-e29b-41d4-a716-446655440000');
+    expect(resolved.endpoints.webrtcWhepUrl).toBe(
+      'http://192.168.1.29:1984/api/webrtc?src=550e8400-e29b-41d4-a716-446655440000',
+    );
+  });
+
+  it('reports no_media_server gracefully when camera has no assigned media server', () => {
+    const statuses: string[] = [];
+    const conn = createStreamConnection({
+      cameraId: 'cam-unassigned',
+      rtspUrl: 'rtsp://192.168.1.100/stream1',
+      mediaServer: null,
+      onStatusChange: (status) => statuses.push(status),
+    });
+
+    expect(conn.status).toBe('no_media_server');
+    expect(conn.error).toBe('No media server assigned to this camera');
+    expect(statuses).toContain('no_media_server');
   });
 });

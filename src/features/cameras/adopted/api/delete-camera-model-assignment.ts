@@ -55,6 +55,9 @@ export const useDeleteCameraModelAssignment = ({
       queryClient.invalidateQueries({
         queryKey: ['camera-model-assignments', cameraId],
       });
+      queryClient.invalidateQueries({
+        queryKey: ['devices', 'desired-jobs'],
+      });
     },
     ...config,
     mutationFn: deleteCameraModelAssignment,

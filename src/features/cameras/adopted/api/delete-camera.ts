@@ -26,6 +26,12 @@ export const useDeleteCamera = ({
     onSuccess: (...args) => {
       void queryClient.invalidateQueries({ queryKey: ['cameras'] });
       void queryClient.invalidateQueries({ queryKey: ['home'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'desired-jobs'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'assignments'],
+      });
       mutationConfig?.onSuccess?.(...args);
     },
   });

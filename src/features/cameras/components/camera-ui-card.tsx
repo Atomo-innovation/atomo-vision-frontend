@@ -25,6 +25,7 @@ import { saveCameraSnapshot } from '@/features/cameras/live/api/snapshot-service
 import {
   StreamPlayer,
   type StreamPlayerRef,
+  type StreamStatus,
 } from '@/features/cameras/live/components/stream-player';
 import { cn } from '@/utils/cn';
 
@@ -54,7 +55,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
 
     const [isAudioMuted, setIsAudioMuted] = useState(isGlobalMuted);
     const [isFlashing, setIsFlashing] = useState(false);
-    const [activeDetectionIndex, setActiveDetectionIndex] = useState(0);
+    const [streamStatus, setStreamStatus] = useState<StreamStatus>('connecting');
     const [hoveredEvent, setHoveredEvent] = useState<CameraLiveEvent | null>(
       null,
     );
@@ -80,35 +81,6 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
     const handleDelete = useCallback(() => {
       onDelete(camera);
     }, [onDelete, camera]);
-
-    // Rotate simulated active AI detection
-    const detections = useMemo(
-      () => [
-        {
-          type: 'Person',
-          conf: 96,
-          color:
-            'text-emerald-300 border-emerald-500/40 bg-emerald-950/80 shadow-[0_0_8px_rgba(16,185,129,0.2)]',
-        },
-        {
-          type: 'Vehicle',
-          conf: 98,
-          color:
-            'text-cyan-300 border-cyan-500/40 bg-cyan-950/80 shadow-[0_0_8px_rgba(6,182,212,0.2)]',
-        },
-      ],
-      [],
-    );
-
-    const activeDetection = detections[activeDetectionIndex];
-
-    useEffect(() => {
-      if (camera.status !== 'Online') return;
-      const interval = setInterval(() => {
-        setActiveDetectionIndex((prev) => (prev + 1) % detections.length);
-      }, 4500);
-      return () => clearInterval(interval);
-    }, [camera.status, detections.length]);
 
     // Snapshot Capture with flash animation
     const handleSnapshot = useCallback(
@@ -168,7 +140,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
             80,
           );
           ctx.fillText(
-            `CODEC: H.264 / WebRTC · FPS: 30 · NPU: ~3.8ms`,
+            `TYPE: ${camera.cameraType || 'RTSP'} · STATUS: ${streamStatus.toUpperCase()}`,
             35,
             105,
           );
@@ -226,6 +198,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
             enablePTZ={false}
             autoPlay={true}
             muted={isAudioMuted}
+            onStatusChange={setStreamStatus}
             className="size-full"
           />
 
@@ -326,22 +299,6 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
 
             {/* Right Quick Action Tools */}
             <div className="pointer-events-auto flex items-center gap-1.5">
-              {/* Live AI Detection Pill */}
-              {camera.status === 'Online' && activeDetection ? (
-                <div
-                  className={cn(
-                    'hidden sm:flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold backdrop-blur-md animate-spring-pop shadow-sm',
-                    activeDetection.color,
-                  )}
-                >
-                  <Zap className="size-2.5" aria-hidden="true" />
-                  <span>
-                    {activeDetection.type === 'Person' ? 'Person' : 'Vehicle'}{' '}
-                    {activeDetection.conf}%
-                  </span>
-                </div>
-              ) : null}
-
               {/* Audio Toggle */}
               <button
                 type="button"
@@ -405,17 +362,26 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
           {/* Telemetry & Quick Labels */}
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                WebRTC
+              <span
+                className={cn(
+                  'font-semibold',
+                  streamStatus === 'live'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : streamStatus === 'connecting'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-slate-500 dark:text-slate-400',
+                )}
+              >
+                {streamStatus === 'live'
+                  ? 'WebRTC · LIVE'
+                  : streamStatus === 'connecting'
+                    ? 'Connecting…'
+                    : streamStatus === 'no_media_server'
+                      ? 'No Media Server'
+                      : 'Offline'}
               </span>
               <span>·</span>
-              <span>30 FPS</span>
-              <span>·</span>
-              <span>2.4 Mbps</span>
-              <span>·</span>
-              <span className="text-cyan-600 dark:text-cyan-400">
-                ~3.8ms NPU
-              </span>
+              <span>{camera.cameraType || 'RTSP'}</span>
             </div>
 
             <div className="flex items-center gap-1">
