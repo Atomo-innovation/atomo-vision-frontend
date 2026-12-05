@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Filter,
   Inbox,
+  RefreshCw,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -186,9 +187,22 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
               Historical AI detections across all cameras.
             </p>
           </div>
-          <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
-            {total} Events
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-[10px] font-bold tabular-nums text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#182030] dark:text-slate-300">
+              {total} Events
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => eventsQuery.refetch()}
+              disabled={eventsQuery.isFetching}
+              className="h-8 gap-2"
+            >
+              <RefreshCw className={`size-3.5 ${eventsQuery.isFetching ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
