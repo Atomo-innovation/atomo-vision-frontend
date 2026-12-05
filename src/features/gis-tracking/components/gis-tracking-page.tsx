@@ -12,7 +12,6 @@ import type { DetectionEventDto } from '@/features/cameras/history/api/detection
 
 const GANDHINAGAR_CENTER: L.LatLngExpression = [23.2156, 72.6369];
 const GANDHINAGAR_BOUNDS = L.latLngBounds([23.105, 72.515], [23.326, 72.758]);
-const MAX_ZOOM = 16;
 
 export const GisTrackingPage = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -45,13 +44,19 @@ export const GisTrackingPage = () => {
     const map = L.map(mapContainerRef.current, {
       center: GANDHINAGAR_CENTER,
       zoom: 12,
-      minZoom: 10,
-      maxZoom: MAX_ZOOM,
+      minZoom: 12,
+      maxZoom: 12,
       maxBounds: GANDHINAGAR_BOUNDS,
       maxBoundsViscosity: 1,
       worldCopyJump: false,
-      zoomControl: true,
+      zoomControl: false,
       attributionControl: true,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: false,
+      boxZoom: false,
+      keyboard: false,
       layers: [offlineBase],
     });
 
@@ -82,7 +87,6 @@ export const GisTrackingPage = () => {
     cameraLayer.clearLayers();
 
     const cameras = camerasQuery.data ?? [];
-    const cameraCoordinates: L.LatLngExpression[] = [];
 
     for (const camera of cameras) {
       const latitude = Number(camera.latitude);
@@ -98,9 +102,6 @@ export const GisTrackingPage = () => {
       ) {
         continue;
       }
-
-      // The marker coordinate is the camera's exact stored GPS position.
-      cameraCoordinates.push([latitude, longitude]);
 
       const marker = L.marker([latitude, longitude], {
         title: camera.name || 'Camera',
@@ -157,20 +158,8 @@ export const GisTrackingPage = () => {
       marker.addTo(cameraLayer);
     }
 
-    // Fit the map to the actual GPS coordinates returned by the camera configuration.
-    // No camera coordinates are hardcoded here.
-    const map = mapRef.current;
-    if (map && cameraCoordinates.length > 0) {
-      if (cameraCoordinates.length === 1) {
-        map.setView(cameraCoordinates[0], 15, { animate: false });
-      } else {
-        map.fitBounds(L.latLngBounds(cameraCoordinates), {
-          padding: [50, 50],
-          maxZoom: 15,
-          animate: false,
-        });
-      }
-    }
+    // Keep the GIS overview at the fixed Gandhinagar framing.
+    // Camera markers are interactive, but they never move or zoom the map.
   }, [camerasQuery.data]);
 
   useEffect(() => {
@@ -182,7 +171,6 @@ export const GisTrackingPage = () => {
     // Never clear the visible layer before the replacement is ready; doing so
     // causes the search result to visibly blink.
     const nextPlateLayer = L.layerGroup();
-    const bounds: L.LatLngExpression[] = [];
 
     const usedCoordinates = new Map<string, number>();
     const chronologicalDetections = [...plateDetections].sort((a, b) => {
@@ -220,8 +208,6 @@ export const GisTrackingPage = () => {
 
       const markerLatitude = latitude + latOffset;
       const markerLongitude = longitude + lngOffset;
-      bounds.push([markerLatitude, markerLongitude]);
-
       pathCoordinates.push([markerLatitude, markerLongitude]);
       const sequenceNumber = detectionIndex + 1;
       const marker = L.marker([markerLatitude, markerLongitude], {
@@ -259,9 +245,7 @@ export const GisTrackingPage = () => {
     nextPlateLayer.addTo(map);
     plateLayerRef.current = nextPlateLayer;
 
-    if (plateSearch.trim() && bounds.length > 0) {
-      map.fitBounds(L.latLngBounds(bounds), { padding: [60, 60], maxZoom: 16, animate: false });
-    }
+    // Search results add markers without changing the fixed map framing.
   }, [plateDetections, showPlatePath, plateSearch]);
 
   useEffect(() => {
@@ -378,11 +362,7 @@ export const GisTrackingPage = () => {
     const map = mapRef.current;
     if (!selected || !map) return;
 
-    const latitude = Number(selected.latitude);
-    const longitude = Number(selected.longitude);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-
-    map.setView([latitude, longitude], Math.max(map.getZoom(), 16), { animate: true });
+    // Selecting a result highlights it in the results list only; the map stays static.
   }, [selectedPlateDetectionId, plateDetections]);
 
   useEffect(() => {
