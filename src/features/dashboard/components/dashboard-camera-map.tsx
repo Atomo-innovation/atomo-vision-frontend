@@ -166,7 +166,14 @@ export const DashboardCameraMap = () => {
     } else {
       map.setView(GANDHINAGAR_CENTER, 12, { animate: false });
     }
-    window.setTimeout(() => map.invalidateSize(), 100);
+    // Keep Leaflet's canvas in sync with the dashboard's responsive flex layout.
+    // The map can mount before its final height is applied by the parent.
+    const resizeObserver = new ResizeObserver(() => {
+      requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    });
+    if (mapElementRef.current) resizeObserver.observe(mapElementRef.current);
+    window.setTimeout(() => map.invalidateSize({ pan: false }), 150);
+    return () => resizeObserver.disconnect();
   }, [cameras]);
 
   const locatedCameraCount = cameras.filter(
@@ -182,18 +189,20 @@ export const DashboardCameraMap = () => {
   ).length;
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-white/10 dark:bg-[#111724]">
+    <section className="atomo-dashboard-map flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm [&_.leaflet-control-zoom]:!hidden dark:border-white/10 dark:bg-[#111724]">
       <header className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-4 py-2.5 dark:border-white/10">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
             <MapPin className="size-4" />
           </span>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Camera Locations</h2>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              {locatedCameraCount} cameras
-            </span>
-            <p className="w-full text-xs text-slate-500 dark:text-slate-400">Select a camera marker to view its live stream</p>
+          <div className="flex min-w-0 flex-col">
+            <div className="flex flex-nowrap items-center gap-2">
+              <h2 className="whitespace-nowrap text-sm font-bold text-slate-900 dark:text-white">Camera Locations</h2>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                {locatedCameraCount} cameras
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Select a camera marker to view its live stream</p>
           </div>
         </div>
       </header>
