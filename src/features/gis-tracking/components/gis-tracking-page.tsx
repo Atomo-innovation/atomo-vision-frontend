@@ -87,7 +87,6 @@ export const GisTrackingPage = () => {
     cameraLayer.clearLayers();
 
     const cameras = camerasQuery.data ?? [];
-    const cameraCoordinates: L.LatLngExpression[] = [];
 
     for (const camera of cameras) {
       const latitude = Number(camera.latitude);
@@ -103,9 +102,6 @@ export const GisTrackingPage = () => {
       ) {
         continue;
       }
-
-      // The marker coordinate is the camera's exact stored GPS position.
-      cameraCoordinates.push([latitude, longitude]);
 
       const marker = L.marker([latitude, longitude], {
         title: camera.name || 'Camera',
@@ -175,7 +171,6 @@ export const GisTrackingPage = () => {
     // Never clear the visible layer before the replacement is ready; doing so
     // causes the search result to visibly blink.
     const nextPlateLayer = L.layerGroup();
-    const bounds: L.LatLngExpression[] = [];
 
     const usedCoordinates = new Map<string, number>();
     const chronologicalDetections = [...plateDetections].sort((a, b) => {
@@ -213,8 +208,6 @@ export const GisTrackingPage = () => {
 
       const markerLatitude = latitude + latOffset;
       const markerLongitude = longitude + lngOffset;
-      bounds.push([markerLatitude, markerLongitude]);
-
       pathCoordinates.push([markerLatitude, markerLongitude]);
       const sequenceNumber = detectionIndex + 1;
       const marker = L.marker([markerLatitude, markerLongitude], {
