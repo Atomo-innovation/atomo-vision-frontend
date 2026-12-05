@@ -12,6 +12,7 @@ import type {
   DetectionEventDto,
   DetectionEventFilters,
   DetectionEventListDto,
+  NumberPlateCorrectionDto,
 } from './detection-types';
 
 const HISTORY_ENDPOINT = '/detection-events';
@@ -220,6 +221,25 @@ export const getDetectionEvent = async (
   return 'event_id' in response
     ? response
     : ((response as { data?: DetectionEventDto }).data as DetectionEventDto);
+};
+
+/** Persist a manually corrected OCR number plate on a normalized detection object. */
+export const correctDetectionNumberPlate = async (
+  objectId: string,
+  plateNumber: string,
+): Promise<NumberPlateCorrectionDto> => {
+  const response = await api.patch<unknown, NumberPlateCorrectionDto>(
+    `${HISTORY_ENDPOINT}/objects/${encodeURIComponent(objectId)}/number-plate`,
+    { plate_number: plateNumber },
+  );
+  const payload =
+    response && typeof response === 'object' && 'object_identifier' in response
+      ? response
+      : (response as { data?: NumberPlateCorrectionDto })?.data;
+  if (!payload?.object_identifier) {
+    throw new Error('The backend did not confirm the number plate correction.');
+  }
+  return payload;
 };
 
 export const getDetectionEventQueryOptions = (eventId: string | number) =>
