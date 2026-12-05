@@ -97,3 +97,10 @@ export interface DetectionEventFilters {
   sort_by?: 'created_at' | 'event_type' | 'camera_name' | 'model_name';
   sort_order?: 'asc' | 'desc';
 }
+
+export interface NumberPlateCorrectionDto {
+  object_id: string;
+  object_identifier: string;
+  searchable_text: string;
+  attributes: Record<string, unknown>;
+}
