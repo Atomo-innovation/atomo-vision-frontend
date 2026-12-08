@@ -1,8 +1,9 @@
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import L from 'leaflet';
+import { MapPin, Route, Search, WifiOff, X } from 'lucide-react';
+import * as protomapsL from 'protomaps-leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import L from 'leaflet';
-import * as protomapsL from 'protomaps-leaflet';
-import { MapPin, Search, WifiOff, X, Route } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
@@ -14,6 +15,7 @@ const GANDHINAGAR_CENTER: L.LatLngExpression = [23.2156, 72.6369];
 const GANDHINAGAR_BOUNDS = L.latLngBounds([23.105, 72.515], [23.326, 72.758]);
 
 export const GisTrackingPage = () => {
+  const queryClient = useQueryClient();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const cameraLayerRef = useRef<L.LayerGroup | null>(null);
@@ -134,20 +136,22 @@ export const GisTrackingPage = () => {
 
       marker.on('popupopen', () => {
         streamRoot.render(
-          <StreamPlayer
-            camera={camera}
-            protocol="WebRTC"
-            quality="High"
-            showControls
-            showTelemetry={false}
-            showTopHud
-            showAiOverlay
-            enablePTZ
-            aspectRatio="video"
-            autoPlay
-            muted
-            className="h-full w-full"
-          />,
+          <QueryClientProvider client={queryClient}>
+            <StreamPlayer
+              camera={camera}
+              protocol="WebRTC"
+              quality="High"
+              showControls
+              showTelemetry={false}
+              showTopHud
+              showAiOverlay
+              enablePTZ
+              aspectRatio="video"
+              autoPlay
+              muted
+              className="h-full w-full"
+            />
+          </QueryClientProvider>,
         );
       });
 

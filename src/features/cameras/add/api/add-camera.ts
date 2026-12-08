@@ -11,7 +11,7 @@ import { api } from '@/lib/api-client';
 import { MutationConfig } from '@/lib/react-query';
 import { CameraCreatePayload, CameraDto } from '@/types/api';
 
-const optionalText = (value?: string): string | null => {
+const optionalText = (value?: string | null): string | null => {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
 };
@@ -29,11 +29,14 @@ const toCreatePayload = (data: AddCameraInput): CameraCreatePayload => {
   return {
     camera_name: data.name.trim(),
     company_device_id: data.companyDeviceId.trim(),
-    camera_type: 'RTSP',
+    media_server_id: data.mediaServerId?.trim()
+      ? data.mediaServerId.trim()
+      : null,
+    camera_type: data.cameraType || 'RTSP',
     rtsp_url: liveSource?.url.trim() || null,
     camera_status: 'offline',
     location: data.location.trim(),
-    zone: optionalText(data.zone),
+    zone_id: optionalText(data.zoneId) ?? optionalText(data.zone),
     department: optionalText(data.department),
     camera_group: optionalText(data.cameraGroup),
     latitude: data.latitude ?? null,
@@ -44,10 +47,10 @@ const toCreatePayload = (data: AddCameraInput): CameraCreatePayload => {
 export const addCamera = async (
   data: AddCameraInput,
 ): Promise<AdoptedCamera> => {
-  const camera = await api.post<
-    CameraCreatePayload,
-    CameraDto
-  >('/cameras', toCreatePayload(data));
+  const camera = await api.post<CameraCreatePayload, CameraDto>(
+    '/cameras',
+    toCreatePayload(data),
+  );
 
   return parseCameraResponse(camera);
 };
@@ -65,6 +68,12 @@ export const useAddCamera = ({ mutationConfig }: UseAddCameraOptions = {}) => {
     onSuccess: (...args) => {
       void queryClient.invalidateQueries({ queryKey: ['cameras'] });
       void queryClient.invalidateQueries({ queryKey: ['home'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'desired-jobs'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['devices', 'assignments'],
+      });
       mutationConfig?.onSuccess?.(...args);
     },
   });

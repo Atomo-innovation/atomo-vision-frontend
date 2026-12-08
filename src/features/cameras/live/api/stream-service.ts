@@ -1,11 +1,12 @@
 /**
- * Stream Service — WebRTC / RTSP MediaMTX Gateway client for sub-200ms camera streaming.
+ * Stream Service — Dynamic WebRTC client wired to registered Media Servers.
  *
  * Supports:
- * - MediaMTX (Primary, native WebRTC over WHEP / HLS)
- * - MJPEG HTTP frame streams
- * - Synthetic simulated fallback stream
+ * - MediaMTX (`<http(s)://host>:<webrtc_port || http_port || 8889>/<camera_id>/whep`)
+ * - go2rtc (`<http(s)://host>:<http_port || 1984>/api/webrtc?src=<camera_id>`)
  */
+
+import type { MediaServerDTO } from '@/types/api';
 
 import type {
   ResolvedStreamEndpoints,
@@ -18,18 +19,16 @@ import type {
 } from './stream-types';
 
 /* ------------------------------------------------------------------ */
-/*  Environment & Default Discovery                                    */
+/*  Environment & Media Server URL Builders                            */
 /* ------------------------------------------------------------------ */
-
-const inBrowser = typeof window !== 'undefined';
 
 export function getGatewayUrls() {
   const envMediaMtx =
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_APP_MEDIAMTX_URL as string | undefined) ||
-      (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
-      (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
-      (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
+        (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
+        (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
+        (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
       : undefined;
 
   const resolvedMediaMtx = (
@@ -45,9 +44,9 @@ export function getDefaultGatewayUrl(): string {
   const envUrl =
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_APP_MEDIAMTX_URL as string | undefined) ||
-      (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
-      (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
-      (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
+        (import.meta.env.VITE_MEDIAMTX_URL as string | undefined) ||
+        (import.meta.env.VITE_APP_STREAM_SERVER_URL as string | undefined) ||
+        (import.meta.env.VITE_STREAM_SERVER_URL as string | undefined)
       : undefined;
 
   if (envUrl && envUrl.trim()) {
@@ -55,6 +54,31 @@ export function getDefaultGatewayUrl(): string {
   }
 
   return 'http://localhost:8889';
+}
+
+/**
+ * Normalize a media server host (with or without protocol/port) and combine with port.
+ */
+export function buildMediaServerBaseUrl(
+  host: string,
+  port?: number | null,
+): string {
+  const trimmed = host.trim().replace(/\/+$/, '');
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `http://${trimmed}`;
+
+  try {
+    const parsed = new URL(withScheme);
+    const protocol = parsed.protocol || 'http:';
+    const hostname = parsed.hostname;
+    const effectivePort = port ?? (parsed.port ? Number(parsed.port) : null);
+    return effectivePort
+      ? `${protocol}//${hostname}:${effectivePort}`
+      : `${protocol}//${hostname}`;
+  } catch {
+    return port ? `${withScheme}:${port}` : withScheme;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -111,6 +135,86 @@ export function deriveSubStreamName(
   return baseStreamName;
 }
 
+export function resolveMediaServerStreamEndpoints(
+  cameraId: string,
+  mediaServer: MediaServerDTO,
+  options: {
+    enableAudio?: boolean;
+    qualityProfile?: StreamQualityProfile;
+    rtspUrl?: string | null;
+  } = {},
+): ResolvedStreamEndpoints {
+  const qualityProfile = options.qualityProfile || 'hd';
+  const enableAudio = Boolean(options.enableAudio);
+  const encodedCameraId = encodeURIComponent(cameraId);
+
+  let hostname = mediaServer.host.trim();
+  try {
+    const parsed = new URL(
+      /^https?:\/\//i.test(hostname) ? hostname : `http://${hostname}`,
+    );
+    hostname = parsed.hostname;
+  } catch {
+    hostname = hostname
+      .replace(/^https?:\/\//i, '')
+      .split('/')[0]
+      .split(':')[0];
+  }
+
+  const rtspPort = mediaServer.rtsp_port || 8554;
+  const rtspDirectUrl =
+    options.rtspUrl?.trim() ||
+    `rtsp://${hostname}:${rtspPort}/${encodedCameraId}`;
+
+  if (mediaServer.type === 'go2rtc') {
+    const httpPort = mediaServer.http_port || 1984;
+    const baseUrl = buildMediaServerBaseUrl(mediaServer.host, httpPort);
+    const webrtcUrl = `${baseUrl}/api/webrtc?src=${encodedCameraId}`;
+    const hlsUrl = `${baseUrl}/api/stream.m3u8?src=${encodedCameraId}`;
+    const mjpegUrl = `${baseUrl}/api/stream.mjpeg?src=${encodedCameraId}`;
+
+    return {
+      streamName: cameraId,
+      baseStreamName: cameraId,
+      gatewayBaseUrl: baseUrl,
+      isCustomGateway: true,
+      endpoints: {
+        webrtcWhepUrl: webrtcUrl,
+        mediaMtxWhepUrl: undefined,
+        hlsUrl,
+        mjpegUrl,
+        rtspDirectUrl,
+      },
+      qualityProfile,
+      enableAudio,
+      isSimulated: false,
+    };
+  }
+
+  // Default: mediamtx
+  const webrtcPort = mediaServer.webrtc_port || mediaServer.http_port || 8889;
+  const whepBaseUrl = buildMediaServerBaseUrl(mediaServer.host, webrtcPort);
+  const whepUrl = `${whepBaseUrl}/${encodedCameraId}/whep`;
+  const hlsBaseUrl = buildMediaServerBaseUrl(mediaServer.host, 8888);
+  const hlsUrl = `${hlsBaseUrl}/${encodedCameraId}/index.m3u8`;
+
+  return {
+    streamName: cameraId,
+    baseStreamName: cameraId,
+    gatewayBaseUrl: whepBaseUrl,
+    isCustomGateway: true,
+    endpoints: {
+      webrtcWhepUrl: whepUrl,
+      mediaMtxWhepUrl: whepUrl,
+      hlsUrl,
+      rtspDirectUrl,
+    },
+    qualityProfile,
+    enableAudio,
+    isSimulated: false,
+  };
+}
+
 export function resolveStreamEndpoints(
   rtspUrl?: string | null,
   gatewayUrl?: string,
@@ -118,8 +222,17 @@ export function resolveStreamEndpoints(
   options: {
     enableAudio?: boolean;
     qualityProfile?: StreamQualityProfile;
+    mediaServer?: MediaServerDTO | null;
   } = {},
 ): ResolvedStreamEndpoints {
+  if (options.mediaServer) {
+    return resolveMediaServerStreamEndpoints(cameraId, options.mediaServer, {
+      enableAudio: options.enableAudio,
+      qualityProfile: options.qualityProfile,
+      rtspUrl,
+    });
+  }
+
   const qualityProfile = options.qualityProfile || 'hd';
   const enableAudio = Boolean(options.enableAudio);
   const cacheKey = `${rtspUrl || ''}::${gatewayUrl || ''}::${cameraId}::${qualityProfile}::${enableAudio}`;
@@ -128,17 +241,12 @@ export function resolveStreamEndpoints(
   if (cached) return cached;
 
   const gateways = getGatewayUrls();
-  // Use the provided gatewayUrl or the one from environment, no fallbacks
   const baseGateway = (gatewayUrl || gateways.mediaMtxUrl).replace(/\/+$/, '');
   const baseStreamName = extractStreamNameFromRtsp(rtspUrl, cameraId);
   const streamName = deriveSubStreamName(baseStreamName, qualityProfile);
 
-  const mediaMtxHttp = inBrowser
-    ? `${window.location.origin}/mediamtx`
-    : gatewayUrl || gateways.mediaMtxUrl;
-
-  const whepUrl = `${mediaMtxHttp}/${encodeURIComponent(streamName)}/whep`;
-  const hlsUrl = `${mediaMtxHttp.replace(/:8889$/, ':8888')}/${encodeURIComponent(streamName)}/index.m3u8`;
+  const whepUrl = `${baseGateway}/${encodeURIComponent(streamName)}/whep`;
+  const hlsUrl = `${baseGateway.replace(/:8889$/, ':8888')}/${encodeURIComponent(streamName)}/index.m3u8`;
 
   const endpoints: StreamEndpoints = {
     webrtcWhepUrl: whepUrl,
@@ -147,7 +255,6 @@ export function resolveStreamEndpoints(
     rtspDirectUrl: rtspUrl || `rtsp://127.0.0.1:8554/${streamName}`,
   };
 
-  // isCustomGateway flag is kept for compatibility but not used for fallbacks
   const isCustomGateway = Boolean(
     gatewayUrl && gatewayUrl !== getDefaultGatewayUrl(),
   );
@@ -170,7 +277,7 @@ export function resolveStreamEndpoints(
 }
 
 /* ------------------------------------------------------------------ */
-/*  WebRTC Connection Implementations                                 */
+/*  WebRTC Connection Implementations                                  */
 /* ------------------------------------------------------------------ */
 
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
@@ -178,29 +285,26 @@ const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun1.l.google.com:19302' },
 ];
 
-/**
- * Fast fetch helper with strict timeout protection to prevent hanging requests.
- */
 async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
-  timeoutMs = 1500,
+  timeoutMs = 5000,
 ): Promise<Response> {
   const controller = new AbortController();
-  // Pass explicit error so we can distinguish timeouts from intentional component unmount aborts
   const timeoutId = setTimeout(
     () => controller.abort(new Error('WHEP request timed out')),
     timeoutMs,
   );
 
-  // If external signal is aborted, abort our controller with the exact reason
   if (options.signal) {
     const externalSignal = options.signal;
     if (externalSignal.aborted) {
       controller.abort(externalSignal.reason);
     } else {
-      externalSignal.addEventListener('abort', () =>
-        controller.abort(externalSignal.reason),
+      externalSignal.addEventListener(
+        'abort',
+        () => controller.abort(externalSignal.reason),
+        { once: true },
       );
     }
   }
@@ -222,11 +326,6 @@ async function fetchWithTimeout(
 /*  WHEP Negotiation Queue — Concurrency Throttle for 100+ Cameras     */
 /* ------------------------------------------------------------------ */
 
-/**
- * Token-bucket concurrency semaphore to prevent HTTP connection storms
- * when 50-100 cameras mount simultaneously. Caps in-flight WHEP
- * negotiation POST requests to MAX_CONCURRENT, queuing the rest FIFO.
- */
 const MAX_CONCURRENT_WHEP = 6;
 let activeWhepNegotiations = 0;
 const whepQueue: Array<() => void> = [];
@@ -244,7 +343,6 @@ function acquireWhepSlot(): Promise<void> {
 function releaseWhepSlot(): void {
   const next = whepQueue.shift();
   if (next) {
-    // Keep activeWhepNegotiations at the same level; transfer the slot
     next();
   } else {
     activeWhepNegotiations--;
@@ -280,155 +378,117 @@ async function connectViaWhep(
     }
   };
   if (signal) {
-    signal.addEventListener('abort', onAbort);
+    signal.addEventListener('abort', onAbort, { once: true });
   }
 
   try {
-    (window as typeof window & {
-      __ATMO_PC__?: RTCPeerConnection;
-    }).__ATMO_PC__ = pc;
-
-  pc.oniceconnectionstatechange = () => {
-    console.log(
-      '[stream] ICE connection state:',
-      pc.iceConnectionState,
-    );
-  };
-
-  pc.onconnectionstatechange = () => {
-    console.log(
-      '[stream] WebRTC connection state:',
-      pc.connectionState,
-    );
-  };
-
-  pc.onicegatheringstatechange = () => {
-    console.log(
-      '[stream] ICE gathering state:',
-      pc.iceGatheringState,
-    );
-  };
-
-  pc.onsignalingstatechange = () => {
-    console.log(
-      '[stream] signaling state:',
-      pc.signalingState,
-    );
-  };
-
-  pc.addTransceiver('video', { direction: 'recvonly' });
-  if (enableAudio) {
-    pc.addTransceiver('audio', { direction: 'recvonly' });
-  }
-
-  const stream = new MediaStream();
-
-  pc.ontrack = (event) => {
-    console.log('[stream] 🎥 TRACK RECEIVED', {
-      kind: event.track.kind,
-      readyState: event.track.readyState,
-      muted: event.track.muted,
-      enabled: event.track.enabled,
-      streamCount: event.streams.length,
-    });
-
-    if (event.streams && event.streams[0]) {
-      event.streams[0].getTracks().forEach((track) => {
-        if (!stream.getTracks().includes(track)) {
-          stream.addTrack(track);
-        }
-      });
-    } else if (event.track) {
-      if (!stream.getTracks().includes(event.track)) {
-        stream.addTrack(event.track);
+    (
+      window as typeof window & {
+        __ATMO_PC__?: RTCPeerConnection;
       }
-    }
-  };
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
+    ).__ATMO_PC__ = pc;
 
-  // Fast ICE gathering — host candidates are available immediately on LAN.
-  // Wait only 50ms (down from 400ms) to collect host candidates, then
-  // dispatch the SDP offer immediately. MediaMTX WHEP handles trickle ICE
-  // and host-only candidates perfectly on local/LAN networks.
-  await new Promise<void>((resolve) => {
-    if (pc.iceGatheringState === 'complete' || signal?.aborted) {
-      resolve();
-    } else {
-      const checkState = () => {
-        if (pc.iceGatheringState === 'complete') {
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    if (enableAudio) {
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+    }
+
+    const stream = new MediaStream();
+
+    pc.ontrack = (event) => {
+      if (event.streams && event.streams[0]) {
+        event.streams[0].getTracks().forEach((track) => {
+          if (!stream.getTracks().includes(track)) {
+            stream.addTrack(track);
+          }
+        });
+      } else if (event.track) {
+        if (!stream.getTracks().includes(event.track)) {
+          stream.addTrack(event.track);
+        }
+      }
+    };
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+
+    // Wait briefly (up to 50ms) for host ICE candidates on LAN
+    await new Promise<void>((resolve) => {
+      if (pc.iceGatheringState === 'complete' || signal?.aborted) {
+        resolve();
+      } else {
+        const checkState = () => {
+          if (pc.iceGatheringState === 'complete') {
+            pc.removeEventListener('icegatheringstatechange', checkState);
+            resolve();
+          }
+        };
+        pc.addEventListener('icegatheringstatechange', checkState);
+        setTimeout(() => {
           pc.removeEventListener('icegatheringstatechange', checkState);
           resolve();
-        }
-      };
-      pc.addEventListener('icegatheringstatechange', checkState);
-      setTimeout(() => {
-        pc.removeEventListener('icegatheringstatechange', checkState);
-        resolve();
-      }, 50);
+        }, 50);
+      }
+    });
+
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
     }
-  });
 
-  if (signal?.aborted) {
-    throw new DOMException('Aborted', 'AbortError');
-  }
+    await acquireWhepSlot();
 
-  // Acquire a concurrency slot before making the WHEP POST request.
-  // This prevents HTTP connection storms when 100 cameras mount at once.
-  await acquireWhepSlot();
-
-  try {
-    const response = await fetchWithTimeout(
-      whepUrl,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/sdp',
-          Accept: 'application/sdp',
+    try {
+      const response = await fetchWithTimeout(
+        whepUrl,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/sdp',
+            Accept: 'application/sdp',
+          },
+          body: pc.localDescription?.sdp || offer.sdp,
+          signal,
         },
-        body: pc.localDescription?.sdp || offer.sdp,
-        signal,
-      },
-      1500,
-    );
-
-    if (!response.ok) {
-      const errorText = await response
-        .text()
-        .catch(() => response.statusText);
-      throw new Error(
-        `WHEP Gateway returned HTTP ${response.status}: ${errorText || 'Gateway unreachable'}`,
+        5000,
       );
+
+      if (!response.ok) {
+        const errorText = await response
+          .text()
+          .catch(() => response.statusText);
+        throw new Error(
+          `Media server returned HTTP ${response.status}: ${errorText || 'Stream unavailable'}`,
+        );
+      }
+
+      const answerSdp = await response.text();
+      if (!answerSdp || !answerSdp.includes('v=0')) {
+        throw new Error('Media server returned an invalid SDP response.');
+      }
+
+      await pc.setRemoteDescription(
+        new RTCSessionDescription({
+          type: 'answer',
+          sdp: answerSdp,
+        }),
+      );
+
+      return { pc, stream };
+    } finally {
+      releaseWhepSlot();
     }
-
-    const answerSdp = await response.text();
-    if (!answerSdp || !answerSdp.includes('v=0')) {
-      throw new Error('Gateway returned invalid SDP response.');
+  } catch (err) {
+    try {
+      pc.close();
+    } catch {
+      // Ignore close error on teardown
     }
-
-    await pc.setRemoteDescription(
-      new RTCSessionDescription({
-        type: 'answer',
-        sdp: answerSdp,
-      }),
-    );
-
-    return { pc, stream };
+    throw err;
   } finally {
-    releaseWhepSlot();
+    if (signal) {
+      signal.removeEventListener('abort', onAbort);
+    }
   }
-} catch (err) {
-  try {
-    pc.close();
-  } catch {
-    // Ignore close error on teardown
-  }
-  throw err;
-} finally {
-  if (signal) {
-    signal.removeEventListener('abort', onAbort);
-  }
-}
 }
 
 /* ------------------------------------------------------------------ */
@@ -441,13 +501,12 @@ export function createStreamConnection(
   const {
     cameraId,
     rtspUrl,
-    serverUrl,
+    mediaServer,
     preferredProtocol = 'webrtc',
     enableAudio = false,
     qualityProfile = 'hd',
     iceServers = DEFAULT_ICE_SERVERS,
     signal,
-    engine = 'mediamtx',
     onStatusChange,
     onProtocolChange,
     onMediaStreamChange,
@@ -512,8 +571,6 @@ export function createStreamConnection(
     mediaStream = stream;
     connection.mediaStream = stream;
 
-    // Notify React immediately so the <video> element receives
-    // the newly-created MediaStream through its srcObject.
     onMediaStreamChange?.(stream);
 
     peerConnection.onconnectionstatechange = () => {
@@ -544,7 +601,7 @@ export function createStreamConnection(
       await connectWithProtocol(proto);
     },
     reconnect: () => {
-      connectWithProtocol(preferredProtocol).catch(() => { });
+      connectWithProtocol(preferredProtocol).catch(() => {});
     },
   };
 
@@ -553,184 +610,57 @@ export function createStreamConnection(
   ): Promise<void> {
     cleanup();
 
-    const resolved = resolveStreamEndpoints(rtspUrl, serverUrl, cameraId, {
-      enableAudio,
-      qualityProfile,
-    });
-
-    // If no RTSP URL, set error status
-    if (!rtspUrl || !rtspUrl.trim()) {
+    if (!mediaServer) {
       setProtocol('simulated');
-      setStatus('error', 'No RTSP URL configured');
+      setStatus('no_media_server', 'No media server assigned to this camera');
       return;
     }
+
+    const resolved = resolveMediaServerStreamEndpoints(cameraId, mediaServer, {
+      enableAudio,
+      qualityProfile,
+      rtspUrl,
+    });
 
     setStatus('connecting');
 
     if (protocolToTry === 'webrtc') {
       setProtocol('webrtc');
+      const playbackUrl = resolved.endpoints.webrtcWhepUrl;
 
-      const tryGo2rtc = async () => {
-        const go2rtcWhepUrl = inBrowser
-          ? `${window.location.origin}/go2rtc/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`
-          : `${resolved.gatewayBaseUrl}/api/webrtc?src=${encodeURIComponent(resolved.streamName)}`;
-
-        console.debug('[stream] Connecting via go2rtc →', go2rtcWhepUrl);
-        const whepResult = await connectViaWhep(
-          go2rtcWhepUrl,
-          iceServers,
-          abortController.signal,
-          enableAudio,
-        );
-        bindPeerConnection(whepResult.pc, whepResult.stream);
-        console.debug(
-          `[stream] ✅ Connected via go2rtc (${resolved.streamName})`,
-        );
-        setStatus('live');
-      };
-
-      if (engine === 'go2rtc') {
-        try {
-          await tryGo2rtc();
-          return;
-        } catch (e1) {
-          if (
-            e1 instanceof Error &&
-            (e1.name === 'AbortError' ||
-              e1.message.includes('aborted without reason'))
-          ) {
-            console.debug('[stream] go2rtc connection aborted.');
-            return;
-          }
-          console.debug(
-            '[stream] go2rtc failed, falling back to MediaMTX...',
-            e1,
-          );
-        }
-      }
-
-      // Stage 1: Try resolved streamName (e.g. sub-stream if SD, base stream if HD) via proxy
-      const primaryWhepUrl = inBrowser
-        ? `${window.location.origin}/mediamtx/${encodeURIComponent(resolved.streamName)}/whep`
-        : `${resolved.gatewayBaseUrl}/${encodeURIComponent(resolved.streamName)}/whep`;
-
-      console.debug('[stream] Connecting via MediaMTX WHEP →', primaryWhepUrl);
+      console.debug(
+        `[stream] Connecting via ${mediaServer.type} (${mediaServer.name}) →`,
+        playbackUrl,
+      );
 
       try {
         const whepResult = await connectViaWhep(
-          primaryWhepUrl,
+          playbackUrl,
           iceServers,
           abortController.signal,
           enableAudio,
         );
         bindPeerConnection(whepResult.pc, whepResult.stream);
         console.debug(
-          `[stream] ✅ Connected via MediaMTX WHEP (${resolved.streamName})`,
+          `[stream] Connected via ${mediaServer.type} for camera ${cameraId}`,
         );
         setStatus('live');
         return;
-      } catch (e1) {
+      } catch (err) {
         if (
-          e1 instanceof Error &&
-          (e1.name === 'AbortError' ||
-            e1.message.includes('aborted without reason'))
+          err instanceof Error &&
+          (err.name === 'AbortError' ||
+            err.message.includes('aborted without reason'))
         ) {
-          console.debug(
-            '[stream] MediaMTX connection aborted by user/unmount.',
-          );
           return;
         }
-        console.debug(
-          '[stream] Primary WHEP failed, checking fallback cascade...',
-          e1,
+        setStatus(
+          'error',
+          err instanceof Error
+            ? err.message
+            : `Failed to connect to ${mediaServer.name}`,
         );
-
-        // Stage 1.5: Fallback to baseStreamName if sub-stream failed
-        if (resolved.streamName !== resolved.baseStreamName) {
-          const fallbackBaseWhepUrl = inBrowser
-            ? `${window.location.origin}/mediamtx/${encodeURIComponent(resolved.baseStreamName)}/whep`
-            : `${resolved.gatewayBaseUrl}/${encodeURIComponent(resolved.baseStreamName)}/whep`;
-
-          try {
-            console.debug(
-              '[stream] Trying base stream fallback WHEP →',
-              fallbackBaseWhepUrl,
-            );
-            const baseResult = await connectViaWhep(
-              fallbackBaseWhepUrl,
-              iceServers,
-              abortController.signal,
-              enableAudio,
-            );
-            bindPeerConnection(baseResult.pc, baseResult.stream);
-            console.debug(
-              `[stream] ✅ Connected via MediaMTX base stream WHEP (${resolved.baseStreamName})`,
-            );
-            setStatus('live');
-            return;
-          } catch (e1_5) {
-            console.debug('[stream] Base stream fallback WHEP failed...', e1_5);
-          }
-        }
-
-        // Stage 2: Direct gateway candidate (only for explicit remote non-local gateway)
-        if (
-          inBrowser &&
-          resolved.gatewayBaseUrl &&
-          !resolved.gatewayBaseUrl.includes(window.location.host) &&
-          !resolved.gatewayBaseUrl.includes('localhost') &&
-          !resolved.gatewayBaseUrl.includes('127.0.0.1')
-        ) {
-          const directWhepUrl = `${resolved.gatewayBaseUrl}/${encodeURIComponent(resolved.streamName)}/whep`;
-          try {
-            console.debug(
-              '[stream] Trying direct gateway candidate WHEP →',
-              directWhepUrl,
-            );
-            const directResult = await connectViaWhep(
-              directWhepUrl,
-              iceServers,
-              abortController.signal,
-              enableAudio,
-            );
-            bindPeerConnection(directResult.pc, directResult.stream);
-            console.debug(
-              `[stream] ✅ Connected via direct MediaMTX Gateway (${directWhepUrl})`,
-            );
-            setStatus('live');
-            return;
-          } catch (e2) {
-            console.debug('[stream] Direct gateway candidate failed...', e2);
-          }
-        }
-
-        // Stage 3: Error state - fallback to go2rtc if mediamtx was primary
-        if (engine !== 'go2rtc') {
-          console.debug('[stream] MediaMTX failed, falling back to go2rtc...');
-          try {
-            await tryGo2rtc();
-            return;
-          } catch (e3) {
-            if (
-              e3 instanceof Error &&
-              (e3.name === 'AbortError' || e3.message.includes('aborted'))
-            )
-              return;
-            console.error('[stream] Both MediaMTX and go2rtc failed.', e1, e3);
-            setStatus(
-              'error',
-              `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
-            );
-            return;
-          }
-        } else {
-          console.error('[stream] Both go2rtc and MediaMTX failed.', e1);
-          setStatus(
-            'error',
-            `Failed to connect to stream: ${e1 instanceof Error ? e1.message : 'Unknown error'}`,
-          );
-          return;
-        }
+        return;
       }
     }
 
@@ -740,7 +670,10 @@ export function createStreamConnection(
       if (connection.mjpegUrl) {
         setStatus('live');
       } else {
-        setStatus('error', 'MJPEG URL not available');
+        setStatus(
+          'error',
+          `MJPEG stream is not supported on ${mediaServer.type}`,
+        );
       }
       return;
     }
@@ -756,12 +689,10 @@ export function createStreamConnection(
       return;
     }
 
-    // Default to simulated for unknown protocols
     setProtocol('simulated');
     setStatus('error', `Unsupported protocol: ${protocolToTry}`);
   }
 
-  // Connect automatically
   connectWithProtocol(preferredProtocol).catch((err) => {
     if (!abortController.signal.aborted && (!signal || !signal.aborted)) {
       setStatus(

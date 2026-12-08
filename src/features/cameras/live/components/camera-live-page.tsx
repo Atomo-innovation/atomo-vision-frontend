@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { paths } from '@/config/paths';
+import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { IncidentReplayModal } from '@/features/cameras/components/incident-replay-modal';
@@ -29,7 +30,10 @@ import { saveCameraSnapshot } from '@/features/cameras/live/api/snapshot-service
 import {
   StreamPlayer,
   type StreamPlayerRef,
+  type StreamStatus,
 } from '@/features/cameras/live/components/stream-player';
+import { useUser } from '@/lib/auth';
+import { useZones } from '@/services/zones.service';
 import { cn } from '@/utils/cn';
 
 type CameraLivePageProps = {
@@ -45,6 +49,22 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
 }) => {
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
+  const { data: currentUser } = useUser();
+  const { data: cameraDevices = [] } = useCameraDevices();
+  const activeDevice = useMemo(
+    () =>
+      cameraDevices.find((d) => d.companyDeviceId === camera.companyDeviceId) ??
+      cameraDevices[0],
+    [cameraDevices, camera.companyDeviceId],
+  );
+  const { data: zones = [] } = useZones({
+    companyId: activeDevice?.companyId || currentUser?.company_id || '',
+    branchId: activeDevice?.branchId || '',
+  });
+  const zoneNameById = useMemo(
+    () => new Map(zones.map((z) => [z.zone_id, z.name])),
+    [zones],
+  );
   const camerasQuery = useAdoptedCameras();
   const eventsQuery = useCameraEvents({ cameraId: camera.id });
 
@@ -57,6 +77,7 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
   const [filter, setFilter] = useState<'All' | CameraLiveEventKind>('All');
   const [replayEvent, setReplayEvent] = useState<CameraLiveEvent | null>(null);
   const [isFlashing, setIsFlashing] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<StreamStatus>('connecting');
 
   const cameraOptions = useMemo(() => {
     const list = camerasQuery.data ?? [];
@@ -66,11 +87,21 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
   }, [camerasQuery.data, camera]);
 
   const events = useMemo(() => {
-    const list = eventsQuery.data ?? [];
+    const raw = eventsQuery.data ?? [];
+    const resolved = raw.map((event) => ({
+      ...event,
+      zone:
+        (event.zoneId ? zoneNameById.get(event.zoneId) : undefined) ||
+        (camera.zoneId && event.zoneId === camera.zoneId
+          ? camera.zone
+          : undefined) ||
+        event.zone ||
+        'General',
+    }));
     return filter === 'All'
-      ? list
-      : list.filter((event) => event.kind === filter);
-  }, [eventsQuery.data, filter]);
+      ? resolved
+      : resolved.filter((event) => event.kind === filter);
+  }, [eventsQuery.data, filter, zoneNameById, camera.zoneId, camera.zone]);
 
   const handleBack = useCallback(() => {
     if (onClose) {
@@ -209,9 +240,33 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
-            <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
-            LIVE WebRTC
+          <div
+            className={cn(
+              'flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ring-1',
+              streamStatus === 'live'
+                ? 'bg-emerald-500/20 text-emerald-300 ring-emerald-500/40'
+                : streamStatus === 'connecting'
+                  ? 'bg-amber-500/20 text-amber-300 ring-amber-500/40'
+                  : 'bg-red-500/20 text-red-300 ring-red-500/40',
+            )}
+          >
+            <span
+              className={cn(
+                'size-2 rounded-full',
+                streamStatus === 'live'
+                  ? 'animate-pulse bg-emerald-400'
+                  : streamStatus === 'connecting'
+                    ? 'animate-pulse bg-amber-400'
+                    : 'bg-red-400',
+              )}
+            />
+            {streamStatus === 'live'
+              ? 'LIVE WebRTC'
+              : streamStatus === 'connecting'
+                ? 'CONNECTING'
+                : streamStatus === 'no_media_server'
+                  ? 'NO MEDIA SERVER'
+                  : 'DISCONNECTED'}
           </div>
         </div>
       </div>
@@ -235,6 +290,7 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
               enablePTZ={true}
               autoPlay={true}
               muted={isMuted}
+              onStatusChange={setStreamStatus}
               className="size-full"
             />
 
@@ -243,11 +299,15 @@ export const CameraLivePage: React.FC<CameraLivePageProps> = ({
               <div className="animate-camera-flash pointer-events-none absolute inset-0 z-40 bg-white" />
             ) : null}
 
-            {/* Floating Top Left Telemetry */}
-            <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 font-mono text-[11px] text-white/90 backdrop-blur-md">
-              <Radio className="size-3 animate-pulse text-emerald-400" />
-              <span>30 FPS · 2.4 Mbps · ~3.8ms NPU</span>
-            </div>
+            {/* Floating Top Left Telemetry (only shown when live) */}
+            {streamStatus === 'live' ? (
+              <div className="absolute left-3 top-3 z-20 flex items-center gap-2 rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 font-mono text-[11px] text-white/90 backdrop-blur-md">
+                <Radio className="size-3 animate-pulse text-emerald-400" />
+                <span>
+                  WebRTC · {camera.cameraType || 'RTSP'} · {qualityProfile}
+                </span>
+              </div>
+            ) : null}
           </div>
 
           {/* Action Bar */}

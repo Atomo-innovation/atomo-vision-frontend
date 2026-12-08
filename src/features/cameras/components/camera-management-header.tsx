@@ -1,7 +1,9 @@
-import { Camera, Grid2X2, List, Plus, Search, X } from 'lucide-react';
+import { Camera, Grid2X2, List, Plus, Search, Server, X } from 'lucide-react';
 import React from 'react';
+import { Link, useInRouterContext } from 'react-router';
 
 import { Button } from '@/components/ui/button';
+import { paths } from '@/config/paths';
 import { cn } from '@/utils/cn';
 
 export type ManagementViewMode = 'cards' | 'table';
@@ -39,6 +41,11 @@ export const CameraManagementHeader: React.FC<CameraManagementHeaderProps> = ({
   rooms,
   onAddCamera,
 }) => {
+  const inRouter = useInRouterContext();
+  const mediaServersHref = `${paths.app.settings.getHref()}?tab=media-servers`;
+  const mediaServersClass =
+    'inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-[#1b55f5] hover:text-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-300 dark:hover:text-white';
+
   return (
     <header className="flex flex-col gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-[#111724] sm:p-5">
       {/* Top Row: Title, Stats, and Primary Actions */}
@@ -141,6 +148,19 @@ export const CameraManagementHeader: React.FC<CameraManagementHeaderProps> = ({
               <span>Tabular View</span>
             </button>
           </div>
+
+          {/* Media Servers Quick Link */}
+          {inRouter ? (
+            <Link to={mediaServersHref} className={mediaServersClass}>
+              <Server className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Media Servers</span>
+            </Link>
+          ) : (
+            <a href={mediaServersHref} className={mediaServersClass}>
+              <Server className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Media Servers</span>
+            </a>
+          )}
 
           {/* Add Camera Button */}
           <Button

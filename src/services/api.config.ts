@@ -47,4 +47,29 @@ export const API_URLS = {
     get: { url: '/addresses/{id}', method: 'GET' },
     getByBranch: { url: '/addresses/by-branch/{branchId}', method: 'GET' },
   },
+  mediaServers: {
+    list: { url: '/media-servers', method: 'GET' },
+    create: { url: '/media-servers', method: 'POST' },
+    get: { url: '/media-servers/{id}', method: 'GET' },
+    update: { url: '/media-servers/{id}', method: 'PATCH' },
+    delete: { url: '/media-servers/{id}', method: 'DELETE' },
+  },
+  zones: {
+    listByBranch: {
+      url: '/companies/{companyId}/branches/{branchId}/zones',
+      method: 'GET',
+    },
+    createByBranch: {
+      url: '/companies/{companyId}/branches/{branchId}/zones',
+      method: 'POST',
+    },
+    update: {
+      url: '/zones/{zoneId}',
+      method: 'PATCH',
+    },
+    delete: {
+      url: '/zones/{zoneId}',
+      method: 'DELETE',
+    },
+  },
 } as const;

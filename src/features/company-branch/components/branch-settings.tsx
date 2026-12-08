@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Skeleton } from '@/components/ui/skeleton';
+import { BranchZonesManager } from '@/components/zones/branch-zones-manager';
 import {
   useBranches,
   useDeleteBranch,
@@ -191,6 +192,11 @@ export const BranchSettings = ({ companyId }: BranchSettingsProps) => {
                     </Button>
                   </div>
                 </form>
+
+                <BranchZonesManager
+                  companyId={companyId}
+                  branchId={branch.branch_id}
+                />
               </li>
             ))}
           </ul>

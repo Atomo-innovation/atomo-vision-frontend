@@ -2,17 +2,19 @@ import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
+import type { CameraDeviceOption } from '@/features/cameras/add/api/get-camera-devices';
 import {
   AddCameraForm,
   type AddCameraInput,
 } from '@/features/cameras/add/components/add-camera-form';
+import { useMediaServers } from '@/features/media-servers/api/manage-media-servers';
 import { useModels } from '@/features/models/api/get-models';
 
 type AddCameraDialogProps = {
   open: boolean;
   initialName?: string;
   initialCompanyDeviceId?: string;
-  devices: { companyDeviceId: string; name: string }[];
+  devices: CameraDeviceOption[];
   onClose: () => void;
   onSave: (values: AddCameraInput) => void;
 };
@@ -25,7 +27,14 @@ export const AddCameraDialog = ({
   onClose,
   onSave,
 }: AddCameraDialogProps) => {
-  const { data: models = [], isLoading: isLoadingModels } = useModels();
+  const { data: models = [], isLoading: isLoadingModels } = useModels({
+    queryConfig: { enabled: open },
+  });
+  const { data: mediaServers = [], isLoading: isLoadingMediaServers } =
+    useMediaServers({
+      queryConfig: { enabled: open },
+    });
+
   useEffect(() => {
     if (!open) return;
 
@@ -69,8 +78,8 @@ export const AddCameraDialog = ({
               Add camera
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Set the camera identity and placement, then add at least one live
-              stream.
+              Set the camera identity, media server, and placement, then add
+              stream sources.
             </p>
           </div>
           <button
@@ -90,6 +99,8 @@ export const AddCameraDialog = ({
             initialName={initialName}
             initialCompanyDeviceId={initialCompanyDeviceId}
             devices={devices}
+            mediaServers={mediaServers}
+            isLoadingMediaServers={isLoadingMediaServers}
             models={models}
             isLoadingModels={isLoadingModels}
             onBack={onClose}

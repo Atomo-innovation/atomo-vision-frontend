@@ -12,6 +12,8 @@ import { SEVERITIES, NOTIFICATION_CHANNELS, MODEL_NAME_VALUES, EVENT_TYPE_MAPPIN
 import { AlertRuleCondition, AlertRuleAction, AlertRuleRecipient, RuleType, Severity, Operator, NotificationChannel } from '../types';
 import { useCamerasForAssignment } from '@/features/devices/detail/api/camera-assignments';
 import { useCompanyUsers } from '@/features/users/api/manage-users';
+import { useUser } from '@/lib/auth';
+import { useZones } from '@/services/zones.service';
 
 type AddAlertRuleDialogProps = {
   open: boolean;
@@ -32,6 +34,7 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
   const updateAlertRule = useUpdateAlertRule();
   const { data: rule, isLoading, isError } = useAlertRule(ruleId || '');
   const { data: currentDevice } = useCurrentDevice();
+  const { data: currentUser } = useUser();
   const { data: cameras } = useCamerasForAssignment();
   const { data: eventTypesData, isLoading: isLoadingEventTypes } = useQuery({
     queryKey: ["alert-event-types"],
@@ -43,22 +46,13 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
     : Array.isArray((eventTypesData as any)?.items)
       ? (eventTypesData as any).items
       : [];
-  const { data: usersData } = useCompanyUsers(currentDevice?.companyId || '');
+  const { data: usersData } = useCompanyUsers(currentDevice?.companyId || currentUser?.company_id || '');
   const users = Array.isArray(usersData) ? usersData : [];
 
-  const { data: zonesData } = useQuery({
-    queryKey: ['zones', currentDevice?.branchId],
-    queryFn: () => api.get(`/zones?branch_id=${currentDevice?.branchId}`).catch(() => []),
-    enabled: !!currentDevice?.branchId,
+  const { data: zones = [] } = useZones({
+    companyId: currentDevice?.companyId || currentUser?.company_id,
+    branchId: currentDevice?.branchId,
   });
-
-  const fetchedZones = (zonesData as any)?.items || (Array.isArray(zonesData) ? zonesData : []);
-  // Provide static fallback zones if the API returns empty (for testing)
-  const zones = fetchedZones.length > 0 ? fetchedZones : [
-    { zone_id: 'zone-1', name: 'Main Entrance Zone' },
-    { zone_id: 'zone-2', name: 'Loading Dock Zone' },
-    { zone_id: 'zone-3', name: 'Lobby Area' }
-  ];
 
   const isEditing = Boolean(ruleId);
 
@@ -298,8 +292,10 @@ export const AddAlertRuleDialog: React.FC<AddAlertRuleDialogProps> = ({ open, on
                       <select value={cond.value} onChange={e => {
                         const nc = [...conditions]; nc[idx].value = e.target.value; setConditions(nc);
                       }} required className="h-10 flex-1 rounded-md border px-3 text-sm dark:bg-[#0c121e]">
-                        <option value="" disabled>Select Zone</option>
-                        {zones?.map((z: any) => <option key={z.zone_id || z.id} value={z.zone_id || z.id}>{z.name}</option>)}
+                        <option value="" disabled>
+                          {zones.length === 0 ? 'No zones available' : 'Select Zone'}
+                        </option>
+                        {zones.map((z) => <option key={z.zone_id} value={z.zone_id}>{z.name}</option>)}
                       </select>
                     ) : config.type === 'percentage' ? (
                       <div className="flex items-center flex-1 h-10 rounded-md border dark:bg-[#0c121e] px-3">
