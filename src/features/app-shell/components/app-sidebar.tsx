@@ -1,12 +1,19 @@
 import {
   Camera,
+  MapPinned,
   Cpu,
   Home,
+  Radio,
+  ScanFace,
   LogOut,
   Settings,
+  ShieldCheck,
   User as UserIcon,
   Users,
   ShieldAlert,
+  Bell,
+  CalendarDays,
+  Menu,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import React, { useState } from 'react';
@@ -19,14 +26,39 @@ import { useLogout, useUser } from '@/lib/auth';
 
 const navItems = [
   {
-    label: 'Home',
-    to: paths.app.home.getHref(),
+    label: 'Dashboard',
+    to: paths.app.dashboard.getHref(),
     icon: <Home aria-hidden="true" />,
+  },
+  {
+    label: 'Live Surveillance',
+    to: paths.app.home.getHref(),
+    icon: <Radio aria-hidden="true" />,
+  },
+  {
+    label: 'GIS Tracking',
+    to: paths.app.gisTracking.getHref(),
+    icon: <MapPinned aria-hidden="true" />,
+  },
+  {
+    label: 'Watchlists',
+    to: paths.app.alertRules.getHref(),
+    icon: <ShieldAlert aria-hidden="true" />,
+  },
+  {
+    label: 'Incidents',
+    to: paths.app.incidents.getHref(),
+    icon: <Bell aria-hidden="true" />,
   },
   {
     label: 'Cameras',
     to: paths.app.cameras.getHref(),
     icon: <Camera aria-hidden="true" />,
+  },
+  {
+    label: 'Face Recognition',
+    to: paths.app.faceRecognition.getHref(),
+    icon: <ScanFace aria-hidden="true" />,
   },
   {
     label: 'Devices',
@@ -58,12 +90,21 @@ export const AppSidebar: React.FC = () => {
       <SidebarBody className="justify-between gap-10 border-r border-slate-200/80 bg-white shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-brand-dark-card md:px-3">
         <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
           {/* Brand Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between px-1">
-            <div className="flex items-center space-x-2">
-              <AtomoLogo
-                aria-label="Atomo Vision Logo"
-                className="text-slate-900 dark:text-white"
-              />
+          <div className="flex h-12 shrink-0 items-center justify-between px-2">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setOpen(!open)}
+                aria-label="Toggle Sidebar"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors dark:text-slate-400 dark:hover:bg-white/10"
+              >
+                <Menu className="size-5" />
+              </button>
+              {open && (
+                <AtomoLogo
+                  aria-label="Atomo Vision Logo"
+                  className="text-slate-900 dark:text-white"
+                />
+              )}
             </div>
             {open && (
               <motion.span
@@ -81,16 +122,8 @@ export const AppSidebar: React.FC = () => {
           </div>
 
           {/* Main Navigation Links */}
-          <div className="mt-6 flex flex-col gap-1.5 px-0.5">
-            {open && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="mb-1.5 px-3 text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500"
-              >
-                Console Navigation
-              </motion.div>
-            )}
+          <div className="mt-3 flex flex-col gap-1.5 px-0.5">
+
             {navItems.map((item) => (
               <SidebarLink
                 key={item.to}

@@ -2,8 +2,10 @@
  * Types for the real-time camera streaming subsystem.
  *
  * Architecture:
- * RTSP Camera -> MediaMTX Gateway -> WebRTC (WHEP) / HLS -> Browser HTML5 Video Player
+ * RTSP Camera -> Registered Media Server (MediaMTX / go2rtc) -> WebRTC -> Browser HTML5 Video Player
  */
+
+import type { MediaServerDTO } from '@/types/api';
 
 export type StreamProtocol = 'webrtc' | 'mjpeg' | 'http';
 
@@ -16,6 +18,7 @@ export type StreamStatus =
   | 'stalled'
   | 'disconnected'
   | 'error'
+  | 'no_media_server'
   | 'rtsp_bridge_notice';
 
 export type StreamQualityProfile = 'hd' | 'sd';
@@ -31,6 +34,7 @@ export type StreamEndpoints = {
 
 export type StreamServiceConfig = {
   serverUrl?: string;
+  mediaServer?: MediaServerDTO | null;
   cameraId: string;
   rtspUrl?: string | null;
   preferredProtocol?: StreamProtocol;
@@ -42,6 +46,7 @@ export type StreamServiceConfig = {
   engine?: StreamEngine;
   onStatusChange?: (status: StreamStatus, error?: string) => void;
   onProtocolChange?: (protocol: StreamProtocol | 'simulated') => void;
+  onMediaStreamChange?: (stream: MediaStream | null) => void;
 };
 
 export type ResolvedStreamEndpoints = {
@@ -72,6 +77,8 @@ export type StreamConnection = {
 export type UseStreamOptions = {
   cameraId: string;
   rtspUrl?: string | null;
+  mediaServer?: MediaServerDTO | null;
+  isMediaServerLoading?: boolean;
   serverUrl?: string;
   preferredProtocol?: StreamProtocol;
   enableAudio?: boolean;

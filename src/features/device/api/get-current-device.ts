@@ -9,7 +9,7 @@ import { QueryConfig } from '@/lib/react-query';
 import { ApiResponse } from '@/types/api';
 
 type CurrentDevice = {
-  id: string;
+  id: string | null;
   name: string;
   ip: string;
   dns: string;
@@ -17,40 +17,58 @@ type CurrentDevice = {
   status: DeviceStatus;
   serialNo: string;
   macId: string;
+  masterIp?: string | null;
+  configurationState: string;
+  companyId: string | null;
+  branchId: string | null;
+  addressId: string | null;
+  userId: string | null;
+  isOnboarded: boolean;
 };
 
 type CurrentDeviceDto = {
-  device_id: string;
-  device_name: string;
-  ip: string;
-  dns?: string | null;
+  local_info?: {
+    hostname?: string;
+    ip?: string;
+    dns_name?: string;
+    mac_id?: string;
+    serial_no?: string;
+  };
+  configuration_state?: string;
   device_role?: DeviceRegistrationRole | null;
-  status?: DeviceStatus | null;
-  serial_no?: string | null;
-  mac_id?: string | null;
+  master_ip?: string | null;
+  device_id?: string | null;
+  company_id?: string | null;
+  branch_id?: string | null;
+  address_id?: string | null;
+  user_id?: string | null;
+  is_onboarded?: boolean;
 };
 
 const toCurrentDevice = (dto: CurrentDeviceDto): CurrentDevice => ({
-  id: dto.device_id,
-  name: dto.device_name,
-  ip: dto.ip,
-  dns: dto.dns ?? '',
+  id: dto.device_id || null,
+  name: dto.local_info?.hostname ?? '',
+  ip: dto.local_info?.ip ?? '',
+  dns: dto.local_info?.dns_name ?? '',
   deviceRole: dto.device_role ?? 'standalone',
-  status: dto.status ?? 'Active',
-  serialNo: dto.serial_no ?? '',
-  macId: dto.mac_id ?? '',
+  status: 'Active',
+  serialNo: dto.local_info?.serial_no ?? '',
+  macId: dto.local_info?.mac_id ?? '',
+  masterIp: dto.master_ip ?? null,
+  configurationState: dto.configuration_state ?? 'unconfigured',
+  companyId: dto.company_id ?? null,
+  branchId: dto.branch_id ?? null,
+  addressId: dto.address_id ?? null,
+  userId: dto.user_id ?? null,
+  isOnboarded: !!dto.is_onboarded,
 });
 
 export const getCurrentDevice = async (): Promise<CurrentDevice> => {
-  const response = await api.get<never, ApiResponse<CurrentDeviceDto>>(
-    '/v1/devices/current',
+  const response = await api.get<never, CurrentDeviceDto>(
+    '/devices/current',
   );
 
-  if (!response.data?.device_id) {
-    throw new Error(response.message || 'Failed to load this device');
-  }
-
-  return toCurrentDevice(response.data);
+  return toCurrentDevice(response);
 };
 
 export const getCurrentDeviceQueryOptions = () =>

@@ -12,7 +12,7 @@ export const updateModel = ({
   modelId: string;
   data: UpdateDetectionModelDTO;
 }): Promise<DetectionModel> => {
-  return api.patch(`/v1/models/${modelId}`, data);
+  return api.patch(`/models/${modelId}`, data);
 };
 
 type UseUpdateModelOptions = {

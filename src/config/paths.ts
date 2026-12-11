@@ -62,6 +62,14 @@ export const paths = {
       path: 'cameras',
       getHref: () => '/app/cameras',
     },
+    gisTracking: {
+      path: 'gis-tracking',
+      getHref: () => '/app/gis-tracking',
+    },
+    faceRecognition: {
+      path: 'face-recognition',
+      getHref: () => '/app/face-recognition',
+    },
     cameraLive: {
       path: 'cameras/:cameraId',
       getHref: (cameraId: string) => `/app/cameras/${cameraId}`,
@@ -85,6 +93,22 @@ export const paths = {
     models: {
       path: 'models',
       getHref: () => '/app/models',
+    },
+    alertRules: {
+      path: 'alerts/rules',
+      getHref: () => '/app/alerts/rules',
+    },
+    dashboard: {
+      path: 'dashboard',
+      getHref: () => '/app/dashboard',
+    },
+    attendanceDashboard: {
+      path: 'attendance/dashboard',
+      getHref: () => '/app/attendance/dashboard',
+    },
+    incidents: {
+      path: 'incidents',
+      getHref: () => '/app/incidents',
     },
   },
 } as const;

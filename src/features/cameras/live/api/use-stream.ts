@@ -1,10 +1,8 @@
 /**
  * useStream Hook — React integration for camera streaming service.
  *
- * Integrates with WebRTCStreamPool for viewport-aware decoder lease management.
- * When a camera scrolls into view, it requests a hardware decoder lease.
- * When it scrolls out, the lease is released for other cameras to use.
- * This enables smooth 100+ camera UIs without GPU exhaustion.
+ * Integrates with WebRTCStreamPool for viewport-aware decoder lease management
+ * and resolves playback against the camera's assigned MediaServerDTO.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +16,6 @@ import {
 import type {
   ResolvedStreamEndpoints,
   StreamConnection,
-  StreamEngine,
   StreamProtocol,
   StreamQualityProfile,
   StreamStatus,
@@ -45,6 +42,8 @@ export function useStream(options: UseStreamOptions) {
   const {
     cameraId,
     rtspUrl,
+    mediaServer,
+    isMediaServerLoading = false,
     serverUrl = getDefaultGatewayUrl(),
     preferredProtocol = 'webrtc',
     enableAudio: initialEnableAudio = false,
@@ -53,9 +52,7 @@ export function useStream(options: UseStreamOptions) {
     pauseOffscreen = true,
     cameraStatus,
     cameraErrorMessage,
-    engine = (import.meta.env.VITE_STREAM_ENGINE ||
-      import.meta.env.VITE_APP_STREAM_ENGINE ||
-      'mediamtx') as StreamEngine,
+    engine,
   } = options;
 
   const rawUrl = rtspUrl && rtspUrl.trim() ? rtspUrl.trim() : null;
@@ -72,8 +69,9 @@ export function useStream(options: UseStreamOptions) {
       resolveStreamEndpoints(rawUrl, serverUrl, cameraId, {
         enableAudio,
         qualityProfile,
+        mediaServer,
       }),
-    [rawUrl, serverUrl, cameraId, enableAudio, qualityProfile],
+    [rawUrl, serverUrl, cameraId, enableAudio, qualityProfile, mediaServer],
   );
 
   // State
@@ -100,7 +98,6 @@ export function useStream(options: UseStreamOptions) {
     const target = containerRef.current;
     if (!target || typeof IntersectionObserver === 'undefined') return;
 
-    // Immediate viewport bounding rect calculation to prevent surge requests
     try {
       const rect = target.getBoundingClientRect();
       const viewportH =
@@ -122,21 +119,24 @@ export function useStream(options: UseStreamOptions) {
     return () => observer.disconnect();
   }, [pauseOffscreen]);
 
-  // Determine the stream priority based on quality profile
   const streamPriority: StreamPriority = useMemo(() => {
     if (qualityProfile === 'hd') return 'high';
     return 'medium';
   }, [qualityProfile]);
 
-  // Stream pool lease management — acquire/release based on visibility
+  // Stream pool lease management — acquire/release based on visibility when mediaServer is assigned
   useEffect(() => {
-    if (!autoConnect || !rawUrl) return;
+    if (!autoConnect || isMediaServerLoading || !mediaServer) {
+      if (hasLeaseRef.current) {
+        streamPool.releaseLease(cameraId);
+        hasLeaseRef.current = false;
+      }
+      setTier('idle');
+      return;
+    }
 
     if (isVisible) {
-      // Request a decoder lease from the pool
       const granted = streamPool.requestLease(cameraId, streamPriority, () => {
-        // Eviction callback — pool is reclaiming this decoder for a
-        // higher-priority camera. Disconnect our stream gracefully.
         if (connectionRef.current) {
           connectionRef.current.disconnect();
           connectionRef.current = null;
@@ -155,7 +155,6 @@ export function useStream(options: UseStreamOptions) {
         setTier('preview-standby');
       }
     } else {
-      // Scrolled off-screen — release the decoder lease
       if (hasLeaseRef.current) {
         streamPool.releaseLease(cameraId);
         hasLeaseRef.current = false;
@@ -164,21 +163,43 @@ export function useStream(options: UseStreamOptions) {
     }
 
     return () => {
-      // Cleanup on unmount
       if (hasLeaseRef.current) {
         streamPool.releaseLease(cameraId);
         hasLeaseRef.current = false;
       }
     };
-  }, [cameraId, isVisible, autoConnect, rawUrl, streamPriority]);
+  }, [
+    cameraId,
+    isVisible,
+    autoConnect,
+    mediaServer,
+    isMediaServerLoading,
+    streamPriority,
+  ]);
 
-  // Main connection lifecycle — only connect when we have a decoder lease
+  // Main connection lifecycle
   useEffect(() => {
     if (!autoConnect) return;
 
-    // If we don't have a lease, don't attempt WebRTC connection
+    if (isMediaServerLoading) {
+      setStatus('connecting');
+      setError(null);
+      return;
+    }
+
+    if (!mediaServer) {
+      if (connectionRef.current) {
+        connectionRef.current.disconnect();
+        connectionRef.current = null;
+        setConnection(IDLE_CONNECTION);
+      }
+      setProtocol('simulated');
+      setStatus('no_media_server');
+      setError('No media server assigned to this camera');
+      return;
+    }
+
     if (tier !== 'webrtc-live') {
-      // Disconnect any existing connection when lease is lost
       if (connectionRef.current) {
         connectionRef.current.disconnect();
         connectionRef.current = null;
@@ -187,7 +208,7 @@ export function useStream(options: UseStreamOptions) {
       return;
     }
 
-    if (cameraStatus === 'Error' && !rawUrl) {
+    if (cameraStatus === 'Error' && !rawUrl && !mediaServer) {
       setStatus('error');
       setError(cameraErrorMessage || 'Camera is currently offline');
       return;
@@ -197,12 +218,13 @@ export function useStream(options: UseStreamOptions) {
 
     const conn = createStreamConnection({
       serverUrl,
+      mediaServer,
       cameraId,
       rtspUrl: rawUrl,
       preferredProtocol,
       enableAudio,
       qualityProfile,
-      engine,
+      engine: engine ?? mediaServer.type,
       signal: abortController.signal,
       onStatusChange: (newStatus, newError) => {
         setStatus(newStatus);
@@ -210,6 +232,12 @@ export function useStream(options: UseStreamOptions) {
       },
       onProtocolChange: (newProtocol) => {
         setProtocol(newProtocol);
+      },
+      onMediaStreamChange: (stream) => {
+        setConnection((current) => ({
+          ...current,
+          mediaStream: stream,
+        }));
       },
     });
 
@@ -227,6 +255,8 @@ export function useStream(options: UseStreamOptions) {
   }, [
     cameraId,
     rawUrl,
+    mediaServer,
+    isMediaServerLoading,
     serverUrl,
     preferredProtocol,
     enableAudio,

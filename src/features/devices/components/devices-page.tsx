@@ -24,7 +24,7 @@ import {
   DiscoverDevices,
   type DiscoveredDevice,
 } from '@/features/devices/discover/components/discover-devices';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useCurrentDevice } from '@/features/device/api/get-current-device';
 import { readSetupState } from '@/features/setup/config';
 
 const formatElapsed = (seconds: number) => {
@@ -165,9 +165,9 @@ export const DevicesPage = () => {
     });
   };
 
-  const { data: roleStatus } = useDeviceRoleStatus();
+  const { data: currentDevice } = useCurrentDevice({});
   const setupState = readSetupState();
-  const currentRole = (roleStatus?.role || setupState.device?.deviceRole || '')
+  const currentRole = (currentDevice?.deviceRole || setupState.device?.deviceRole || '')
     .toLowerCase()
     .trim();
   const isCurrentNodeMaster = currentRole === 'master';
@@ -270,34 +270,7 @@ export const DevicesPage = () => {
           onAdd={() => openAdd()}
           onDelete={handleDelete}
         />
-        <DiscoverDevices
-          devices={allDiscovered}
-          showHidden={showHidden}
-          onShowHiddenChange={setShowHidden}
-          scanLabel={scanLabel}
-          scanPercent={scanPercent}
-          foundCount={foundCount}
-          elapsed={formatElapsed(elapsedSec)}
-          ipRange={ipRange}
-          isScanning={isScanning || scanDevices.isPending}
-          onScan={startScan}
-          onApproveDevice={(id) => approveDevice.mutate(id)}
-          onRejectDevice={(id) => rejectDevice.mutate(id)}
-          onAddDevice={(device) =>
-            openAdd({
-              name: device.name,
-              ip: device.ip,
-              deviceRole: device.deviceRole,
-              serialNo: device.serialNo,
-              macId: device.macId,
-            })
-          }
-          onToggleHidden={(id) =>
-            setDiscovered((prev) =>
-              prev.map((d) => (d.id === id ? { ...d, hidden: !d.hidden } : d)),
-            )
-          }
-        />
+
       </div>
 
       <DeviceDetailsDrawer

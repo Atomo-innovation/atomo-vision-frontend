@@ -50,10 +50,7 @@ export type DeviceRole = 'master' | 'slave' | 'client';
 
 /** Device role on Device Registration (matches Device table enum). */
 export type DeviceRegistrationRole =
-  | 'standalone'
-  | 'master'
-  | 'slave'
-  | 'client';
+  'standalone' | 'master' | 'slave' | 'client';
 
 /** Device status on Device Registration (matches Device table enum). */
 export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
@@ -61,19 +58,12 @@ export type DeviceStatus = 'Active' | 'Inactive' | 'Maintenance' | 'offline';
 /** Company fields saved in step 2. */
 type CompanyRegistration = {
   companyId: string;
-  companyName: string;
-  companyDescription: string;
-  contactPersonName: string;
-  contactPersonDesignation: string;
-  contactPersonEmail: string;
-  contactPersonMobile: string;
 };
 
 /** Branch fields saved in step 3. */
 type CompanyBranchRegistration = {
   branchId: string;
   companyId: string;
-  branchName: string;
 };
 
 /** Address fields saved in step 4 (Address table — form fields only). */
@@ -81,39 +71,17 @@ type CompanyAddressRegistration = {
   addressId: string;
   companyId: string;
   branchId: string;
-  countryId: string;
-  stateId: string;
-  city: string;
-  area: string;
-  locality: string;
-  landmark: string;
-  street: string;
-  postalCode: string;
-  latitude: string;
-  longitude: string;
 };
 
 /** Device fields saved in step 1 (Device table — form fields only). */
 type DeviceRegistration = {
   deviceId: string;
-  companyId: string;
-  branchId: string;
-  deviceName: string;
-  ip: string;
-  deviceRole: DeviceRegistrationRole;
-  status: DeviceStatus;
-  serialNo: string;
-  macId: string;
-  manufacturingDate: string;
+  deviceRole?: DeviceRegistrationRole;
 };
 
 /** User fields saved in step 5. */
 type UserRegistration = {
   userId: string;
-  roleId: string;
-  companyId: string;
-  name: string;
-  email: string;
 };
 
 export const SETUP_ROLES = [
@@ -156,12 +124,7 @@ const SETUP_PROGRESS_KEY = 'bp-setup-progress';
 
 /** Tracks which wizard steps were completed in order (not just stale IDs). */
 export type SetupProgressKey =
-  | 'device-role'
-  | 'device'
-  | 'company'
-  | 'branch'
-  | 'address'
-  | 'user';
+  'device-role' | 'device' | 'company' | 'branch' | 'address' | 'user';
 
 export type SetupProgress = Partial<Record<SetupProgressKey, boolean>>;
 
@@ -213,29 +176,174 @@ export const SETUP_STEP_DATA_KEYS: Record<
   user: 'user',
 };
 
-const hasStepData = (state: SetupState, step: SetupProgressKey): boolean => {
-  switch (step) {
-    case 'device-role':
-      return Boolean(state.deviceRole?.roleSelected);
-    case 'device':
-      return Boolean(state.device?.deviceId?.trim());
-    case 'company':
-      return Boolean(state.company?.companyId?.trim());
-    case 'branch':
-      return Boolean(state.companyBranch?.branchId?.trim());
-    case 'address':
-      return Boolean(state.companyAddress?.addressId?.trim());
-    case 'user':
-      if (
-        state.deviceRole?.roleSelected &&
-        state.device?.deviceRole === 'slave'
-      ) {
-        return true;
-      }
-      return Boolean(state.user?.userId?.trim());
-    default:
-      return false;
+export type OnboardingMode = 'initial' | 'master' | 'slave' | 'completed';
+
+export type OnboardingFlowType = 'full' | 'existing-master' | 'resume';
+
+export type OnboardingState = {
+  hasExistingMaster: boolean;
+  canJoinAsSlave: boolean;
+  isCurrentDeviceMaster: boolean;
+  isFullyConfigured: boolean;
+  firstPendingStep: SetupProgressKey | 'login' | 'complete';
+  flowType: OnboardingFlowType;
+  // Keep legacy properties for backward compatibility
+  mode: OnboardingMode;
+  nextStep: SetupProgressKey | 'login';
+};
+
+export const getOnboardingState = (
+  currentDevice: any,
+): OnboardingState => {
+  if (!currentDevice) {
+    return {
+      hasExistingMaster: false,
+      canJoinAsSlave: false,
+      isCurrentDeviceMaster: false,
+      isFullyConfigured: false,
+      firstPendingStep: 'device-role',
+      flowType: 'full',
+      mode: 'initial',
+      nextStep: 'device-role',
+    };
   }
+
+  const masterIp = currentDevice.masterIp ? String(currentDevice.masterIp).trim() : null;
+  const localIp = currentDevice.ip ? String(currentDevice.ip).trim() : null;
+  const hasMasterIp = !!masterIp;
+
+  // 1. IP Comparison (Master / Slave logic)
+  // local_info.ip === master_ip -> SAME IP -> MASTER
+  // local_info.ip !== master_ip -> DIFFERENT IP -> SLAVE candidate
+  const isSameIp = hasMasterIp && !!localIp && localIp === masterIp;
+  const isDeviceRoleMaster = currentDevice.deviceRole === 'master';
+  
+  const isCurrentDeviceMaster = hasMasterIp ? isSameIp : isDeviceRoleMaster;
+
+  const deviceId = currentDevice.id;
+  const companyId = currentDevice.companyId;
+  const branchId = currentDevice.branchId;
+  const addressId = currentDevice.addressId;
+  const userId = currentDevice.userId;
+  const deviceRole = currentDevice.deviceRole;
+
+  // 2. Master completion condition:
+  // All six required values must be present: master_ip, device_id, company_id, branch_id, address_id, user_id
+  const isMasterFullyConfigured =
+    hasMasterIp &&
+    !!deviceId &&
+    !!companyId &&
+    !!branchId &&
+    !!addressId &&
+    !!userId;
+
+  let isFullyConfigured = false;
+  let canJoinAsSlave = false;
+  let firstPendingStep: SetupProgressKey | 'login' | 'complete' = 'device-role';
+
+  if (hasMasterIp) {
+    if (isCurrentDeviceMaster) {
+      // SAME IP → MASTER
+      if (isMasterFullyConfigured) {
+        isFullyConfigured = true;
+        firstPendingStep = 'complete';
+      } else {
+        isFullyConfigured = false;
+        // Resume missing onboarding step in sequence
+        if (!deviceId) {
+          firstPendingStep = 'device-role';
+        } else if (!companyId) {
+          firstPendingStep = 'company';
+        } else if (!branchId) {
+          firstPendingStep = 'branch';
+        } else if (!addressId) {
+          firstPendingStep = 'address';
+        } else if (!userId) {
+          firstPendingStep = 'user';
+        } else {
+          firstPendingStep = 'complete';
+          isFullyConfigured = true;
+        }
+      }
+    } else {
+      // DIFFERENT IP → SLAVE
+      const isSlaveRegistered =
+        !!deviceId &&
+        (deviceRole === 'slave' ||
+          currentDevice.configurationState === 'slave_ready' ||
+          currentDevice.isOnboarded);
+
+      if (isSlaveRegistered) {
+        isFullyConfigured = true;
+        firstPendingStep = 'complete';
+      } else {
+        isFullyConfigured = false;
+        canJoinAsSlave = true;
+        firstPendingStep = 'device-role';
+      }
+    }
+  } else {
+    // NO master_ip present
+    if (isDeviceRoleMaster) {
+      if (isMasterFullyConfigured) {
+        isFullyConfigured = true;
+        firstPendingStep = 'complete';
+      } else {
+        if (!deviceId) {
+          firstPendingStep = 'device-role';
+        } else if (!companyId) {
+          firstPendingStep = 'company';
+        } else if (!branchId) {
+          firstPendingStep = 'branch';
+        } else if (!addressId) {
+          firstPendingStep = 'address';
+        } else if (!userId) {
+          firstPendingStep = 'user';
+        } else {
+          firstPendingStep = 'complete';
+          isFullyConfigured = true;
+        }
+      }
+    } else {
+      firstPendingStep = 'device-role';
+    }
+  }
+
+  const hasExistingMaster = hasMasterIp || isDeviceRoleMaster;
+
+  let flowType: OnboardingFlowType = 'full';
+  if (canJoinAsSlave) {
+    flowType = 'existing-master';
+  } else if (isCurrentDeviceMaster) {
+    flowType = isFullyConfigured ? 'existing-master' : 'resume';
+  } else if (!hasExistingMaster) {
+    flowType = 'full';
+  } else {
+    flowType = 'resume';
+  }
+
+  let mode: OnboardingMode = 'initial';
+  if (isCurrentDeviceMaster) {
+    mode = isFullyConfigured ? 'completed' : 'master';
+  } else if (hasMasterIp) {
+    mode = isFullyConfigured ? 'completed' : 'slave';
+  } else {
+    mode = 'initial';
+  }
+
+  const nextStep: SetupProgressKey | 'login' =
+    firstPendingStep === 'complete' ? 'login' : (firstPendingStep as SetupProgressKey);
+
+  return {
+    hasExistingMaster,
+    canJoinAsSlave,
+    isCurrentDeviceMaster,
+    isFullyConfigured,
+    firstPendingStep,
+    flowType,
+    mode,
+    nextStep,
+  };
 };
 
 type SetupState = {
@@ -268,13 +376,48 @@ const writeSetupProgress = (progress: SetupProgress) => {
 /** First setup step the user must complete before accessing `targetStep`. */
 export const getSetupStepRedirect = (
   targetStep: SetupStepNumber,
+  currentDevice: any,
+  progress: SetupProgress = readSetupProgress(),
 ): string | null => {
-  const state = readSetupState();
+  const { isFullyConfigured, firstPendingStep, canJoinAsSlave } =
+    getOnboardingState(currentDevice);
 
-  for (const key of SETUP_STEP_REQUIREMENTS[targetStep]) {
-    if (!hasStepData(state, key)) {
-      return SETUP_STEP_PATHS[key];
+  // If fully configured (Master with all 6 required values, or registered Slave), ONLY allow login (step 7)
+  if (isFullyConfigured) {
+    if (targetStep !== 7) {
+      return paths.setup.login.getHref();
     }
+    return null;
+  }
+
+  // If candidate Slave, block Master onboarding steps (3..6) and keep on device-role (step 1)
+  if (canJoinAsSlave) {
+    if (targetStep !== 1) {
+      return paths.setup.deviceRole.getHref();
+    }
+    return null;
+  }
+
+  // Map pending step keys to step numbers
+  const stepMapping: Record<SetupProgressKey | 'login' | 'complete', number> = {
+    'device-role': 1,
+    device: 2,
+    company: 3,
+    branch: 4,
+    address: 5,
+    user: 6,
+    login: 7,
+    complete: 7,
+  };
+
+  const pendingStepNum = stepMapping[firstPendingStep] || 1;
+
+  // Prevent accessing steps beyond the first pending required step
+  if (targetStep > pendingStepNum) {
+    if (firstPendingStep === 'login' || firstPendingStep === 'complete') {
+      return paths.setup.login.getHref();
+    }
+    return SETUP_STEP_PATHS[firstPendingStep as SetupProgressKey] || paths.setup.deviceRole.getHref();
   }
 
   return null;
@@ -331,47 +474,65 @@ export const clearSetupState = () => {
   sessionStorage.removeItem(SETUP_PROGRESS_KEY);
 };
 
-export const syncSetupStateFromApi = (apiStatus: any) => {
+export const syncSetupStateFromApi = (currentDevice: any) => {
   const current = readSetupState();
   const progress = readSetupProgress();
 
-  if (apiStatus.is_role_configured) {
+  const isRoleConfigured = currentDevice.configurationState !== 'unconfigured' && currentDevice.deviceRole !== null;
+
+  if (isRoleConfigured) {
     current.deviceRole = { roleSelected: true };
     progress['device-role'] = true;
-    if (apiStatus.current_role) {
+    if (currentDevice.deviceRole) {
       current.device = {
         ...current.device,
-        deviceRole: apiStatus.current_role as any,
+        deviceRole: currentDevice.deviceRole as any,
       } as any;
     }
   }
-  if (apiStatus.is_device_configured) {
-    current.device = { ...current.device, deviceId: 'synced-from-api' } as any;
+  if (currentDevice.id) {
+    current.device = {
+      ...current.device,
+      deviceId: current.device?.deviceId && current.device.deviceId !== 'synced-from-api'
+        ? current.device.deviceId
+        : currentDevice.id || 'synced-from-api',
+    } as any;
     progress['device'] = true;
   }
-  if (apiStatus.is_company_configured) {
+  if (currentDevice.companyId) {
     current.company = {
       ...current.company,
-      companyId: 'synced-from-api',
+      companyId: current.company?.companyId && current.company.companyId !== 'synced-from-api'
+        ? current.company.companyId
+        : currentDevice.companyId || 'synced-from-api',
     } as any;
     progress['company'] = true;
   }
-  if (apiStatus.is_branch_configured) {
+  if (currentDevice.branchId) {
     current.companyBranch = {
       ...current.companyBranch,
-      branchId: 'synced-from-api',
+      branchId: current.companyBranch?.branchId && current.companyBranch.branchId !== 'synced-from-api'
+        ? current.companyBranch.branchId
+        : currentDevice.branchId || 'synced-from-api',
     } as any;
     progress['branch'] = true;
   }
-  if (apiStatus.is_address_configured) {
+  if (currentDevice.addressId) {
     current.companyAddress = {
       ...current.companyAddress,
-      addressId: 'synced-from-api',
+      addressId: current.companyAddress?.addressId && current.companyAddress.addressId !== 'synced-from-api'
+        ? current.companyAddress.addressId
+        : currentDevice.addressId || 'synced-from-api',
     } as any;
     progress['address'] = true;
   }
-  if (apiStatus.is_user_configured) {
-    current.user = { ...current.user, userId: 'synced-from-api' } as any;
+  if (currentDevice.userId) {
+    current.user = {
+      ...current.user,
+      userId: current.user?.userId && current.user.userId !== 'synced-from-api'
+        ? current.user.userId
+        : currentDevice.userId || 'synced-from-api',
+    } as any;
     progress['user'] = true;
   }
 

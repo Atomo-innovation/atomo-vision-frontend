@@ -6,7 +6,7 @@ import { LoginTokenData } from '@/types/api';
 
 export const refreshAuthToken = async (refreshToken: string) => {
   const tokens = await api.post<{ refresh_token: string }, LoginTokenData>(
-    '/v1/auth/refresh-token',
+    '/auth/refresh-token',
     { refresh_token: refreshToken },
   );
   if (tokens.access_token) {
@@ -20,18 +20,18 @@ export const refreshAuthToken = async (refreshToken: string) => {
 
 export const enable2fa = async () =>
   api.post<never, { secret: string; otpauth_uri: string }>(
-    '/v1/auth/2fa/enable',
+    '/auth/2fa/enable',
   );
 
 export const confirm2fa = async (code: string) =>
-  api.post('/v1/auth/2fa/confirm', { code });
+  api.post('/auth/2fa/confirm', { code });
 
 export const disable2fa = async (code: string) =>
-  api.post('/v1/auth/2fa/disable', { code });
+  api.post('/auth/2fa/disable', { code });
 
 export const restorePassword = async (email: string) =>
   api.post<{ email: string }, { reset_token?: string | null }>(
-    '/v1/auth/restore-password',
+    '/auth/restore-password',
     { email },
   );
 
@@ -39,7 +39,7 @@ export const resetPassword = async (data: {
   token: string;
   newPassword: string;
 }) =>
-  api.post('/v1/auth/reset-password', {
+  api.post('/auth/reset-password', {
     token: data.token,
     new_password: data.newPassword,
   });

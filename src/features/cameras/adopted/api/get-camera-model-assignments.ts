@@ -17,7 +17,7 @@ export type CameraModelAssignment = {
 export const getCameraModelAssignments = async (
   cameraId: string,
 ): Promise<CameraModelAssignment[]> => {
-  return api.get(`/v1/cameras/${cameraId}/model-assignments`);
+  return api.get(`/cameras/${cameraId}/model-assignments`);
 };
 
 type QueryFnType = typeof getCameraModelAssignments;

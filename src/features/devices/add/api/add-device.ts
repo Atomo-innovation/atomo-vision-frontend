@@ -1,5 +1,5 @@
 /**
- * Add device — POST /v1/devices
+ * Add device — POST /devices
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -50,11 +50,11 @@ const getBranchId = async (): Promise<string> => {
 const toCreatePayload = async (
   data: AddDeviceInput,
 ): Promise<DeviceCreatePayload> => {
-  const serialNo = data.serialNo?.trim();
+  const serialNo = data.serialNo?.trim() || '';
   const macId = data.macId?.trim();
 
-  if (!serialNo || !macId) {
-    throw new Error('Serial no. and MAC ID are required.');
+  if (!macId) {
+    throw new Error('MAC ID is required.');
   }
 
   return {
@@ -89,8 +89,8 @@ export const addDevice = async (
 
   const device = await api.post<
     DeviceCreatePayload,
-    DeviceDto | { data?: DeviceDto }
-  >('/v1/devices', await toCreatePayload(data));
+    DeviceDto
+  >('/devices', await toCreatePayload(data));
 
   const dto = unwrapDevice(device);
   if (!dto?.device_id) {

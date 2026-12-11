@@ -22,34 +22,30 @@ const _retry = '_retry';
 
 /** Public auth endpoints — Bearer token must NOT be attached. */
 const PUBLIC_AUTH_PATHS = new Set([
-  '/v1/auth/login',
-  '/v1/auth/register',
-  '/v1/auth/refresh-token',
-  '/v1/users/signup',
-  '/v1/device-role/devices/join',
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh-token',
+  '/users/signup',
+  '/device-role/devices/join',
 ]);
 
 /** Silent auth checks — 401s should NOT trigger error toasts or redirects. */
 const SILENT_AUTH_PATHS = new Set([
-  '/v1/profile',
-  '/api/v1/profile',
-  '/v1/device-role/role/status',
+  '/profile',
+  '/',
 ]);
 
 /** Current device endpoint — loaded before login during setup wizard. */
-const CURRENT_DEVICE_PATHS = new Set([
-  '/v1/devices/current',
-  '/api/v1/devices/current',
-]);
+const CURRENT_DEVICE_PATHS = new Set(['/devices/current', '/']);
 
 /** Auth form endpoints — 401 should be handled by the form, not a redirect. */
 const AUTH_FORM_PATHS = new Set([
-  '/v1/auth/login',
-  '/api/v1/auth/login',
-  '/v1/auth/register',
-  '/api/v1/auth/register',
-  '/v1/users/signup',
-  '/v1/device-role/devices/join',
+  '/auth/login',
+  '/',
+  '/auth/register',
+  '/',
+  '/users/signup',
+  '/device-role/devices/join',
 ]);
 
 /**
@@ -73,7 +69,7 @@ function matchesAny(url: string | undefined, pathSet: Set<string>): boolean {
 
 async function refreshAuthTokens(refreshToken: string) {
   const response = await Axios.post(
-    `${env.API_URL || ''}/v1/auth/refresh-token`,
+    `${env.API_URL || ''}/auth/refresh-token`,
     { refresh_token: refreshToken },
     { headers: { 'Content-Type': 'application/json' } },
   );
@@ -104,8 +100,8 @@ function authRequestInterceptor(config: InternalAxiosRequestConfig) {
 
 export const api = Axios.create({
   baseURL: env.API_URL,
-  // Prevent AuthLoader / forms from spinning forever if the API is unreachable (15s timeout)
-  timeout: 15000,
+  // Prevent AuthLoader / forms from spinning forever if the API is unreachable (35s timeout)
+  timeout: 35000,
 });
 
 api.interceptors.request.use(authRequestInterceptor);
@@ -131,8 +127,13 @@ api.interceptors.response.use(
       method === 'GET' &&
       requestUrl.includes('/health/latest') &&
       error.response?.status === 404;
+    const isGet404 = method === 'GET' && error.response?.status === 404;
+    const isValidationError = error.response?.status === 422;
+    const isMuted = 
+      error.config?.headers?.['X-Mute-Error-Toast'] === 'true' || 
+      error.config?.headers?.['x-mute-error-toast'] === 'true';
 
-    if (!isSilentAuthCheck && !isSilentHealthMiss) {
+    if (!isSilentAuthCheck && !isSilentHealthMiss && !isGet404 && !isValidationError && !isMuted) {
       const status = error.response?.status;
       const responseData = error.response?.data;
       const responseText =
@@ -140,8 +141,8 @@ api.interceptors.response.use(
 
       const detail =
         responseData &&
-        typeof responseData === 'object' &&
-        'detail' in responseData
+          typeof responseData === 'object' &&
+          'detail' in responseData
           ? (responseData as { detail?: unknown }).detail
           : undefined;
 
@@ -156,13 +157,13 @@ api.interceptors.response.use(
       const messageFromResponse =
         messageFromDetail ||
         (responseData &&
-        typeof responseData === 'object' &&
-        'message' in responseData
+          typeof responseData === 'object' &&
+          'message' in responseData
           ? String((responseData as { message?: unknown }).message ?? '')
           : undefined) ||
         (responseData &&
-        typeof responseData === 'object' &&
-        'error' in responseData
+          typeof responseData === 'object' &&
+          'error' in responseData
           ? String((responseData as { error?: unknown }).error ?? '')
           : undefined);
 
@@ -190,13 +191,22 @@ api.interceptors.response.use(
           : isHtmlErrorPage && status === 500
             ? `Backend error (HTTP 500) on ${method} ${requestUrl}. Check the FastAPI terminal — this is often a database connection or migration issue.`
             : messageFromResponse ||
-              (typeof error.message === 'string' ? error.message : null) ||
-              `Request failed${typeof status === 'number' ? ` (HTTP ${status})` : ''}.`;
+            (typeof error.message === 'string' ? error.message : null) ||
+            `Request failed${typeof status === 'number' ? ` (HTTP ${status})` : ''}.`;
 
-      const safeMessage =
+      let safeMessage =
         typeof message === 'string' && message.trim().length > 0
           ? message
           : 'Request failed';
+
+      if (
+        safeMessage.includes('psycopg') ||
+        safeMessage.includes('SQL') ||
+        safeMessage.includes('sqlalchemy') ||
+        safeMessage.includes('pg_hba.conf')
+      ) {
+        safeMessage = 'A database error occurred on the server. Please check the backend configuration and logs.';
+      }
 
       useNotifications.getState().addNotification({
         type: 'error',

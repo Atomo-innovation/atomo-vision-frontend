@@ -12,13 +12,15 @@
 // Check icon used for completed steps
 import { Check } from 'lucide-react';
 
+import { Link } from 'react-router';
+
 // SETUP_STEPS = the wizard steps; SetupStepNumber = 1..6
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
 import {
   SETUP_STEPS,
   type SetupStepNumber,
   readSetupState,
 } from '@/features/setup/config';
+import { useOnboardingState } from '@/features/setup/api/use-onboarding-state';
 // cn = merge Tailwind classes (active / completed / upcoming styles)
 import { cn } from '@/utils/cn';
 
@@ -27,10 +29,11 @@ type SetupStepperProps = {
 };
 
 export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
-  const { data: roleStatus } = useDeviceRoleStatus();
   const setupState = readSetupState();
   const localRole = setupState.device?.deviceRole;
-  const isSlave = roleStatus?.role === 'slave' || localRole === 'slave';
+  const isSlave = localRole === 'slave';
+  
+  const { mode, flowType, firstPendingStep } = useOnboardingState();
 
   type StepMeta = {
     step: number;
@@ -45,20 +48,29 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
     label: s.label,
     path: s.path,
   }));
-  if (isSlave) {
-    activeSteps = activeSteps.filter((s) => s.key !== 'user');
-    // Map remaining steps so they are 1 to 6 visually
-    activeSteps = activeSteps.map((s, idx) => ({
-      ...s,
-      step: idx + 1,
-    }));
+  
+  if (flowType === 'existing-master') {
+    activeSteps = activeSteps.filter(
+      (s) =>
+        !['company', 'company-branch', 'company-address', 'user'].includes(
+          s.key,
+        ),
+    );
   }
+
+  // Map remaining steps so they are 1 to N visually
+  activeSteps = activeSteps.map((s, idx) => ({
+    ...s,
+    step: idx + 1,
+  }));
 
   // Total number of steps
   const total = activeSteps.length;
   // Find label for current step. Note: Login route passes currentStep=6 for slaves, and 7 for masters.
-  // The remapping above means Login is step 6 when isSlave=true, so this matches perfectly!
-  const currentMeta = activeSteps.find((s) => s.step === currentStep);
+  // We need to match the original step number with the current route to highlight correctly.
+  const originalStepMeta = SETUP_STEPS.find(s => s.step === currentStep);
+  const currentMeta = originalStepMeta ? activeSteps.find((s) => s.key === originalStepMeta.key) : null;
+  const displayCurrentStep = currentMeta ? currentMeta.step : currentStep;
 
   return (
     // nav = landmark for accessibility ("Setup progress")
@@ -86,10 +98,10 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
 
       {/* Horizontal list of step circles + labels */}
       <ol className="flex w-full items-start">
-        {activeSteps.map(({ step, label }, index) => {
-          const isActive = step === currentStep; // this is the current step
-          const isCompleted = step < currentStep; // already finished
-          const isUpcoming = step > currentStep; // not reached yet
+        {activeSteps.map(({ step, label, path, key }, index) => {
+          const isActive = step === displayCurrentStep; // this is the current step
+          const isCompleted = step < displayCurrentStep; // already finished
+          const isUpcoming = step > displayCurrentStep; // not reached yet
           const isLast = index === activeSteps.length - 1; // last item (no line after)
 
           return (
@@ -113,44 +125,92 @@ export const SetupStepper = ({ currentStep }: SetupStepperProps) => {
                 </div>
               ) : null}
 
-              {/* Circle: check / number / empty style */}
-              <span
-                className={cn(
-                  'relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200',
-                  isCompleted &&
-                    'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
-                  isActive &&
-                    'bg-[#1b55f5] text-white ring-4 ring-[#1b55f5]/20 shadow-[0_1px_3px_0_rgba(27,85,245,0.25)]',
-                  isUpcoming &&
-                    'border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
-                )}
-                aria-current={isActive ? 'step' : undefined}
-              >
-                {/* Completed steps show a check icon; others show the step number */}
-                {isCompleted ? (
-                  <Check
-                    className="size-3.5 text-emerald-400 dark:text-emerald-600"
-                    strokeWidth={3}
-                    aria-hidden
-                  />
-                ) : (
-                  step
-                )}
-              </span>
+              {mode === 'completed' ? (
+                <div className="flex flex-col items-center opacity-70 cursor-not-allowed">
+                  {/* Circle: check / number / empty style */}
+                  <span
+                    className={cn(
+                      'relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200',
+                      isCompleted &&
+                        'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
+                      isActive &&
+                        'bg-[#1b55f5] text-white ring-4 ring-[#1b55f5]/20 shadow-[0_1px_3px_0_rgba(27,85,245,0.25)]',
+                      isUpcoming &&
+                        'border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
+                    )}
+                    aria-current={isActive ? 'step' : undefined}
+                  >
+                    {/* Completed steps show a check icon; others show the step number */}
+                    {isCompleted ? (
+                      <Check
+                        className="size-3.5 text-emerald-400 dark:text-emerald-600"
+                        strokeWidth={3}
+                        aria-hidden
+                      />
+                    ) : (
+                      step
+                    )}
+                  </span>
+  
+                  {/* Label under the circle (Login, Company, etc.) */}
+                  <span
+                    className={cn(
+                      'mt-2 max-w-[7rem] truncate text-center text-xs leading-tight sm:max-w-none',
+                      isActive && 'font-bold text-slate-900 dark:text-slate-100',
+                      isCompleted &&
+                        'font-semibold text-slate-600 dark:text-slate-400',
+                      isUpcoming &&
+                        'font-medium text-slate-400 dark:text-slate-500',
+                    )}
+                  >
+                    {label}
+                  </span>
+                </div>
+              ) : (
+                <Link
+                  to={path}
+                  className="flex flex-col items-center outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md hover:opacity-80 transition-opacity"
+                >
+                {/* Circle: check / number / empty style */}
+                <span
+                  className={cn(
+                    'relative z-10 flex size-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200',
+                    isCompleted &&
+                      'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-[0_1px_3px_0_rgba(0,0,0,0.12),inset_0_1px_0_0_rgba(255,255,255,0.16)]',
+                    isActive &&
+                      'bg-[#1b55f5] text-white ring-4 ring-[#1b55f5]/20 shadow-[0_1px_3px_0_rgba(27,85,245,0.25)]',
+                    isUpcoming &&
+                      'border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#182030] text-slate-400 shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]',
+                  )}
+                  aria-current={isActive ? 'step' : undefined}
+                >
+                  {/* Completed steps show a check icon; others show the step number */}
+                  {isCompleted ? (
+                    <Check
+                      className="size-3.5 text-emerald-400 dark:text-emerald-600"
+                      strokeWidth={3}
+                      aria-hidden
+                    />
+                  ) : (
+                    step
+                  )}
+                </span>
 
-              {/* Label under the circle (Login, Company, etc.) */}
-              <span
-                className={cn(
-                  'mt-2 max-w-[7rem] truncate text-center text-xs leading-tight sm:max-w-none',
-                  isActive && 'font-bold text-slate-900 dark:text-slate-100',
-                  isCompleted &&
-                    'font-semibold text-slate-600 dark:text-slate-400',
-                  isUpcoming &&
-                    'font-medium text-slate-400 dark:text-slate-500',
-                )}
-              >
-                {label}
-              </span>
+                {/* Label under the circle (Login, Company, etc.) */}
+                <span
+                  className={cn(
+                    'mt-2 max-w-[7rem] truncate text-center text-xs leading-tight sm:max-w-none',
+                    isActive && 'font-bold text-slate-900 dark:text-slate-100',
+                    isCompleted &&
+                      'font-semibold text-slate-600 dark:text-slate-400',
+                    isUpcoming &&
+                      'font-medium text-slate-400 dark:text-slate-500',
+                  )}
+                >
+                  {label}
+                </span>
+                </Link>
+              )}
             </li>
           );
         })}

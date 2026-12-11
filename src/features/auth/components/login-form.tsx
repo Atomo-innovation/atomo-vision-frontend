@@ -13,6 +13,7 @@ import { login2faInputSchema, loginInputSchema, useLogin } from '@/lib/auth';
 type LoginFormProps = {
   onSuccess: () => void;
   defaultEmail?: string;
+  hideRegistrationLinks?: boolean;
 };
 
 const getLoginErrorMessage = (error: unknown): string => {
@@ -52,7 +53,7 @@ const getLoginErrorMessage = (error: unknown): string => {
   return 'Login failed. Please verify your credentials or register an account.';
 };
 
-export const LoginForm = ({ onSuccess, defaultEmail = '' }: LoginFormProps) => {
+export const LoginForm = ({ onSuccess, defaultEmail = '', hideRegistrationLinks = false }: LoginFormProps) => {
   const { addNotification } = useNotifications();
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const login = useLogin({
@@ -169,19 +170,23 @@ export const LoginForm = ({ onSuccess, defaultEmail = '' }: LoginFormProps) => {
                     {getLoginErrorMessage(login.error)}
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1.5 text-xs">
-                    <Link
-                      to={paths.setup.user.getHref()}
-                      className="font-medium text-rose-900 underline hover:text-rose-950"
-                    >
-                      Register Account &rarr;
-                    </Link>
-                    <span className="text-rose-400">•</span>
-                    <Link
-                      to={paths.setup.deviceRole.getHref()}
-                      className="font-medium text-rose-900 underline hover:text-rose-950"
-                    >
-                      Start Setup Wizard &rarr;
-                    </Link>
+                    {!hideRegistrationLinks && (
+                      <>
+                        <Link
+                          to={paths.setup.user.getHref()}
+                          className="font-medium text-rose-900 underline hover:text-rose-950"
+                        >
+                          Register Account &rarr;
+                        </Link>
+                        <span className="text-rose-400">•</span>
+                        <Link
+                          to={paths.setup.deviceRole.getHref()}
+                          className="font-medium text-rose-900 underline hover:text-rose-950"
+                        >
+                          Start Setup Wizard &rarr;
+                        </Link>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -212,22 +217,24 @@ export const LoginForm = ({ onSuccess, defaultEmail = '' }: LoginFormProps) => {
             </Button>
           </div>
 
-          <div className="pt-3 text-center text-xs text-slate-500">
-            <span>First time setting up? </span>
-            <Link
-              to={paths.setup.deviceRole.getHref()}
-              className="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
-            >
-              Start setup wizard
-            </Link>
-            <span className="mx-1.5 text-slate-300">•</span>
-            <Link
-              to={paths.setup.user.getHref()}
-              className="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
-            >
-              Create account
-            </Link>
-          </div>
+          {!hideRegistrationLinks && (
+            <div className="pt-3 text-center text-xs text-slate-500">
+              <span>First time setting up? </span>
+              <Link
+                to={paths.setup.deviceRole.getHref()}
+                className="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
+              >
+                Start setup wizard
+              </Link>
+              <span className="mx-1.5 text-slate-300">•</span>
+              <Link
+                to={paths.setup.user.getHref()}
+                className="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
+              >
+                Create account
+              </Link>
+            </div>
+          )}
         </>
       )}
     </Form>

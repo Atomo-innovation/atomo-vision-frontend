@@ -55,12 +55,12 @@ const toCameraDto = (camera: MockAdoptedCamera) => ({
 const api = (path: string) => `*${path}`;
 
 export const camerasHandlers = [
-  http.get(api('/v1/cameras'), async () => {
+  http.get(api('/cameras'), async () => {
     await networkDelay();
     return HttpResponse.json(camerasStore.listAdopted().map(toCameraDto));
   }),
 
-  http.get(api('/v1/cameras/:cameraId'), async ({ params }) => {
+  http.get(api('/cameras/:cameraId'), async ({ params }) => {
     await networkDelay();
     const camera = camerasStore.getAdoptedById(String(params.cameraId));
     if (!camera) {
@@ -69,7 +69,7 @@ export const camerasHandlers = [
     return HttpResponse.json(toCameraDto(camera));
   }),
 
-  http.post(api('/v1/cameras'), async ({ request }) => {
+  http.post(api('/cameras'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as CreateCameraBody;
 
@@ -99,7 +99,7 @@ export const camerasHandlers = [
     return HttpResponse.json(toCameraDto(camera), { status: 201 });
   }),
 
-  http.get(api('/api/v1/cameras'), async () => {
+  http.get(api('/cameras'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -108,7 +108,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/cameras/rooms'), async () => {
+  http.get(api('/cameras/rooms'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -117,7 +117,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/cameras/discover/scan'), async () => {
+  http.post(api('/cameras/discover/scan'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -129,7 +129,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/cameras/connect'), async ({ request }) => {
+  http.post(api('/cameras/connect'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as ConnectBody;
     if (!body.username?.trim() || !body.password?.trim()) {
@@ -157,7 +157,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/events/recent'), async () => {
+  http.get(api('/events/recent'), async () => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -166,7 +166,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/cameras/:cameraId/events'), async ({ params }) => {
+  http.get(api('/cameras/:cameraId/events'), async ({ params }) => {
     await networkDelay();
     return HttpResponse.json({
       code: 200,
@@ -175,7 +175,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.get(api('/api/v1/cameras/:cameraId'), async ({ params }) => {
+  http.get(api('/cameras/:cameraId'), async ({ params }) => {
     await networkDelay();
     const camera = camerasStore.getAdoptedById(String(params.cameraId));
     if (!camera) {
@@ -191,7 +191,7 @@ export const camerasHandlers = [
     });
   }),
 
-  http.post(api('/api/v1/cameras'), async ({ request }) => {
+  http.post(api('/cameras'), async ({ request }) => {
     await networkDelay();
     const body = (await request.json()) as AddCameraBody;
 

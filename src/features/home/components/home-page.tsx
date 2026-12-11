@@ -17,7 +17,6 @@ import {
 } from '@/features/cameras/components/camera-ui-header';
 import { CameraUIRoomFilter } from '@/features/cameras/components/camera-ui-room-filter';
 import { SnapshotGalleryModal } from '@/features/cameras/components/snapshot-gallery-modal';
-import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
 import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-live-modal';
 import { CameraMatrixGrid } from '@/features/cameras/matrix/components/camera-matrix-grid';
 import { useRecentEvents } from '@/features/home/api/get-recent-events';
@@ -34,12 +33,13 @@ export const HomePage: React.FC = () => {
     [devicesQuery.data],
   );
 
-  const [selectedCompanyDeviceId, setSelectedCompanyDeviceId] = useState('');
+  const [selectedCompanyDeviceIdState, setSelectedCompanyDeviceIdState] = useState('');
+  const selectedCompanyDeviceId = selectedCompanyDeviceIdState || cameraDevices[0]?.companyDeviceId || '';
+
   const adoptedQuery = useAdoptedCameras({
     companyDeviceId: selectedCompanyDeviceId || undefined,
     queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
   });
-  const eventsQuery = useRecentEvents();
 
   const rawCameras = useMemo(
     () => adoptedQuery.data ?? [],
@@ -58,33 +58,20 @@ export const HomePage: React.FC = () => {
   const [isSnapshotGalleryOpen, setIsSnapshotGalleryOpen] = useState(false);
 
   // Dialog & Drawer Targets
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIdState, setSelectedIdState] = useState<string | null>(null);
+  const selectedId = selectedIdState || rawCameras[0]?.id || null;
+
+  const handleDeviceChange = useCallback((id: string) => {
+    setSelectedCompanyDeviceIdState(id);
+    setSelectedIdState(null);
+  }, []);
+
   const [detailsCamera, setDetailsCamera] = useState<AdoptedCamera | null>(
     null,
   );
   const [liveModalCamera, setLiveModalCamera] = useState<AdoptedCamera | null>(
     null,
   );
-
-  // Auto-select first device
-  useEffect(() => {
-    if (selectedCompanyDeviceId) return;
-    const firstDeviceId = cameraDevices[0]?.companyDeviceId;
-    if (firstDeviceId) {
-      setSelectedCompanyDeviceId(firstDeviceId);
-    }
-  }, [cameraDevices, selectedCompanyDeviceId]);
-
-  useEffect(() => {
-    setSelectedId(null);
-  }, [selectedCompanyDeviceId]);
-
-  useEffect(() => {
-    const firstCameraId = rawCameras[0]?.id;
-    if (!selectedId && firstCameraId) {
-      setSelectedId(firstCameraId);
-    }
-  }, [rawCameras, selectedId]);
 
   // Filtered cameras based on room tabs and search query
   const filteredCameras = useMemo(() => {
@@ -195,7 +182,7 @@ export const HomePage: React.FC = () => {
           onAddCamera={handleAddCameraRedirect}
           onScanNetwork={handleScanNetwork}
           selectedDeviceId={selectedCompanyDeviceId}
-          onDeviceChange={setSelectedCompanyDeviceId}
+          onDeviceChange={handleDeviceChange}
           devices={cameraDevices}
         />
         <section aria-label="Loading Camera Feeds">
@@ -203,9 +190,6 @@ export const HomePage: React.FC = () => {
             count={6}
             densityMode={densityMode === 'matrix' ? 'compact' : densityMode}
           />
-        </section>
-        <section aria-label="Recent Intelligence Events">
-          <RecentEvents events={[]} isLoading={true} />
         </section>
       </div>
     );
@@ -228,7 +212,7 @@ export const HomePage: React.FC = () => {
         onAddCamera={handleAddCameraRedirect}
         onScanNetwork={handleScanNetwork}
         selectedDeviceId={selectedCompanyDeviceId}
-        onDeviceChange={setSelectedCompanyDeviceId}
+        onDeviceChange={handleDeviceChange}
         devices={cameraDevices}
       />
 
@@ -316,30 +300,13 @@ export const HomePage: React.FC = () => {
             density={densityMode}
             isGlobalMuted={isGlobalMuted}
             groupBy="none"
-            onSelect={setSelectedId}
+            onSelect={setSelectedIdState}
             onOpenDetails={setDetailsCamera}
             onOpenCamera={setLiveModalCamera}
             onDelete={handleDeleteCamera}
           />
         </section>
       )}
-
-      {/* ────────────────────────────────────────────────────────
-          4. Security Intelligence & Recent Events Feed
-          ──────────────────────────────────────────────────────── */}
-      <section aria-label="Recent Intelligence Events">
-        <RecentEvents
-          events={eventsQuery.data ?? []}
-          isLoading={eventsQuery.isLoading}
-        />
-      </section>
-
-      {/* ────────────────────────────────────────────────────────
-          4b. Historical Detection Events (REST)
-          ──────────────────────────────────────────────────────── */}
-      <section aria-label="Detection Event History">
-        <DetectionEventHistory />
-      </section>
 
       {/* ────────────────────────────────────────────────────────
           5. Dialogs, Modals, and Drawers

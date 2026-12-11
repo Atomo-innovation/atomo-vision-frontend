@@ -8,6 +8,7 @@ import {
   Play,
   Radio,
   RefreshCw,
+  ServerOff,
   Sliders,
   Volume2,
   VolumeX,
@@ -32,9 +33,14 @@ import {
 import type {
   StreamEngine,
   StreamProtocol as ServiceStreamProtocol,
+  StreamStatus as ServiceStreamStatus,
 } from '@/features/cameras/live/api/stream-types';
 import { useStream } from '@/features/cameras/live/api/use-stream';
 import { DetectionOverlay } from '@/features/cameras/live/components/detection-overlay';
+import { SimulatedCameraCanvas } from '@/features/cameras/live/components/simulated-camera-canvas';
+import { StreamTelemetryHUD } from '@/features/cameras/live/components/stream-telemetry-hud';
+import { useMediaServers } from '@/features/media-servers/api/manage-media-servers';
+import type { MediaServerDTO } from '@/types/api';
 import { cn } from '@/utils/cn';
 
 export type StreamPlayerRef = {
@@ -47,17 +53,19 @@ export type StreamPlayerRef = {
 
 type StreamProtocol = 'WebRTC' | 'HTTP' | 'MSE' | 'Snapshot' | 'HLS' | 'MJPEG';
 type StreamQuality = 'High' | 'Mid' | 'Low';
-type StreamStatus =
+export type StreamStatus =
   | 'connecting'
   | 'live'
   | 'stalled'
   | 'error'
+  | 'no_media_server'
   | 'rtsp_bridge_notice';
 
 export { resolveStreamEndpoints as resolveStreamSources };
 
 type StreamPlayerProps = {
   camera: AdoptedCamera;
+  mediaServer?: MediaServerDTO | null;
   protocol?: StreamProtocol;
   engine?: StreamEngine;
   quality?: StreamQuality;
@@ -73,6 +81,7 @@ type StreamPlayerProps = {
   muted?: boolean;
   className?: string;
   onSnapshot?: (dataUrl: string) => void;
+  onStatusChange?: (status: StreamStatus) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -110,134 +119,7 @@ function serviceProtocolToLabel(
   }
 }
 
-/* ------------------------------------------------------------------ */
-/*  Isolated Telemetry HUD Component (prevents parent re-renders)     */
-/* ------------------------------------------------------------------ */
 
-const StreamTelemetryHUD = React.memo(
-  ({ isVisible }: { isVisible: boolean }) => {
-    const [fps, setFps] = useState(30);
-    const [bitrate, setBitrate] = useState(2450);
-    const [latency, setLatency] = useState(48);
-    const [npuInferenceMs, setNpuInferenceMs] = useState(3.8);
-    const [npuLoad, setNpuLoad] = useState(34);
-    const [clockString, setClockString] = useState('');
-
-    useEffect(() => {
-      if (!isVisible) return;
-
-      const updateClock = () => {
-        const now = new Date();
-        setClockString(
-          `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 8)}`,
-        );
-      };
-      updateClock();
-      const clockTimer = window.setInterval(updateClock, 1000);
-
-      const telemetryTimer = window.setInterval(() => {
-        const getSecureRandom = () => {
-          const array = new Uint32Array(1);
-          window.crypto.getRandomValues(array);
-          return array[0] / (0xffffffff + 1);
-        };
-        setFps(Math.floor(29 + getSecureRandom() * 2));
-        setBitrate(Math.floor(2300 + getSecureRandom() * 300));
-        setLatency(Math.floor(42 + getSecureRandom() * 12));
-        setNpuInferenceMs(Number((3.4 + getSecureRandom() * 0.8).toFixed(1)));
-        setNpuLoad(Math.floor(30 + getSecureRandom() * 12));
-      }, 2500);
-
-      return () => {
-        window.clearInterval(clockTimer);
-        window.clearInterval(telemetryTimer);
-      };
-    }, [isVisible]);
-
-    return (
-      <div className="flex flex-col items-end gap-1 text-right">
-        <div className="flex items-center gap-2 font-mono text-xs font-medium text-white/90 drop-shadow-md">
-          <Radio
-            className="size-3 animate-pulse text-emerald-400"
-            aria-hidden="true"
-          />
-          <span>{clockString}</span>
-        </div>
-        <div className="flex items-center gap-2 font-mono text-xs text-emerald-300 drop-shadow-sm">
-          <span className="font-semibold text-emerald-400">
-            ⚡ {npuInferenceMs}ms (NPU)
-          </span>
-          <span>•</span>
-          <span>Load: {npuLoad}%</span>
-          <span>•</span>
-          <span>{bitrate} kbps</span>
-          <span>•</span>
-          <span>{fps} FPS</span>
-          <span>•</span>
-          <span>{latency} ms</span>
-        </div>
-      </div>
-    );
-  },
-);
-StreamTelemetryHUD.displayName = 'StreamTelemetryHUD';
-
-/* ------------------------------------------------------------------ */
-/*  Simulated Active Camera Canvas Component                          */
-/* ------------------------------------------------------------------ */
-
-const SimulatedCameraCanvas = React.memo(
-  ({ cameraName, roomName }: { cameraName: string; roomName?: string }) => {
-    return (
-      <div className="relative flex size-full select-none items-center justify-center overflow-hidden bg-slate-950">
-        {/* CCTV Grid pattern */}
-        <div
-          className="absolute inset-0 opacity-20"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 1px 1px, #38bdf8 1px, transparent 0), linear-gradient(to right, #0f172a 1px, transparent 1px), linear-gradient(to bottom, #0f172a 1px, transparent 1px)',
-            backgroundSize: '32px 32px, 64px 64px, 64px 64px',
-          }}
-        />
-
-        {/* Perspective Grid Wireframe */}
-        <div className="pointer-events-none absolute inset-x-8 bottom-0 h-48 border-t border-cyan-500/20 opacity-40 [transform:perspective(500px)_rotateX(60deg)]">
-          <div
-            className="size-full"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, #0284c715 1px, transparent 1px), linear-gradient(to bottom, #0284c715 1px, transparent 1px)',
-              backgroundSize: '24px 24px',
-            }}
-          />
-        </div>
-
-        {/* Animated Scanline */}
-        <div className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-b from-transparent via-cyan-500/5 to-transparent" />
-
-        {/* CCTV Reticle Center */}
-        <div className="pointer-events-none relative flex size-36 items-center justify-center opacity-70">
-          <div className="absolute size-28 rounded-full border border-dashed border-cyan-500/30" />
-          <div className="absolute size-14 rounded-full border border-emerald-500/40" />
-          <div className="absolute size-2 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399]" />
-          <div className="absolute h-full w-px bg-cyan-500/20" />
-          <div className="absolute h-px w-full bg-cyan-500/20" />
-        </div>
-
-        {/* Camera Room & Channel Info */}
-        <div className="pointer-events-none absolute bottom-4 left-4 flex flex-col gap-0.5 text-left drop-shadow">
-          <span className="font-mono text-xs font-bold uppercase tracking-wider text-cyan-300">
-            {cameraName}
-          </span>
-          <span className="font-mono text-xs uppercase tracking-widest text-slate-400">
-            {roomName || 'CHANNEL 01'} · LIVE STREAM
-          </span>
-        </div>
-      </div>
-    );
-  },
-);
-SimulatedCameraCanvas.displayName = 'SimulatedCameraCanvas';
 
 /* ------------------------------------------------------------------ */
 /*  StreamPlayer Component                                             */
@@ -248,6 +130,7 @@ export const StreamPlayer = React.memo(
     (
       {
         camera,
+        mediaServer: mediaServerProp,
         protocol = 'WebRTC',
         engine,
         quality = 'High',
@@ -263,6 +146,7 @@ export const StreamPlayer = React.memo(
         muted = true,
         className,
         onSnapshot,
+        onStatusChange,
       }: StreamPlayerProps,
       ref,
     ) => {
@@ -270,6 +154,27 @@ export const StreamPlayer = React.memo(
         showTelemetryHUD !== undefined ? showTelemetryHUD : showTelemetry;
       const { addNotification } = useNotifications();
       const videoRef = useRef<HTMLVideoElement | null>(null);
+
+      const mediaServersQuery = useMediaServers({
+        queryConfig: {
+          enabled: Boolean(camera.mediaServerId) && mediaServerProp === undefined,
+        },
+      });
+
+      const assignedMediaServer = useMemo(() => {
+        if (mediaServerProp !== undefined) return mediaServerProp;
+        if (!camera.mediaServerId) return null;
+        return (
+          (mediaServersQuery.data ?? []).find(
+            (s) => s.media_server_id === camera.mediaServerId,
+          ) ?? null
+        );
+      }, [mediaServerProp, camera.mediaServerId, mediaServersQuery.data]);
+
+      const isMediaServerLoading =
+        mediaServerProp === undefined &&
+        Boolean(camera.mediaServerId) &&
+        mediaServersQuery.isLoading;
 
       // ─── Stream Connection via Service Layer ───
       const {
@@ -288,29 +193,32 @@ export const StreamPlayer = React.memo(
       } = useStream({
         cameraId: camera.id,
         rtspUrl: camera.rtspUrl,
+        mediaServer: assignedMediaServer,
+        isMediaServerLoading,
         preferredProtocol: uiProtocolToService(protocol),
         qualityProfile: isSubStream ? 'sd' : quality === 'Low' ? 'sd' : 'hd',
         autoConnect: autoPlay,
         cameraStatus: camera.status,
         cameraErrorMessage: camera.errorMessage,
-        engine,
+        engine: engine ?? assignedMediaServer?.type,
       });
 
       // Map service status to component status.
-      // When the pool has not granted a decoder lease (preview-standby tier),
-      // show 'connecting' instead of an error so the UI renders the reticle.
-      const status: StreamStatus =
-        tier === 'preview-standby'
-          ? 'connecting'
-          : streamStatus === 'rtsp_bridge_notice'
-            ? 'rtsp_bridge_notice'
-            : streamStatus === 'live'
-              ? 'live'
-              : streamStatus === 'stalled'
-                ? 'stalled'
-                : streamStatus === 'error' || streamStatus === 'disconnected'
-                  ? 'error'
-                  : 'connecting';
+      const mapServiceStatus = (s: ServiceStreamStatus): StreamStatus => {
+        if (s === 'no_media_server') return 'no_media_server';
+        if (tier === 'preview-standby') return 'connecting';
+        if (s === 'rtsp_bridge_notice') return 'rtsp_bridge_notice';
+        if (s === 'live') return 'live';
+        if (s === 'stalled') return 'stalled';
+        if (s === 'error' || s === 'disconnected') return 'error';
+        return 'connecting';
+      };
+
+      const status: StreamStatus = mapServiceStatus(streamStatus);
+
+      useEffect(() => {
+        onStatusChange?.(status);
+      }, [status, onStatusChange]);
 
       // Active playback mode (for protocol switcher UI)
       const activeMode = activeProtocol;
@@ -325,7 +233,7 @@ export const StreamPlayer = React.memo(
           try {
             const promise = video.play();
             if (promise && typeof promise.catch === 'function') {
-              promise.catch(() => {});
+              promise.catch(() => { });
             }
           } catch {
             // ignore synchronous playback errors in test / muted policy
@@ -333,21 +241,54 @@ export const StreamPlayer = React.memo(
         };
 
         if (connection.mediaStream) {
-          video.srcObject = connection.mediaStream;
+          if (video.srcObject !== connection.mediaStream) {
+            console.debug('[StreamPlayer] Attaching MediaStream to video', {
+              streamId: connection.mediaStream.id,
+              tracks: connection.mediaStream.getTracks().map((track) => ({
+                kind: track.kind,
+                id: track.id,
+                readyState: track.readyState,
+                enabled: track.enabled,
+                muted: track.muted,
+              })),
+            });
+
+            video.srcObject = connection.mediaStream;
+          }
+
+          video.removeAttribute('src');
+
           if (autoPlay && isVisible) {
             safePlay();
           }
-        } else if (connection.directUrl) {
-          video.srcObject = null;
-          video.src = connection.directUrl;
-          video.load();
-          if (autoPlay && isVisible) {
-            safePlay();
-          }
-        } else {
-          video.srcObject = null;
-          video.src = '';
+
+          return;
         }
+        if (connection.directUrl) {
+          video.srcObject = null;
+
+          if (video.src !== connection.directUrl) {
+            video.src = connection.directUrl;
+            video.load();
+          }
+
+          if (autoPlay && isVisible) {
+            safePlay();
+          }
+
+          return;
+        }
+
+        // IMPORTANT:
+        // Do not clear src/srcObject here.
+        //
+        // During WebRTC reconnects the connection object can
+        // temporarily have no mediaStream. Clearing src here
+        // causes Chrome:
+        //
+        // MEDIA_ELEMENT_ERROR: Empty src attribute
+        //
+        // and removes the working WebRTC stream from the video.
       }, [connection.mediaStream, connection.directUrl, autoPlay, isVisible]);
 
       // Playback control on visibility change
@@ -361,7 +302,7 @@ export const StreamPlayer = React.memo(
           try {
             const promise = video.play();
             if (promise && typeof promise.catch === 'function') {
-              promise.catch(() => {});
+              promise.catch(() => { });
             }
           } catch {
             // ignore
@@ -597,7 +538,7 @@ export const StreamPlayer = React.memo(
             });
           });
         } else {
-          document.exitFullscreen().catch(() => {});
+          document.exitFullscreen().catch(() => { });
         }
       }, [addNotification, containerRef]);
 
@@ -670,7 +611,7 @@ export const StreamPlayer = React.memo(
         ctx.fillStyle = '#10b981';
         ctx.font = 'bold 18px monospace';
         ctx.fillText(
-          '⚡ NPU ACCELERATED · 3.8ms Inference · YOLOv8n-NPU',
+          `${camera.cameraType || 'RTSP'} · ${assignedMediaServer ? `${assignedMediaServer.name} (${assignedMediaServer.type})` : 'Unassigned'}`,
           36,
           canvas.height - 30,
         );
@@ -678,13 +619,13 @@ export const StreamPlayer = React.memo(
         ctx.fillStyle = '#38bdf8';
         ctx.font = 'bold 18px sans-serif';
         ctx.fillText(
-          `● LIVE (${protocol} · ${quality} · ${activeMode.toUpperCase()})`,
+          `● ${status === 'live' ? 'LIVE' : status.toUpperCase()} (${protocol} · ${quality})`,
           canvas.width - 380,
           canvas.height - 30,
         );
 
         return canvas.toDataURL('image/jpeg', 0.9);
-      }, [camera.name, protocol, quality, activeMode]);
+      }, [camera.name, camera.cameraType, assignedMediaServer, status, protocol, quality]);
 
       useImperativeHandle(
         ref,
@@ -721,8 +662,19 @@ export const StreamPlayer = React.memo(
         }
       }, [captureFrame, camera.id, camera.name, onSnapshot, addNotification]);
 
-      // Multi-Stage WebRTC Fallback Badge (P0 Compliance - DESIGN.md §3.1)
+      // Multi-Stage WebRTC Fallback Badge
       const streamCascadeBadge = useMemo(() => {
+        if (status === 'no_media_server') {
+          return (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-500/40 bg-black/80 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-300 shadow-sm">
+              <span
+                className="size-1.5 rounded-full bg-slate-400"
+                aria-hidden="true"
+              />
+              OFFLINE (NO MEDIA SERVER)
+            </span>
+          );
+        }
         if (
           status === 'error' ||
           status === 'rtsp_bridge_notice' ||
@@ -961,6 +913,22 @@ export const StreamPlayer = React.memo(
               </div>
             )}
 
+            {/* No Media Server Assigned Overlay */}
+            {status === 'no_media_server' && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/90 p-6 text-center text-white backdrop-blur-sm">
+                <div className="flex size-12 items-center justify-center rounded-full bg-slate-800 text-slate-300 ring-1 ring-white/10">
+                  <ServerOff className="size-6" aria-hidden="true" />
+                </div>
+                <h3 className="mt-3 text-sm font-semibold text-slate-100">
+                  No media server assigned to this camera
+                </h3>
+                <p className="mt-1 max-w-md text-xs text-slate-400">
+                  Edit this camera and select a registered MediaMTX or go2rtc
+                  server to enable live WebRTC playback.
+                </p>
+              </div>
+            )}
+
             {/* Stream Error Overlay with Protocol Switches */}
             {status === 'error' && (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/85 p-6 text-center text-white backdrop-blur-sm">
@@ -1016,6 +984,7 @@ export const StreamPlayer = React.memo(
             {/* Realtime AI Detection Bounding Box Canvas Overlay */}
             {isNpuOverlayActive &&
               status !== 'error' &&
+              status !== 'no_media_server' &&
               status !== 'rtsp_bridge_notice' && (
                 <DetectionOverlay
                   cameraId={camera.id ? String(camera.id) : undefined}
@@ -1025,7 +994,6 @@ export const StreamPlayer = React.memo(
                   minConfidence={confidenceThreshold}
                   onDetectionsChange={handleDetectionsChange}
                   videoRef={videoRef}
-                  className="z-10"
                 />
               )}
           </div>
@@ -1127,8 +1095,11 @@ export const StreamPlayer = React.memo(
                 )}
               </div>
 
-              {isTelemetryVisible ? (
-                <StreamTelemetryHUD isVisible={isVisible} />
+              {isTelemetryVisible && status === 'live' ? (
+                <StreamTelemetryHUD
+                  isVisible={isVisible}
+                  protocolLabel={activeProtocolLabel}
+                />
               ) : null}
             </div>
           ) : null}
@@ -1227,7 +1198,7 @@ export const StreamPlayer = React.memo(
                     className={cn(
                       'osd-control-btn flex size-8 items-center justify-center rounded-lg',
                       showPtzPad &&
-                        'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
+                      'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
                     )}
                   >
                     <Crosshair className="size-4" aria-hidden="true" />
@@ -1254,7 +1225,7 @@ export const StreamPlayer = React.memo(
                   className={cn(
                     'osd-control-btn flex size-8 items-center justify-center rounded-lg',
                     isNpuOverlayActive &&
-                      'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
+                    'border-emerald-500/50 bg-emerald-950/80 text-emerald-300',
                   )}
                 >
                   {isNpuOverlayActive ? (
@@ -1273,7 +1244,7 @@ export const StreamPlayer = React.memo(
                   className={cn(
                     'osd-control-btn flex size-8 items-center justify-center rounded-lg',
                     !isMuted &&
-                      'border-cyan-500/50 bg-cyan-950/80 text-cyan-300',
+                    'border-cyan-500/50 bg-cyan-950/80 text-cyan-300',
                   )}
                 >
                   {isMuted ? (

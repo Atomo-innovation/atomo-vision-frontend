@@ -22,6 +22,7 @@ import React, {
 import { createPortal } from 'react-dom';
 
 import { useNotifications } from '@/components/ui/notifications';
+import { useCameraDevices } from '@/features/cameras/add/api/get-camera-devices';
 import type { AdoptedCamera } from '@/features/cameras/adopted/components/adopted-cameras';
 import { IncidentReplayModal } from '@/features/cameras/components/incident-replay-modal';
 import {
@@ -33,7 +34,10 @@ import { saveCameraSnapshot } from '@/features/cameras/live/api/snapshot-service
 import {
   StreamPlayer,
   type StreamPlayerRef,
+  type StreamStatus,
 } from '@/features/cameras/live/components/stream-player';
+import { useUser } from '@/lib/auth';
+import { useZones } from '@/services/zones.service';
 import { cn } from '@/utils/cn';
 
 type CameraUILiveModalProps = {
@@ -52,8 +56,43 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
   allCameras = [],
 }) => {
   const { addNotification } = useNotifications();
+  const { data: currentUser } = useUser();
+  const { data: cameraDevices = [] } = useCameraDevices({
+    queryConfig: { enabled: open },
+  });
+  const activeDevice = useMemo(
+    () =>
+      cameraDevices.find(
+        (d) => d.companyDeviceId === camera?.companyDeviceId,
+      ) ?? cameraDevices[0],
+    [cameraDevices, camera?.companyDeviceId],
+  );
+  const { data: zones = [] } = useZones({
+    companyId: activeDevice?.companyId || currentUser?.company_id || '',
+    branchId: activeDevice?.branchId || '',
+    queryConfig: { enabled: open },
+  });
+  const zoneNameById = useMemo(
+    () => new Map(zones.map((z) => [z.zone_id, z.name])),
+    [zones],
+  );
+
   const eventsQuery = useCameraEvents({ cameraId: camera?.id || '' });
-  const events = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data]);
+  const events = useMemo(() => {
+    const raw = eventsQuery.data ?? [];
+    return raw.map((event) => {
+      const resolvedZone =
+        (event.zoneId ? zoneNameById.get(event.zoneId) : undefined) ||
+        (camera?.zoneId && event.zoneId === camera.zoneId
+          ? camera.zone
+          : undefined) ||
+        event.zone;
+      return {
+        ...event,
+        zone: resolvedZone || 'General',
+      };
+    });
+  }, [eventsQuery.data, zoneNameById, camera?.zoneId, camera?.zone]);
 
   // UI States
   const [qualityProfile, setQualityProfile] = useState<'hd' | 'sd'>('hd');
@@ -65,6 +104,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
   );
   const [replayEvent, setReplayEvent] = useState<CameraLiveEvent | null>(null);
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<StreamStatus>('connecting');
 
   // Digital PTZ state
   const playerRef = useRef<StreamPlayerRef>(null);
@@ -193,7 +233,11 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
         48,
         86,
       );
-      ctx.fillText(`WebRTC 1080p HD · 30 FPS`, 48, 110);
+      ctx.fillText(
+        `${camera.cameraType || 'RTSP'} · ${qualityProfile.toUpperCase()}`,
+        48,
+        110,
+      );
 
       const dataUrl = canvas.toDataURL('image/png');
       saveCameraSnapshot({
@@ -311,12 +355,34 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                   </h2>
                 )}
 
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 shadow-sm">
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold shadow-sm',
+                    streamStatus === 'live'
+                      ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
+                      : streamStatus === 'connecting'
+                        ? 'border-amber-500/40 bg-amber-500/20 text-amber-300'
+                        : 'border-red-500/40 bg-red-500/20 text-red-300',
+                  )}
+                >
                   <span
-                    className="size-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      streamStatus === 'live'
+                        ? 'animate-pulse bg-emerald-400 shadow-[0_0_6px_#34d399]'
+                        : streamStatus === 'connecting'
+                          ? 'animate-pulse bg-amber-400'
+                          : 'bg-red-400',
+                    )}
                     aria-hidden="true"
                   />
-                  LIVE WEBRTC
+                  {streamStatus === 'live'
+                    ? 'LIVE WEBRTC'
+                    : streamStatus === 'connecting'
+                      ? 'CONNECTING'
+                      : streamStatus === 'no_media_server'
+                        ? 'NO MEDIA SERVER'
+                        : 'DISCONNECTED'}
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-400">
@@ -393,6 +459,7 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                 enablePTZ={true}
                 autoPlay={true}
                 muted={isAudioMuted}
+                onStatusChange={setStreamStatus}
                 className="size-full"
               />
 
@@ -436,14 +503,19 @@ export const CameraUILiveModal: React.FC<CameraUILiveModalProps> = ({
                 </svg>
               </div>
 
-              {/* Live Telemetry Badge */}
-              <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 font-mono text-[10px] font-bold text-white/90 shadow-lg backdrop-blur-md">
-                <Radio
-                  className="size-3 animate-pulse text-emerald-400"
-                  aria-hidden="true"
-                />
-                <span>30 FPS · 2.4 Mbps · ~3.8ms Latency</span>
-              </div>
+              {/* Live Telemetry Badge (only shown when live) */}
+              {streamStatus === 'live' ? (
+                <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2 rounded-xl border border-white/10 bg-black/75 px-3 py-1.5 font-mono text-[10px] font-bold text-white/90 shadow-lg backdrop-blur-md">
+                  <Radio
+                    className="size-3 animate-pulse text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    WebRTC · {qualityProfile.toUpperCase()} ·{' '}
+                    {camera.cameraType || 'RTSP'}
+                  </span>
+                </div>
+              ) : null}
 
               {/* Recording Indicator Overlay */}
               {isRecording ? (

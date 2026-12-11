@@ -63,6 +63,16 @@ export function parseBoundingBox(
   const sourceW = frameWidth > 0 ? frameWidth : 1920;
   const sourceH = frameHeight > 0 ? frameHeight : 1080;
 
+  // Some producers serialize bbox as a JSON string. Parse it before
+  // handling the supported array/object representations below.
+  if (typeof rawBbox === 'string') {
+    try {
+      return parseBoundingBox(JSON.parse(rawBbox), sourceW, sourceH);
+    } catch {
+      return { x1: 0, y1: 0, x2: 0, y2: 0 };
+    }
+  }
+
   // 1. Array format [x1, y1, x2, y2] or [xmin, ymin, xmax, ymax]
   if (Array.isArray(rawBbox) && rawBbox.length >= 4) {
     const b0 =
@@ -99,6 +109,12 @@ export function parseBoundingBox(
 
   if (typeof rawBbox === 'object') {
     const obj = rawBbox as Record<string, unknown>;
+
+    // Also accept common detector names such as xyxy and left/top/right/bottom.
+    const xyxy = obj.xyxy;
+    if (Array.isArray(xyxy) && xyxy.length >= 4) {
+      return parseBoundingBox(xyxy, sourceW, sourceH);
+    }
 
     // 2. { x_min, y_min, x_max, y_max } or { xmin, ymin, xmax, ymax }
     const xmin =
@@ -148,15 +164,19 @@ export function parseBoundingBox(
     const x1 =
       typeof obj.x1 === 'number'
         ? obj.x1
-        : typeof obj.x === 'number'
-          ? obj.x
-          : 0;
+        : typeof obj.left === 'number'
+          ? obj.left
+          : typeof obj.x === 'number'
+            ? obj.x
+            : 0;
     const y1 =
       typeof obj.y1 === 'number'
         ? obj.y1
-        : typeof obj.y === 'number'
-          ? obj.y
-          : 0;
+        : typeof obj.top === 'number'
+          ? obj.top
+          : typeof obj.y === 'number'
+            ? obj.y
+            : 0;
     const w =
       typeof obj.w === 'number'
         ? obj.w
@@ -170,9 +190,21 @@ export function parseBoundingBox(
           ? obj.height
           : undefined;
     const x2 =
-      typeof obj.x2 === 'number' ? obj.x2 : w !== undefined ? x1 + w : x1;
+      typeof obj.x2 === 'number'
+        ? obj.x2
+        : typeof obj.right === 'number'
+          ? obj.right
+          : w !== undefined
+            ? x1 + w
+            : x1;
     const y2 =
-      typeof obj.y2 === 'number' ? obj.y2 : h !== undefined ? y1 + h : y1;
+      typeof obj.y2 === 'number'
+        ? obj.y2
+        : typeof obj.bottom === 'number'
+          ? obj.bottom
+          : h !== undefined
+            ? y1 + h
+            : y1;
 
     return { x1, y1, x2, y2 };
   }
@@ -204,6 +236,7 @@ class DetectionWebSocketService {
   private isNatsProtocol = false;
   private isNatsHandshakeComplete = false;
   private natsSid = 1;
+  private natsBuffer = new Uint8Array(0);
 
   private sendNatsCommand(cmd: string) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
@@ -215,6 +248,211 @@ class DetectionWebSocketService {
       } catch (err) {
         console.error('[DetectionWS] Failed to send NATS command:', cmd, err);
       }
+    }
+  }
+
+  private appendNatsBytes(chunk: Uint8Array): void {
+    if (chunk.length === 0) {
+      return;
+    }
+
+    const combined = new Uint8Array(
+      this.natsBuffer.length + chunk.length,
+    );
+
+    combined.set(this.natsBuffer, 0);
+    combined.set(chunk, this.natsBuffer.length);
+
+    this.natsBuffer = combined;
+  }
+
+  private processNatsBuffer(): void {
+    const decoder = new TextDecoder();
+
+    while (this.natsBuffer.length > 0) {
+      let lineEnd = -1;
+      let newlineLength = 0;
+
+      for (let i = 0; i < this.natsBuffer.length; i += 1) {
+        if (this.natsBuffer[i] !== 10) {
+          continue;
+        }
+
+        if (i > 0 && this.natsBuffer[i - 1] === 13) {
+          lineEnd = i - 1;
+          newlineLength = 2;
+        } else {
+          lineEnd = i;
+          newlineLength = 1;
+        }
+
+        break;
+      }
+
+      if (lineEnd === -1) {
+        return;
+      }
+
+      const line = decoder
+        .decode(this.natsBuffer.slice(0, lineEnd))
+        .trim();
+
+      this.natsBuffer = this.natsBuffer.slice(
+        lineEnd + newlineLength,
+      );
+
+      if (!line) {
+        continue;
+      }
+
+      if (line.startsWith('INFO ')) {
+        this.isNatsProtocol = true;
+
+        this.sendNatsCommand(
+          'CONNECT ' +
+          JSON.stringify({
+            verbose: false,
+            pedantic: false,
+            tls_required: false,
+            name: 'atomo-vision-frontend',
+            lang: 'typescript',
+            version: '1.0.0',
+            protocol: 1,
+          }),
+        );
+
+        this.isNatsHandshakeComplete = true;
+        this.syncSubscriptions();
+
+        continue;
+      }
+
+      if (line === 'PING') {
+        this.sendNatsCommand('PONG');
+        continue;
+      }
+
+      if (line.startsWith('+OK') || line.startsWith('-ERR')) {
+        if (line.startsWith('-ERR')) {
+          console.warn(
+            '[DetectionWS] NATS Server reported:',
+            line,
+          );
+        }
+
+        continue;
+      }
+
+      if (line.startsWith('MSG ')) {
+        const parts = line.split(/\s+/);
+        const subject = parts[1] || 'person.detection';
+
+        const byteCount = Number.parseInt(
+          parts[parts.length - 1],
+          10,
+        );
+
+        if (!Number.isFinite(byteCount) || byteCount < 0) {
+          console.warn(
+            '[DetectionWS] Invalid NATS MSG header:',
+            line,
+          );
+          continue;
+        }
+
+        if (this.natsBuffer.length < byteCount + 2) {
+          const headerBytes = new TextEncoder().encode(
+            `${line}\r\n`,
+          );
+
+          const restored = new Uint8Array(
+            headerBytes.length + this.natsBuffer.length,
+          );
+
+          restored.set(headerBytes, 0);
+          restored.set(
+            this.natsBuffer,
+            headerBytes.length,
+          );
+
+          this.natsBuffer = restored;
+
+          return;
+        }
+
+        const payloadBytes = this.natsBuffer.slice(
+          0,
+          byteCount,
+        );
+
+        const payload = decoder.decode(payloadBytes);
+
+        this.natsBuffer = this.natsBuffer.slice(
+          byteCount,
+        );
+
+        if (
+          this.natsBuffer.length >= 2 &&
+          this.natsBuffer[0] === 13 &&
+          this.natsBuffer[1] === 10
+        ) {
+          this.natsBuffer = this.natsBuffer.slice(2);
+        } else if (
+          this.natsBuffer.length >= 1 &&
+          this.natsBuffer[0] === 10
+        ) {
+          this.natsBuffer = this.natsBuffer.slice(1);
+        } else {
+          console.warn(
+            '[DetectionWS] NATS payload missing CRLF terminator',
+          );
+        }
+
+        try {
+          const data =
+            JSON.parse(payload) as IncomingWebSocketMessage;
+
+          this.handleIncomingMessage(data, subject);
+        } catch (parseErr) {
+          console.warn(
+            '[DetectionWS] Failed to parse complete NATS payload:',
+            parseErr,
+          );
+
+          console.warn(
+            '[DetectionWS] Payload byte length:',
+            payloadBytes.length,
+          );
+
+          console.warn(
+            '[DetectionWS] Payload tail:',
+            payload.slice(-300),
+          );
+        }
+
+        continue;
+      }
+
+      if (line.startsWith('{') || line.startsWith('[')) {
+        try {
+          const data =
+            JSON.parse(line) as IncomingWebSocketMessage;
+
+          this.handleIncomingMessage(data);
+        } catch (parseErr) {
+          console.warn(
+            '[DetectionWS] Failed to parse JSON line:',
+            parseErr,
+          );
+        }
+
+        continue;
+      }
+
+      console.debug(
+        '[DetectionWS] Ignoring NATS line:',
+        line,
+      );
     }
   }
 
@@ -321,6 +559,7 @@ class DetectionWebSocketService {
     // (now-dead) connection must not leak forward.
     this.isNatsHandshakeComplete = false;
     this.natsSid = 1;
+    this.natsBuffer = new Uint8Array(0);
 
     try {
       const socket = new WebSocket(url);
@@ -352,154 +591,85 @@ class DetectionWebSocketService {
 
       socket.onmessage = async (event: MessageEvent) => {
         try {
-          let text: string;
+          let bytes: Uint8Array;
+
           if (typeof event.data === 'string') {
-            text = event.data;
+            bytes = new TextEncoder().encode(event.data);
           } else if (event.data instanceof Blob) {
-            text = await event.data.text();
+            bytes = new Uint8Array(
+              await event.data.arrayBuffer(),
+            );
           } else if (event.data instanceof ArrayBuffer) {
-            text = new TextDecoder().decode(event.data);
+            bytes = new Uint8Array(event.data);
           } else {
-            text = String(event.data);
-          }
-
-          if (!text || text.length === 0) return;
-
-          // If NATS protocol or contains NATS control prefixes
-          if (
-            this.isNatsProtocol ||
-            text.startsWith('INFO ') ||
-            text.startsWith('MSG ') ||
-            text.startsWith('PING') ||
-            text.startsWith('+OK') ||
-            text.startsWith('-ERR')
-          ) {
-            let offset = 0;
-            while (offset < text.length) {
-              const newlineIdx = text.indexOf('\r\n', offset);
-              const fallbackNewlineIdx = text.indexOf('\n', offset);
-              const lineEnd =
-                newlineIdx !== -1 ? newlineIdx : fallbackNewlineIdx;
-              if (lineEnd === -1) {
-                const remainder = text.slice(offset).trim();
-                if (remainder.startsWith('{') || remainder.startsWith('[')) {
-                  try {
-                    const data = JSON.parse(
-                      remainder,
-                    ) as IncomingWebSocketMessage;
-                    this.handleIncomingMessage(data);
-                  } catch {
-                    // ignore malformed trailing packet
-                  }
-                }
-                break;
-              }
-
-              const line = text.slice(offset, lineEnd).trim();
-              offset = lineEnd + (newlineIdx !== -1 ? 2 : 1);
-
-              if (!line) continue;
-              if (line.startsWith('INFO ')) {
-                this.isNatsProtocol = true;
-                this.sendNatsCommand(
-                  'CONNECT ' +
-                    JSON.stringify({
-                      verbose: false,
-                      pedantic: false,
-                      tls_required: false,
-                      name: 'atomo-vision-frontend',
-                      lang: 'typescript',
-                      version: '1.0.0',
-                      protocol: 1,
-                    }),
-                );
-                this.isNatsHandshakeComplete = true;
-                this.syncSubscriptions();
-                continue;
-              }
-
-              if (line === 'PING') {
-                this.sendNatsCommand('PONG');
-                continue;
-              }
-
-              if (line.startsWith('+OK') || line.startsWith('-ERR')) {
-                if (line.startsWith('-ERR')) {
-                  console.warn('[DetectionWS] NATS Server reported:', line);
-                }
-                continue;
-              }
-
-              if (line.startsWith('MSG ')) {
-                const parts = line.split(/\s+/);
-                const subject = parts[1] || 'person.detection';
-                const byteCountStr = parts[parts.length - 1];
-                const byteCount = parseInt(byteCountStr, 10);
-
-                if (!isNaN(byteCount) && byteCount > 0) {
-                  const payload = text.slice(offset, offset + byteCount);
-                  try {
-                    const data = JSON.parse(
-                      payload,
-                    ) as IncomingWebSocketMessage;
-                    this.handleIncomingMessage(data, subject);
-                  } catch (parseErr) {
-                    try {
-                      const fixedPayload = payload
-                        .replace(/\bNone\b/g, 'null')
-                        .replace(/\bTrue\b/g, 'true')
-                        .replace(/\bFalse\b/g, 'false')
-                        .replace(/'/g, '"');
-                      const data = JSON.parse(
-                        fixedPayload,
-                      ) as IncomingWebSocketMessage;
-                      this.handleIncomingMessage(data, subject);
-                    } catch (fallbackErr) {
-                      console.warn(
-                        '[DetectionWS] Failed to parse NATS MSG payload:',
-                        parseErr,
-                      );
-                    }
-                  }
-                  offset += byteCount;
-                  if (text.startsWith('\r\n', offset)) offset += 2;
-                  else if (text.startsWith('\n', offset)) offset += 1;
-                } else {
-                  const nextLineEnd = text.indexOf('\n', offset);
-                  if (nextLineEnd !== -1) {
-                    const payload = text.slice(offset, nextLineEnd).trim();
-                    if (payload) {
-                      try {
-                        const data = JSON.parse(
-                          payload,
-                        ) as IncomingWebSocketMessage;
-                        this.handleIncomingMessage(data, subject);
-                      } catch {
-                        // ignore malformed trailing packet
-                      }
-                    }
-                    offset = nextLineEnd + 1;
-                  }
-                }
-                continue;
-              }
-
-              // Fallback if line is raw JSON
-              if (line.startsWith('{') || line.startsWith('[')) {
-                try {
-                  const data = JSON.parse(line) as IncomingWebSocketMessage;
-                  this.handleIncomingMessage(data);
-                } catch {
-                  // ignore
-                }
-              }
-            }
+            console.warn(
+              '[DetectionWS] Unsupported WebSocket message type:',
+              typeof event.data,
+            );
             return;
           }
 
-          // Standard JSON WebSocket stream (FastAPI)
-          const data = JSON.parse(text) as IncomingWebSocketMessage;
-          this.handleIncomingMessage(data);
+          if (bytes.length === 0) {
+            return;
+          }
+
+          // NATS protocol.
+          //
+          // WebSocket message boundaries are not NATS message
+          // boundaries, so every chunk must be appended to the
+          // persistent byte buffer.
+          if (this.isNatsProtocol) {
+            this.appendNatsBytes(bytes);
+            this.processNatsBuffer();
+            return;
+          }
+
+          // Detect NATS protocol before switching modes.
+          const preview = new TextDecoder().decode(
+            bytes.slice(
+              0,
+              Math.min(bytes.length, 64),
+            ),
+          );
+
+          if (
+            preview.startsWith('INFO ') ||
+            preview.startsWith('MSG ') ||
+            preview.startsWith('PING') ||
+            preview.startsWith('+OK') ||
+            preview.startsWith('-ERR')
+          ) {
+            this.isNatsProtocol = true;
+
+            this.appendNatsBytes(bytes);
+            this.processNatsBuffer();
+
+            return;
+          }
+
+          // Standard JSON WebSocket / FastAPI.
+          const text = new TextDecoder().decode(bytes);
+
+          if (!text.trim()) {
+            return;
+          }
+
+          try {
+            const data =
+              JSON.parse(text) as IncomingWebSocketMessage;
+
+            this.handleIncomingMessage(data);
+          } catch (parseErr) {
+            console.warn(
+              '[DetectionWS] Failed to parse WebSocket JSON:',
+              parseErr,
+            );
+
+            console.warn(
+              '[DetectionWS] Message length:',
+              bytes.length,
+            );
+          }
         } catch (err) {
           console.error(
             '[DetectionWS] Error handling incoming WebSocket message:',
@@ -617,7 +787,7 @@ class DetectionWebSocketService {
       ),
     );
 
-    if (idsToSubscribe.length === 0) return () => {};
+    if (idsToSubscribe.length === 0) return () => { }
 
     const newSubscribedIds: string[] = [];
 
@@ -917,6 +1087,9 @@ class DetectionWebSocketService {
       this.sendNatsCommand(`SUB ${defaultTopic} ${this.natsSid++}`);
       this.sendNatsCommand(`SUB person.> ${this.natsSid++}`);
       this.sendNatsCommand(`SUB detections.> ${this.natsSid++}`);
+      // Master publishes live AI detections on devices.*.detections.
+      // Subscribe to the hierarchy explicitly; SUB * only matches one token.
+      this.sendNatsCommand(`SUB devices.> ${this.natsSid++}`);
       this.sendNatsCommand(`SUB * ${this.natsSid++}`);
 
       for (const id of allIds) {
@@ -1001,8 +1174,8 @@ class DetectionWebSocketService {
       (action === 'detection' ||
         Boolean(msgObj.topic) ||
         Boolean(msgObj.data)) &&
-      msgObj.data &&
-      typeof msgObj.data === 'object'
+        msgObj.data &&
+        typeof msgObj.data === 'object'
         ? (msgObj.data as Record<string, unknown>)
         : msgObj;
 
@@ -1014,18 +1187,57 @@ class DetectionWebSocketService {
           : msgSubject || undefined;
 
     const raw = rawData as any;
+
+    const isFaceMessage =
+      String(raw.event_type || raw.event || raw.topic || msgObj.event_type || '')
+        .toLowerCase()
+        .includes('face') ||
+      String(raw.class_name || '').toLowerCase().includes('face') ||
+      (Array.isArray(raw.telemetry) &&
+        raw.telemetry.some((tel: any) =>
+          String(tel?.event_type || tel?.event || tel?.class_name || '')
+            .toLowerCase()
+            .includes('face'),
+        ));
+
+    if (isFaceMessage) {
+      console.log('[FACE BBOX][NATS]', {
+        topic: msgSubject,
+        event_type: raw.event_type || raw.event,
+        camera_id: raw.source?.camera?.camera_id || raw.camera_id || raw.cameraId,
+        frame_id: raw.frame_id || raw.frame?.id,
+        telemetry: raw.telemetry,
+      });
+    }
+
     let rawDetections: any[] = [];
     if (Array.isArray(raw.telemetry)) {
       raw.telemetry.forEach((tel: any) => {
-        if (Array.isArray(tel.detection)) {
-          tel.detection.forEach((det: any) => {
-            rawDetections.push({
-              ...det,
-              class_name: tel.class_name,
-              class_id: tel.class_id,
-            });
+        // Master/model payloads use telemetry[].detections. Older payloads
+        // used telemetry[].detection, so accept both.
+        const objects = Array.isArray(tel.detections)
+          ? tel.detections
+          : Array.isArray(tel.detection)
+            ? tel.detection
+            : tel.detection && typeof tel.detection === 'object'
+              ? [tel.detection]
+              : Array.isArray(tel.value?.detections)
+                ? tel.value.detections
+                : tel.value?.detection && typeof tel.value.detection === 'object'
+                  ? [tel.value.detection]
+                  : [];
+
+        objects.forEach((det: any) => {
+          if (!det || typeof det !== 'object') return;
+          rawDetections.push({
+            ...det,
+            class_name: det.class_name || tel.class_name,
+            class_id:
+              typeof det.class_id === 'number'
+                ? det.class_id
+                : tel.class_id,
           });
-        }
+        });
       });
     } else {
       rawDetections = Array.isArray(raw.detections)
@@ -1099,22 +1311,30 @@ class DetectionWebSocketService {
           width:
             typeof raw.width === 'number'
               ? raw.width
-              : typeof msgObj.width === 'number'
-                ? msgObj.width
-                : 1920,
+              : typeof raw.media?.width === 'number'
+                ? raw.media.width
+                : typeof msgObj.width === 'number'
+                  ? msgObj.width
+                  : 1920,
           height:
             typeof raw.height === 'number'
               ? raw.height
-              : typeof msgObj.height === 'number'
-                ? msgObj.height
-                : 1080,
+              : typeof raw.media?.height === 'number'
+                ? raw.media.height
+                : typeof msgObj.height === 'number'
+                  ? msgObj.height
+                  : 1080,
         };
       }
 
       const normalizedDetections: Detection[] = rawDetections.map(
         (det: any, idx: number) => {
           const bbox = parseBoundingBox(
-            det?.bbox || det?.box || det,
+            det?.bbox ||
+              det?.box ||
+              det?.value?.bbox ||
+              det?.value?.box ||
+              det,
             frame.width,
             frame.height,
           );
@@ -1122,10 +1342,10 @@ class DetectionWebSocketService {
             class_id: typeof det?.class_id === 'number' ? det.class_id : idx,
             class_name: String(
               det?.class_name ||
-                det?.label ||
-                det?.name ||
-                det?.category ||
-                'person',
+              det?.label ||
+              det?.name ||
+              det?.category ||
+              'person',
             ),
             confidence:
               typeof det?.confidence === 'number'
@@ -1140,15 +1360,17 @@ class DetectionWebSocketService {
 
       const resolvedCameraId = String(
         raw.source?.camera?.camera_id ||
-          raw.camera_id ||
-          raw.cameraId ||
-          raw.camera ||
-          msgObj.camera_id ||
-          msgObj.cameraId ||
-          (topic && topic.includes('.') && !topic.startsWith('person')
+        raw.camera_id ||
+        raw.cameraId ||
+        raw.camera ||
+        msgObj.camera_id ||
+        msgObj.cameraId ||
+        (topic && topic.startsWith('devices.')
+          ? topic.split('.')[1] || ''
+          : topic && topic.includes('.') && !topic.startsWith('person')
             ? topic.split('.')[0]
             : '') ||
-          '*',
+        '*',
       );
 
       const event: DetectionEvent = {
@@ -1157,6 +1379,20 @@ class DetectionWebSocketService {
         frame,
         detections: normalizedDetections,
       };
+
+      if (
+        normalizedDetections.some((det) =>
+          String(det.class_name).toLowerCase().includes('face'),
+        )
+      ) {
+        console.log('[FACE BBOX][PARSED]', {
+          camera_id: resolvedCameraId,
+          topic,
+          frame,
+          detections: normalizedDetections,
+        });
+      }
+
       this.processDetectionEvent(event);
     }
   }
@@ -1190,15 +1426,11 @@ class DetectionWebSocketService {
         this.cameraStates.set(key, state);
       }
 
-      // Frame ordering check
-      if (
-        typeof frame.id === 'number' &&
-        state.lastFrameId >= 0 &&
-        frame.id < state.lastFrameId
-      ) {
-        continue;
-      }
-
+      // Do not globally reject an older frame for a camera.
+      // Different AI models publish independently (person, vehicle, plate,
+      // face, fire, etc.), so their frame counters can arrive out of order.
+      // Rejecting by one shared camera frame counter can silently discard a
+      // valid license-plate event behind a newer person/vehicle event.
       deliveredKeys = deliveredKeys ?? [];
       deliveredKeys.push(key);
 
@@ -1225,6 +1457,24 @@ class DetectionWebSocketService {
     }
 
     if (deliveredKeys && deliveredKeys.length > 0) {
+      if (
+        event.detections.some((det) =>
+          String(det.class_name).toLowerCase().includes('face'),
+        )
+      ) {
+        console.log('[FACE BBOX][ROUTED]', {
+          camera_id,
+          normalized_id: normalizedId,
+          delivered_keys: deliveredKeys,
+          listener_count: deliveredKeys.reduce(
+            (count, key) => count + (this.listeners.get(key)?.size || 0),
+            0,
+          ),
+          frame: event.frame,
+          detections: event.detections,
+        });
+      }
+
       this.notifyCameraListeners(deliveredKeys, event);
     }
   }
@@ -1249,64 +1499,17 @@ class DetectionWebSocketService {
   }
 
   private notifyCameraListeners(keys: string[], event: DetectionEvent | null) {
+    // Live detection routing is intentionally strict. A bbox from camera A
+    // must never be delivered to camera B/C merely because their names,
+    // stream aliases, or normalized identifiers happen to resemble each other.
     const targetListeners = new Set<DetectionListener>();
 
     for (const key of keys) {
       const camListeners = this.listeners.get(key);
-      if (camListeners) {
-        for (const listener of camListeners) {
-          targetListeners.add(listener);
-        }
-      }
-    }
+      if (!camListeners) continue;
 
-    // 1. Wildcard listeners
-    const wildcardListeners = this.listeners.get('*');
-    if (wildcardListeners) {
-      for (const listener of wildcardListeners) {
+      for (const listener of camListeners) {
         targetListeners.add(listener);
-      }
-    }
-
-    // 2. Resilient fallback matching (e.g. 'Cam-1' matches active single camera player or 'cama' / 'stream1')
-    if (targetListeners.size === 0) {
-      const allUniqueListeners = new Set<DetectionListener>();
-      for (const set of this.listeners.values()) {
-        for (const l of set) {
-          allUniqueListeners.add(l);
-        }
-      }
-
-      // If only 1 camera player component is active in the application, forward directly
-      if (allUniqueListeners.size === 1) {
-        for (const l of allUniqueListeners) {
-          targetListeners.add(l);
-        }
-      } else {
-        // Multi-camera matching
-        for (const [registeredKey, camListeners] of this.listeners.entries()) {
-          const normReg = normalizeCameraIdentifier(registeredKey).replace(
-            /[^a-z0-9]/g,
-            '',
-          );
-          for (const k of keys) {
-            const normK = normalizeCameraIdentifier(k).replace(
-              /[^a-z0-9]/g,
-              '',
-            );
-            if (
-              normReg &&
-              normK &&
-              (normReg === normK ||
-                normReg.includes(normK) ||
-                normK.includes(normReg))
-            ) {
-              for (const listener of camListeners) {
-                targetListeners.add(listener);
-              }
-            }
-          }
-        }
       }
     }
 

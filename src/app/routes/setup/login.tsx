@@ -1,42 +1,44 @@
 /**
- * Login page — setup wizard STEP 6.
- * Sign in with the account created on the user registration step.
+ * Login page.
+ *
+ * Authentication is independent of the deprecated setup-status endpoint.
  */
 
-import { useNavigate } from 'react-router';
+import { useNavigate, Navigate } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { paths } from '@/config/paths';
 import { LoginForm } from '@/features/auth/components/login-form';
-import { useDeviceRoleStatus } from '@/features/devices/roles/api/get-role-status';
+import { useUser } from '@/lib/auth';
+
 import { SetupLayout } from '@/features/setup/components/setup-layout';
-import { SetupStepGuard } from '@/features/setup/components/setup-step-guard';
-import { readSetupState, readSetupProgress } from '@/features/setup/config';
+import { readSetupState } from '@/features/setup/config';
 
 const SetupLoginRoute = () => {
   const navigate = useNavigate();
-  const createdUser = readSetupState().user;
-  const { data: roleStatus } = useDeviceRoleStatus();
+  const user = useUser();
   const setupState = readSetupState();
-  const localRole = setupState.device?.deviceRole;
-  const isSlave = roleStatus?.role === 'slave' || localRole === 'slave';
-  const progress = readSetupProgress();
-  const isReturningUser = Object.keys(progress).length === 0;
+  const isAlreadyRegistered = Boolean(setupState.user?.userId);
 
-  const content = (
+  if (user.data) {
+    return <Navigate to={paths.app.home.getHref()} replace />;
+  }
+
+  return (
     <SetupLayout
-      currentStep={isSlave ? 6 : 7}
+      currentStep={7}
       title="Login"
-      hideStepper={isReturningUser}
+      hideStepper={false}
     >
       <p className="mb-6 text-sm text-slate-600">
-        {isReturningUser
-          ? 'Sign in to access your surveillance dashboard.'
+        {isAlreadyRegistered
+          ? 'This device is already registered. Please log in.'
           : 'Sign in with your email and password to continue.'}
       </p>
 
       <LoginForm
-        defaultEmail={createdUser?.email}
+        defaultEmail={undefined}
+        hideRegistrationLinks={isAlreadyRegistered}
         onSuccess={() => {
           const searchParams = new URLSearchParams(window.location.search);
           const rawRedirect = searchParams.get('redirectTo');
@@ -53,30 +55,18 @@ const SetupLoginRoute = () => {
         }}
       />
 
-      {!isReturningUser && (
+      {!isAlreadyRegistered && (
         <Button
           type="button"
           variant="outline"
           className="mt-4"
-          onClick={() =>
-            navigate(
-              isSlave
-                ? paths.setup.companyAddress.getHref()
-                : paths.setup.user.getHref(),
-            )
-          }
+          onClick={() => navigate(paths.setup.user.getHref())}
         >
           Back
         </Button>
       )}
     </SetupLayout>
   );
-
-  if (isReturningUser) {
-    return content;
-  }
-
-  return <SetupStepGuard step={7}>{content}</SetupStepGuard>;
 };
 
 export default SetupLoginRoute;

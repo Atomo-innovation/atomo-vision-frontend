@@ -7,8 +7,10 @@ export type RegisterSlaveInput = {
   name: string;
   ip: string;
   macId: string;
-  serialNo: string;
+  serialNo?: string | null;
   dnsName?: string;
+  masterSerialNo?: string;
+  masterIp?: string;
 };
 
 export type RegisterSlaveResult = {
@@ -19,13 +21,14 @@ export type RegisterSlaveResult = {
 export const registerSlave = async (
   data: RegisterSlaveInput,
 ): Promise<RegisterSlaveResult> => {
-  return api.post('/v1/devices/register-slave', {
+  return api.post('/devices/register-slave', {
     role: 'slave',
     name: data.name.trim(),
     ip: data.ip.trim(),
     mac_id: data.macId.trim(),
-    serial_no: data.serialNo.trim(),
+    serial_no: data.serialNo?.trim() || null,
     dns_name: data.dnsName?.trim() || null,
+    master_serial_no: data.masterSerialNo?.trim() || data.masterIp?.trim() || null,
   });
 };
 

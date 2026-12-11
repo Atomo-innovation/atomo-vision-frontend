@@ -14,7 +14,7 @@ type AssignDeviceRoleInput = {
 export const assignDeviceRole = (
   input: AssignDeviceRoleInput,
 ): Promise<any> => {
-  return api.post(`/v1/device-role/role`, input);
+  return api.post(`/device-role/role`, input);
 };
 
 export const useAssignDeviceRole = () => {

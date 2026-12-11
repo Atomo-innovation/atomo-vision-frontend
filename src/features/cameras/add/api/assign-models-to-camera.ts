@@ -1,7 +1,7 @@
 /**
  * Assign detection models to a camera after creation.
  *
- * Uses POST /v1/cameras/{camera_id}/model-assignments
+ * Uses POST /cameras/{camera_id}/model-assignments
  * Backend schema: { model_id: UUID, company_device_id: UUID }
  */
 
@@ -30,7 +30,7 @@ export const assignModelToCamera = async (
   companyDeviceId: string,
 ): Promise<CameraModelAssignmentResponse> => {
   return api.post<CameraModelAssignmentPayload, CameraModelAssignmentResponse>(
-    `/v1/cameras/${cameraId}/model-assignments`,
+    `/cameras/${cameraId}/model-assignments`,
     { model_id: modelId, company_device_id: companyDeviceId },
   );
 };

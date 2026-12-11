@@ -18,10 +18,22 @@ export type FieldWrapperPassThroughProps = Omit<
 
 export const FieldWrapper = (props: FieldWrapperProps) => {
   const { label, error, children } = props;
+  let formattedLabel: React.ReactNode = label;
+  if (label && label.includes('*')) {
+    const parts = label.split('*');
+    formattedLabel = (
+      <>
+        {parts[0]}
+        <span className="text-red-500">*</span>
+        {parts.slice(1).join('*')}
+      </>
+    );
+  }
+
   return (
     <div>
       <Label>
-        {label}
+        {formattedLabel}
         <div className="mt-1">{children}</div>
       </Label>
       <Error errorMessage={error?.message} />

@@ -49,16 +49,6 @@ export const UsersPage: React.FC = () => {
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [roleFilter, setRoleFilter] = useState('');
 
-  // Reset to page 1 on filter changes
-  useEffect(() => {
-    if (currentPage !== 1) {
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('page', '1');
-        return next;
-      });
-    }
-  }, [debouncedSearchQuery, roleFilter, currentPage, setSearchParams]);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -258,7 +248,16 @@ export const UsersPage: React.FC = () => {
               placeholder="Search users by name or email..."
               className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-1 focus:ring-emerald-500 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-[#182030]"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (currentPage !== 1) {
+                  setSearchParams((prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.set('page', '1');
+                    return next;
+                  });
+                }
+              }}
             />
           </div>
 
@@ -266,7 +265,16 @@ export const UsersPage: React.FC = () => {
             aria-label="Filter by role"
             className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-1 focus:ring-emerald-500 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100 dark:focus:bg-[#182030] sm:max-w-[200px]"
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              if (currentPage !== 1) {
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set('page', '1');
+                  return next;
+                });
+              }
+            }}
           >
             <option value="">All Roles</option>
             {(rolesQuery.data ?? []).map((role) => (

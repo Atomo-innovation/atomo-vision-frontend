@@ -7,7 +7,7 @@ import { type MutationConfig } from '@/lib/react-query';
 export const deleteCameraModelAssignment = async (
   assignmentId: string,
 ): Promise<void> => {
-  return api.delete(`/v1/model-assignments/${assignmentId}`);
+  return api.delete(`/model-assignments/${assignmentId}`);
 };
 
 type UseDeleteCameraModelAssignmentOptions = {
@@ -54,6 +54,9 @@ export const useDeleteCameraModelAssignment = ({
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ['camera-model-assignments', cameraId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['devices', 'desired-jobs'],
       });
     },
     ...config,

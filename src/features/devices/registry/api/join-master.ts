@@ -37,7 +37,7 @@ export const joinMaster = async (data: JoinMasterInput): Promise<any> => {
   const { masterIp, ...dto } = data;
 
   if (isLocalOrSameHost(masterIp)) {
-    return api.post('/v1/device-role/devices/join', {
+    return api.post('/device-role/devices/join', {
       ...dto,
       master_ip: masterIp,
     });
@@ -45,14 +45,14 @@ export const joinMaster = async (data: JoinMasterInput): Promise<any> => {
 
   try {
     const response = await axios.post(
-      `http://${masterIp}:8000/v1/device-role/devices/join`,
+      `http://${masterIp}:8000/device-role/devices/join`,
       dto,
       { timeout: 4000 },
     );
     return response.data;
   } catch {
     // If direct cross-origin call fails due to CORS or network, route through local node proxy
-    return api.post('/v1/device-role/devices/join', {
+    return api.post('/device-role/devices/join', {
       ...dto,
       master_ip: masterIp,
     });

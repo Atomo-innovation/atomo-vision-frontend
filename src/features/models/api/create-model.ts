@@ -8,7 +8,7 @@ import { DetectionModel, CreateDetectionModelDTO } from '../types';
 export const createModel = (
   data: CreateDetectionModelDTO,
 ): Promise<DetectionModel> => {
-  return api.post('/v1/models', data);
+  return api.post('/models', data);
 };
 
 type UseCreateModelOptions = {
