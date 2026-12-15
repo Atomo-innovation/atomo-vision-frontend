@@ -1,9 +1,8 @@
 import { History, LayoutDashboard } from 'lucide-react';
 import React, { useState } from 'react';
 
-import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
-
 import { PersonAnalyticsDashboard } from './person-analytics-dashboard';
+import { PersonDetectionHistory } from './person-detection-history';
 
 type PersonAnalyticsTab = 'overview' | 'history';
 
@@ -72,12 +71,7 @@ export const PersonAnalyticsPage: React.FC = () => {
           aria-label="Person detection history"
           className="min-h-0 min-w-0 flex-1 overflow-y-auto pr-1"
         >
-          <DetectionEventHistory
-            defaultEventType="person_detected"
-            lockEventType={true}
-            title="Person Analytical Events"
-            subtitle="Historical person detections and analytical events across cameras."
-          />
+          <PersonDetectionHistory />
         </section>
       )}
     </div>

@@ -1,12 +1,16 @@
-import { Check, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 
-import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 
 import type { DetectionEventDto } from '../api/detection-types';
-import { correctDetectionNumberPlate, useDetectionEvent } from '../api/get-detection-events';
+import {
+  correctDetectionNumberPlate,
+  useDetectionEvent,
+} from '../api/get-detection-events';
+
 import { DetectionEventMedia } from './detection-event-media';
 
 type DetectionEventDetailModalProps = {
@@ -64,6 +68,44 @@ export const DetectionEventDetailModal: React.FC<
   );
 };
 
+const HIDDEN_DETAIL_ATTRIBUTE_KEYS = new Set([
+  'confidence',
+  'bbox',
+  'tracking_id',
+  'tracking id',
+  'count',
+  'class_id',
+  'class_name',
+  'event',
+  'event_type',
+  'frame_id',
+  'object_key',
+  'model_name',
+]);
+
+const formatReadableLabel = (value?: string | null) => {
+  if (!value) return '—';
+  return value
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+};
+
+const getEventCount = (event?: DetectionEventDto | null): number | null => {
+  if (!event) return null;
+  if (typeof event.count === 'number' && Number.isFinite(event.count)) {
+    return event.count;
+  }
+  const attrCount = event.attributes?.count;
+  if (
+    attrCount !== undefined &&
+    attrCount !== null &&
+    Number.isFinite(Number(attrCount))
+  ) {
+    return Number(attrCount);
+  }
+  return null;
+};
+
 const DetailBody: React.FC<{
   eventId: string;
   event?: DetectionEventDto | null;
@@ -71,7 +113,29 @@ const DetailBody: React.FC<{
 }> = ({ eventId, event: initialEvent, onClose }) => {
   const detailQuery = useDetectionEvent({ eventId });
   const queryClient = useQueryClient();
-  const event = detailQuery.data ?? initialEvent;
+  const event = useMemo<DetectionEventDto | null | undefined>(() => {
+    if (!detailQuery.data) return initialEvent;
+    if (!initialEvent) return detailQuery.data;
+    const definedDetailEntries = Object.entries(detailQuery.data).filter(
+      ([, value]) => value !== null && value !== undefined && value !== '',
+    );
+    return {
+      ...initialEvent,
+      ...Object.fromEntries(definedDetailEntries),
+      branch_name: detailQuery.data.branch_name || initialEvent.branch_name,
+      device_name: detailQuery.data.device_name || initialEvent.device_name,
+      zone_name: detailQuery.data.zone_name || initialEvent.zone_name,
+      camera_name: detailQuery.data.camera_name || initialEvent.camera_name,
+      count:
+        typeof detailQuery.data.count === 'number'
+          ? detailQuery.data.count
+          : initialEvent.count,
+      bbox:
+        Array.isArray(detailQuery.data.bbox) && detailQuery.data.bbox.length >= 4
+          ? detailQuery.data.bbox
+          : initialEvent.bbox,
+    };
+  }, [detailQuery.data, initialEvent]);
   const [plateDraft, setPlateDraft] = useState('');
   const [isEditingPlate, setIsEditingPlate] = useState(false);
   const [plateError, setPlateError] = useState<string | null>(null);
@@ -83,25 +147,50 @@ const DetailBody: React.FC<{
   }, [event?.event_id, event?.object_identifier]);
 
   const plateMutation = useMutation({
-    mutationFn: (plateNumber: string) => correctDetectionNumberPlate(event?.object_id || '', plateNumber),
+    mutationFn: (plateNumber: string) =>
+      correctDetectionNumberPlate(event?.object_id || '', plateNumber),
     onSuccess: async (result) => {
       setPlateDraft(result.object_identifier);
       setIsEditingPlate(false);
       setPlateError(null);
-      queryClient.setQueryData(['detection-events', 'detail', String(eventId)], (current: DetectionEventDto | undefined) =>
-        current ? { ...current, object_identifier: result.object_identifier, searchable_text: result.searchable_text, attributes: result.attributes } : current,
+      queryClient.setQueryData(
+        ['detection-events', 'detail', String(eventId)],
+        (current: DetectionEventDto | undefined) =>
+          current
+            ? {
+                ...current,
+                object_identifier: result.object_identifier,
+                searchable_text: result.searchable_text,
+                attributes: result.attributes,
+              }
+            : current,
       );
-      await queryClient.invalidateQueries({ queryKey: ['detection-events', 'search'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['detection-events', 'search'],
+      });
     },
-    onError: (error) => setPlateError(error instanceof Error ? error.message : 'Could not save the number plate.'),
+    onError: (error) =>
+      setPlateError(
+        error instanceof Error
+          ? error.message
+          : 'Could not save the number plate.',
+      ),
   });
-  const objectValue = event?.object_identifier || ''; 
-  const isPlateEvent = Boolean(event && (
-    String(event.class_name || event.object_type || '').toLowerCase().includes('plate') ||
-    String(event.event_type || '').toLowerCase().includes('number_plate')
-  ));
-  const normalizePlate = (value: string) => value.toUpperCase().replace(/[\s-]/g, '');
-  const plateChanged = normalizePlate(plateDraft) !== normalizePlate(event?.object_identifier || '');
+  const objectValue = event?.object_identifier || '';
+  const isPlateEvent = Boolean(
+    event &&
+    (String(event.class_name || event.object_type || '')
+      .toLowerCase()
+      .includes('plate') ||
+      String(event.event_type || '')
+        .toLowerCase()
+        .includes('number_plate')),
+  );
+  const normalizePlate = (value: string) =>
+    value.toUpperCase().replace(/[\s-]/g, '');
+  const plateChanged =
+    normalizePlate(plateDraft) !==
+    normalizePlate(event?.object_identifier || '');
 
   return (
     <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#111724]">
@@ -110,7 +199,9 @@ const DetailBody: React.FC<{
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             Detection Event Details
           </h3>
-          <p className="mt-0.5 text-xs font-medium text-slate-500">Review or correct the detected object below.</p>
+          <p className="mt-0.5 text-xs font-medium text-slate-500">
+            Review or correct the detected object below.
+          </p>
         </div>
         <button
           type="button"
@@ -122,13 +213,17 @@ const DetailBody: React.FC<{
         </button>
       </header>
 
-      <div className="space-y-5 px-5 py-5">
+      <div className="space-y-5 p-5">
         {event ? (
           <>
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-slate-950">
               <DetectionEventMedia
                 eventId={eventId}
-                alt={event.object_identifier || event.class_name || 'Detection event'}
+                alt={
+                  event.object_identifier ||
+                  event.class_name ||
+                  'Detection event'
+                }
                 className="mx-auto max-h-[60vh] w-full object-contain"
                 loading="eager"
                 bbox={event.bbox}
@@ -140,33 +235,26 @@ const DetailBody: React.FC<{
                 label="Occurred at"
                 value={formatDateTime(event.occurred_at || event.created_at)}
               />
-              <DetailField
-                label="Branch"
-                value={event.branch_name || event.site_id || '—'}
-              />
-              <DetailField
-                label="Device"
-                value={event.device_name || event.company_device_id || '—'}
-              />
-              <DetailField
-                label="Camera"
-                value={event.camera_name || event.camera_id || '—'}
-              />
-              <DetailField
-                label="Zone"
-                value={event.zone_name || event.zone_id || '—'}
-              />
+              <DetailField label="Branch" value={event.branch_name || '—'} />
+              <DetailField label="Device" value={event.device_name || '—'} />
+              <DetailField label="Camera" value={event.camera_name || '—'} />
+              <DetailField label="Zone" value={event.zone_name || '—'} />
               <DetailField
                 label="Class"
-                value={event.class_name || event.object_type || '—'}
+                value={formatReadableLabel(
+                  event.class_name || event.object_type,
+                )}
               />
               <DetailField
                 label="Event type"
-                value={event.event_type || '—'}
+                value={formatReadableLabel(event.event_type)}
               />
               {isPlateEvent ? (
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-white/10 dark:bg-[#182030]/60">
-                  <label htmlFor="detection-number-plate" className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <label
+                    htmlFor="detection-number-plate"
+                    className="text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                  >
                     Object / Number Plate
                   </label>
                   {objectValue && !isEditingPlate ? (
@@ -189,7 +277,9 @@ const DetailBody: React.FC<{
                         id="detection-number-plate"
                         autoFocus
                         value={plateDraft}
-                        onChange={(e) => setPlateDraft(e.target.value.toUpperCase())}
+                        onChange={(e) =>
+                          setPlateDraft(e.target.value.toUpperCase())
+                        }
                         placeholder="No Recognition — enter number plate"
                         maxLength={32}
                         className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold uppercase text-slate-800 outline-none focus:border-[#1b55f5] focus:ring-1 focus:ring-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-100"
@@ -199,8 +289,14 @@ const DetailBody: React.FC<{
                           type="button"
                           size="sm"
                           className="h-9 gap-1.5"
-                          disabled={plateMutation.isPending || !plateDraft.trim() || !event?.object_id}
-                          onClick={() => plateMutation.mutate(plateDraft.trim())}
+                          disabled={
+                            plateMutation.isPending ||
+                            !plateDraft.trim() ||
+                            !event?.object_id
+                          }
+                          onClick={() =>
+                            plateMutation.mutate(plateDraft.trim())
+                          }
                         >
                           <Check className="size-3.5" />
                           {plateMutation.isPending ? 'Saving…' : 'Save'}
@@ -208,15 +304,45 @@ const DetailBody: React.FC<{
                       )}
                     </div>
                   )}
-                  {plateError && <p className="mt-2 text-xs text-red-600">{plateError}</p>}
+                  {plateError && (
+                    <p className="mt-2 text-xs text-red-600">{plateError}</p>
+                  )}
                 </div>
               ) : (
-                <DetailField label="Object" value={objectValue || '—'} />
+                objectValue && <DetailField label="Object" value={objectValue} />
+              )}
+              {getEventCount(event) !== null && (
+                <DetailField
+                  label="Count"
+                  value={String(getEventCount(event))}
+                />
               )}
               <DetailField
                 label="Confidence"
                 value={formatConfidence(event.confidence)}
               />
+              {(() => {
+                if (!event.attributes) return null;
+                const readableAttrs = Object.entries(event.attributes).filter(
+                  ([key, val]) =>
+                    !HIDDEN_DETAIL_ATTRIBUTE_KEYS.has(key.toLowerCase()) &&
+                    val !== null &&
+                    val !== undefined &&
+                    typeof val !== 'object' &&
+                    String(val).trim() !== '',
+                );
+                if (readableAttrs.length === 0) return null;
+                return (
+                  <DetailField
+                    label="Details"
+                    value={readableAttrs
+                      .map(
+                        ([k, val]) => `${k.replace(/_/g, ' ')}: ${String(val)}`,
+                      )
+                      .join(' · ')}
+                  />
+                );
+              })()}
             </dl>
           </>
         ) : detailQuery.isPending ? (
@@ -224,7 +350,12 @@ const DetailBody: React.FC<{
             <Skeleton width="100%" height={300} borderRadius={12} />
             <div className="grid grid-cols-2 gap-3">
               {Array.from({ length: 6 }).map((_, index) => (
-                <Skeleton key={index} width="100%" height={58} borderRadius={12} />
+                <Skeleton
+                  key={index}
+                  width="100%"
+                  height={58}
+                  borderRadius={12}
+                />
               ))}
             </div>
           </div>

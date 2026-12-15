@@ -104,9 +104,12 @@ export interface DetectionEventListDto {
 export interface DetectionEventFilters {
   search?: string;
   camera_id?: string;
+  zone_id?: string;
+  class_name?: string;
   model_id?: string;
   company_device_id?: string;
   event_type?: DetectionEventType | '';
+  min_confidence?: number;
   created_from?: string;
   created_to?: string;
   page?: number;

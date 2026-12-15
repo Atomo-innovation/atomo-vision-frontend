@@ -300,11 +300,73 @@ describe('PersonAnalyticsDashboard', () => {
     ).toBe(true);
   });
 
-  it('shows Person Analytical Events in History tab of PersonAnalyticsPage', async () => {
+  it('shows Person Analytical Events with count column and readable modal names in History tab', async () => {
     const requestedUrls: string[] = [];
     setupActivePersonAnalyticsHandlers({
       onDetectionEventsRequest: (url) => requestedUrls.push(url),
     });
+
+    server.use(
+      http.get('*/detection-events/search', ({ request }) => {
+        requestedUrls.push(request.url);
+        return HttpResponse.json({
+          items: [
+            {
+              event_id: 'evt-person-history-1',
+              frame_id: 404,
+              occurred_at: '2026-12-15T10:15:00Z',
+              branch_name: 'HQ Branch',
+              device_name: 'Edge-Box-01',
+              camera_id: 'cam-lobby-1',
+              camera_name: 'Lobby-Cam-01',
+              camera_status: 'online',
+              class_name: 'person',
+              event_type: 'person_count_detected',
+              zone_id: 'zone-lobby',
+              zone_name: 'Main Lobby',
+              count: 3,
+              confidence: 0.92,
+              bbox: [120, 210, 240, 560],
+            },
+          ],
+          page_number: 1,
+          page_size: 10,
+          total: 1,
+        });
+      }),
+      http.get('*/detection-events/:eventId', () =>
+        HttpResponse.json({
+          event_id: 'evt-person-history-1',
+          site_id: 'site-uuid-999',
+          company_device_id: 'dev-uuid-999',
+          camera_id: 'cam-lobby-1',
+          camera_name: 'Lobby-Cam-01',
+          zone_id: 'zone-uuid-999',
+          tracking_id: 'raw-frame-path/frame_404.jpg',
+          telemetry: [
+            {
+              telemetry_id: 'tel-1',
+              class_name: 'person',
+              event_type: 'person_count_detected',
+              objects: [
+                {
+                  object_id: 'obj-1',
+                  object_type: 'person',
+                  attributes: {
+                    confidence: 0.92,
+                    count: 3,
+                    bbox: [120, 210, 240, 560],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+      http.get('*/detection-events/:eventId/media', () =>
+        HttpResponse.json([]),
+      ),
+    );
 
     renderWithProviders(<PersonAnalyticsPage />);
 
@@ -315,11 +377,56 @@ describe('PersonAnalyticsDashboard', () => {
     expect(
       await screen.findByText('Person Analytical Events'),
     ).toBeInTheDocument();
+
     await waitFor(() => {
       expect(
-        requestedUrls.some((url) => url.includes('event_type=person_detected')),
+        requestedUrls.some(
+          (url) =>
+            url.includes('/detection-events/search') &&
+            url.includes('class_name=person') &&
+            url.includes('camera_id=cam-lobby-1'),
+        ),
       ).toBe(true);
     });
+
+    expect(
+      await screen.findByRole('columnheader', { name: 'Count' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Track ID' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Human Details' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Confidence' }),
+    ).not.toBeInTheDocument();
+
+    const countBadge = screen.getByText('3 people');
+    expect(countBadge).toBeInTheDocument();
+    expect(screen.getByText('HQ Branch')).toBeInTheDocument();
+    expect(screen.getByText('Edge-Box-01')).toBeInTheDocument();
+    expect(screen.getAllByText('Main Lobby').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Lobby-Cam-01').length).toBeGreaterThanOrEqual(
+      2,
+    );
+
+    // Clicking row opens detail modal and preserves readable names over raw IDs.
+    fireEvent.click(countBadge);
+
+    expect(
+      await screen.findByText('Detection Event Details'),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText('Main Lobby').length).toBeGreaterThanOrEqual(
+        3,
+      );
+    });
+    expect(screen.queryByText('zone-uuid-999')).not.toBeInTheDocument();
+    expect(screen.queryByText('dev-uuid-999')).not.toBeInTheDocument();
+    expect(screen.queryByText('site-uuid-999')).not.toBeInTheDocument();
+    expect(screen.getAllByText('HQ Branch').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Edge-Box-01').length).toBeGreaterThanOrEqual(2);
   });
 
   it('updates zone occupancy config from the dialog', async () => {
