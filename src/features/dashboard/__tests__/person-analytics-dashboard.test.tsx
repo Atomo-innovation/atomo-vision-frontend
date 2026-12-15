@@ -11,9 +11,31 @@ import { server } from '@/testing/mocks/server';
 
 import { MainDashboard } from '../components/main-dashboard';
 import { PersonAnalyticsDashboard } from '../components/person-analytics-dashboard';
+import { PersonAnalyticsPage } from '../components/person-analytics-page';
 
 vi.mock('../components/dashboard-camera-map', () => ({
   DashboardCameraMap: () => <div data-testid="mock-camera-map" />,
+}));
+
+vi.mock('@/features/cameras/live/components/stream-player', () => ({
+  StreamPlayer: ({
+    camera,
+    showAiOverlay,
+    allowedClasses,
+  }: {
+    camera: { id: string; name: string };
+    showAiOverlay?: boolean;
+    allowedClasses?: string[];
+  }) => (
+    <div
+      data-testid="mock-stream-player"
+      data-camera-id={camera.id}
+      data-ai-overlay={String(Boolean(showAiOverlay))}
+      data-allowed-classes={(allowedClasses ?? []).join(',')}
+    >
+      {camera.name}
+    </div>
+  ),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -44,8 +66,39 @@ const renderWithProviders = (ui: React.ReactElement) => {
 
 const setupActivePersonAnalyticsHandlers = (options?: {
   onUpsert?: (body: unknown) => void;
+  onDetectionEventsRequest?: (url: string) => void;
 }) => {
   server.use(
+    http.get('*/cameras', () =>
+      HttpResponse.json([
+        {
+          camera_id: 'cam-lobby-1',
+          camera_name: 'Lobby-Cam-01',
+          camera_status: 'online',
+          zone_id: 'zone-lobby',
+          zone_name: 'Main Lobby',
+          rtsp_url: 'rtsp://127.0.0.1:8554/lobby',
+        },
+      ]),
+    ),
+    http.get('*/detection-events', ({ request }) => {
+      options?.onDetectionEventsRequest?.(request.url);
+      return HttpResponse.json({
+        items: [],
+        page: 1,
+        page_size: 10,
+        total: 0,
+      });
+    }),
+    http.get('*/detection-events/search', ({ request }) => {
+      options?.onDetectionEventsRequest?.(request.url);
+      return HttpResponse.json({
+        items: [],
+        page_number: 1,
+        page_size: 10,
+        total: 0,
+      });
+    }),
     http.get('*/person-analytics/filters', () =>
       HttpResponse.json({
         is_person_model_configured: true,
@@ -236,6 +289,36 @@ describe('PersonAnalyticsDashboard', () => {
     expect(screen.getAllByText('Filling').length).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText('Total hits: 32')).toBeInTheDocument();
     expect(screen.getByText('Peak cell: 6')).toBeInTheDocument();
+
+    const players = await screen.findAllByTestId('mock-stream-player');
+    expect(
+      players.some(
+        (el) =>
+          el.getAttribute('data-ai-overlay') === 'true' &&
+          el.getAttribute('data-allowed-classes') === 'person',
+      ),
+    ).toBe(true);
+  });
+
+  it('shows Person Analytical Events in History tab of PersonAnalyticsPage', async () => {
+    const requestedUrls: string[] = [];
+    setupActivePersonAnalyticsHandlers({
+      onDetectionEventsRequest: (url) => requestedUrls.push(url),
+    });
+
+    renderWithProviders(<PersonAnalyticsPage />);
+
+    const historyTab = screen.getByRole('tab', { name: 'History' });
+    fireEvent.click(historyTab);
+
+    expect(
+      await screen.findByText('Person Analytical Events'),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        requestedUrls.some((url) => url.includes('event_type=person_detected')),
+      ).toBe(true);
+    });
   });
 
   it('updates zone occupancy config from the dialog', async () => {

@@ -17,6 +17,7 @@ import { Link } from 'react-router';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
+import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 
 import {
   usePersonAnalyticsFilters,
@@ -36,6 +37,7 @@ import type {
 
 import { PersonCameraHeatmap } from './person-camera-heatmap';
 import { PersonFootfallChart } from './person-footfall-chart';
+import { PersonLiveSurveillance } from './person-live-surveillance';
 import {
   ZoneOccupancyConfigDialog,
   type ZoneConfigTarget,
@@ -143,6 +145,8 @@ export const PersonAnalyticsDashboard: React.FC = () => {
   const [cameraId, setCameraId] = useState('');
   const [interval, setInterval] = useState<FootfallInterval | ''>('');
   const [heatmapCameraIdState, setHeatmapCameraIdState] = useState('');
+  const [surveillanceCameraIdState, setSurveillanceCameraIdState] =
+    useState('');
   const [configTarget, setConfigTarget] = useState<ZoneConfigTarget | null>(
     null,
   );
@@ -161,6 +165,16 @@ export const PersonAnalyticsDashboard: React.FC = () => {
     filters?.is_person_model_configured && allCameras.length > 0,
   );
 
+  const adoptedCamerasQuery = useAdoptedCameras({
+    queryConfig: { enabled: isConfigured },
+  });
+  const personAdoptedCameras = useMemo(() => {
+    const allowedIds = new Set(filteredCameras.map((cam) => cam.camera_id));
+    return (adoptedCamerasQuery.data ?? []).filter((cam) =>
+      allowedIds.has(cam.id),
+    );
+  }, [adoptedCamerasQuery.data, filteredCameras]);
+
   const fromIso = useMemo(() => toIsoOrUndefined(customFrom), [customFrom]);
   const toIso = useMemo(() => toIsoOrUndefined(customTo), [customTo]);
   const customReady = timeRange !== 'custom' || Boolean(fromIso && toIso);
@@ -175,6 +189,23 @@ export const PersonAnalyticsDashboard: React.FC = () => {
     }
     return filteredCameras[0]?.camera_id ?? '';
   }, [cameraId, heatmapCameraIdState, filteredCameras]);
+
+  const surveillanceCameraId = useMemo(() => {
+    if (cameraId) return cameraId;
+    if (
+      surveillanceCameraIdState &&
+      personAdoptedCameras.some((cam) => cam.id === surveillanceCameraIdState)
+    ) {
+      return surveillanceCameraIdState;
+    }
+    return personAdoptedCameras[0]?.id ?? '';
+  }, [cameraId, surveillanceCameraIdState, personAdoptedCameras]);
+
+  const heatmapAdoptedCamera = useMemo(
+    () =>
+      personAdoptedCameras.find((cam) => cam.id === heatmapCameraId) ?? null,
+    [personAdoptedCameras, heatmapCameraId],
+  );
 
   const liveQuery = usePersonLiveOccupancy(
     {
@@ -711,6 +742,30 @@ export const PersonAnalyticsDashboard: React.FC = () => {
         </section>
       </div>
 
+      {/* Live Person Surveillance (BBoxes) + Live Crowd Density Heatmap */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <PersonLiveSurveillance
+            cameras={personAdoptedCameras}
+            selectedCameraId={surveillanceCameraId}
+            onCameraChange={setSurveillanceCameraIdState}
+            liveCameras={liveData?.cameras}
+          />
+        </div>
+        <div className="lg:col-span-6">
+          {heatmapCameraId ? (
+            <PersonCameraHeatmap
+              cameras={filteredCameras}
+              selectedCameraId={heatmapCameraId}
+              onCameraChange={setHeatmapCameraIdState}
+              selectedAdoptedCamera={heatmapAdoptedCamera}
+              heatmap={cameraHeatmapQuery.data}
+              isLoading={cameraHeatmapQuery.isPending}
+            />
+          ) : null}
+        </div>
+      </div>
+
       {/* Footfall Timeseries + Zone Density Breakdown */}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
         <div className="xl:col-span-8">
@@ -803,17 +858,6 @@ export const PersonAnalyticsDashboard: React.FC = () => {
           )}
         </div>
       </div>
-
-      {/* Spatial Camera Heatmap */}
-      {heatmapCameraId ? (
-        <PersonCameraHeatmap
-          cameras={filteredCameras}
-          selectedCameraId={heatmapCameraId}
-          onCameraChange={setHeatmapCameraIdState}
-          heatmap={cameraHeatmapQuery.data}
-          isLoading={cameraHeatmapQuery.isPending}
-        />
-      ) : null}
 
       <ZoneOccupancyConfigDialog
         target={configTarget}

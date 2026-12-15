@@ -74,6 +74,7 @@ type StreamPlayerProps = {
   showTelemetryHUD?: boolean;
   showTopHud?: boolean;
   showAiOverlay?: boolean;
+  allowedClasses?: string[];
   enablePTZ?: boolean;
   isSubStream?: boolean;
   aspectRatio?: 'fill' | 'video' | 'auto' | string;
@@ -139,6 +140,7 @@ export const StreamPlayer = React.memo(
         showTelemetryHUD,
         showTopHud = true,
         showAiOverlay = true,
+        allowedClasses,
         enablePTZ = true,
         isSubStream = false,
         aspectRatio,
@@ -992,6 +994,7 @@ export const StreamPlayer = React.memo(
                   enabled={isNpuOverlayActive}
                   objectFit="contain"
                   minConfidence={confidenceThreshold}
+                  allowedClasses={allowedClasses}
                   onDetectionsChange={handleDetectionsChange}
                   videoRef={videoRef}
                 />

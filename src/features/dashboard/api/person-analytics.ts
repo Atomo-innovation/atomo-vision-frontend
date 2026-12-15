@@ -180,6 +180,8 @@ export const getPersonCameraHeatmapQueryOptions = (params: {
     queryKey: ['person-analytics', 'camera-heatmap', params],
     queryFn: () => getPersonCameraHeatmap(params),
     enabled: Boolean(params.cameraId),
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
   });
 
 export const usePersonCameraHeatmap = (

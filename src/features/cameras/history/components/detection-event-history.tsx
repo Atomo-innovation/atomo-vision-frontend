@@ -45,6 +45,14 @@ const SORT_FIELDS: Array<{ label: string; value: string }> = [
 export interface DetectionEventHistoryProps {
   /** Optional camera filter fixed by the parent page */
   defaultCameraId?: string;
+  /** Optional event type filter pre-applied by the parent page */
+  defaultEventType?: string;
+  /** When true, locks the event type filter to defaultEventType */
+  lockEventType?: boolean;
+  /** Optional custom title */
+  title?: string;
+  /** Optional custom subtitle */
+  subtitle?: string;
 }
 
 const selectClass =
@@ -93,9 +101,13 @@ const getObjectValue = (event: DetectionEventDto) => {
 
 export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   defaultCameraId = '',
+  defaultEventType = '',
+  lockEventType = false,
+  title = 'Detection Events',
+  subtitle = 'Historical AI detections across all cameras.',
 }) => {
   const [cameraId, setCameraId] = useState(defaultCameraId);
-  const [eventType, setEventType] = useState('');
+  const [eventType, setEventType] = useState(defaultEventType);
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [createdFrom, setCreatedFrom] = useState('');
@@ -108,6 +120,10 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
   useEffect(() => {
     setCameraId(defaultCameraId);
   }, [defaultCameraId]);
+
+  useEffect(() => {
+    setEventType(defaultEventType);
+  }, [defaultEventType]);
 
   useEffect(() => {
     setPage(1);
@@ -172,10 +188,10 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
           <div>
             <h2 className="flex items-center gap-2 font-heading text-base font-bold tracking-tight text-slate-900 dark:text-slate-100">
               <Filter className="size-4 text-[#1b55f5]" aria-hidden="true" />
-              Detection Events
+              {title}
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-              Historical AI detections across all cameras.
+              {subtitle}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -239,22 +255,24 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
             />
           </label>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Type
-            </span>
-            <select
-              value={eventType}
-              onChange={(e) => setEventType(e.target.value)}
-              className={`${selectClass} w-44`}
-            >
-              {EVENT_TYPES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!lockEventType ? (
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Type
+              </span>
+              <select
+                value={eventType}
+                onChange={(e) => setEventType(e.target.value)}
+                className={`${selectClass} w-44`}
+              >
+                {EVENT_TYPES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
 
           <label className="flex flex-col gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">

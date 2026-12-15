@@ -37,6 +37,7 @@ type CameraUICardProps = {
   onDelete: (camera: AdoptedCamera) => void;
   onSelectEvent?: (event: CameraLiveEvent) => void;
   density?: 'comfortable' | 'compact';
+  allowedClasses?: string[];
 };
 
 export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
@@ -48,6 +49,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
     onDelete,
     onSelectEvent,
     density = 'comfortable',
+    allowedClasses,
   }) => {
     const { addNotification } = useNotifications();
     const eventsQuery = useCameraEvents({ cameraId: camera.id });
@@ -195,6 +197,7 @@ export const CameraUICard: React.FC<CameraUICardProps> = React.memo(
             showTopHud={false}
             showTelemetryHUD={false}
             showAiOverlay={true}
+            allowedClasses={allowedClasses}
             enablePTZ={false}
             autoPlay={true}
             muted={isAudioMuted}

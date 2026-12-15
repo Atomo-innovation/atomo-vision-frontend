@@ -19,6 +19,8 @@ export interface DetectionOverlayProps {
   enabled?: boolean;
   objectFit?: ObjectFitMode;
   minConfidence?: number;
+  /** Optional class allow-list (case-insensitive, e.g. ['person']) */
+  allowedClasses?: string[];
   showLabels?: boolean;
   /** Optional callback reporting live target counts for parent HUDs */
   onDetectionsChange?: (count: number, topClasses: string[]) => void;
@@ -284,6 +286,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     enabled = true,
     objectFit = 'cover',
     minConfidence = 0.25,
+    allowedClasses,
     showLabels = true,
     onDetectionsChange,
     videoRef,
@@ -327,6 +330,15 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     const lastReportedCountRef = useRef(-1);
     const onDetectionsChangeRef = useRef(onDetectionsChange);
     onDetectionsChangeRef.current = onDetectionsChange;
+    const allowedClassesSet = useMemo(
+      () =>
+        allowedClasses && allowedClasses.length > 0
+          ? new Set(allowedClasses.map((cls) => cls.trim().toLowerCase()))
+          : null,
+      [allowedClasses],
+    );
+    const allowedClassesRef = useRef(allowedClassesSet);
+    allowedClassesRef.current = allowedClassesSet;
 
     /**
      * Non-destructive multi-target updater:
@@ -880,6 +892,19 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             });
           }
 
+          const rawDetections = renderEvent.detections || [];
+          const allowedSet = allowedClassesRef.current;
+          const filteredDetections = allowedSet
+            ? rawDetections.filter((det) =>
+                allowedSet.has(String(det.class_name).trim().toLowerCase()),
+              )
+            : rawDetections;
+
+          renderEvent = {
+            ...renderEvent,
+            detections: filteredDetections,
+          };
+
           latestEventRef.current = renderEvent;
 
           const nowMs = Date.now();
@@ -890,7 +915,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             ['number_plate', 'license_plate', 'plate'].includes(
               className.toLowerCase().replace(/[-\\s]+/g, '_'),
             );
-          const incoming = renderEvent.detections || [];
+          const incoming = filteredDetections;
           const hasPlateFrame = incoming.some((det) => isPlate(det.class_name));
 
           // Plate boxes are frame-only, not tracked: each new plate frame
@@ -997,6 +1022,10 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           ? renderEvent.detections
               .filter(
                 (det) =>
+                  (!allowedClassesSet ||
+                    allowedClassesSet.has(
+                      String(det.class_name).trim().toLowerCase(),
+                    )) &&
                   Number.isFinite(det.bbox.x1) &&
                   Number.isFinite(det.bbox.y1) &&
                   Number.isFinite(det.bbox.x2) &&
