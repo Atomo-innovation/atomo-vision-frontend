@@ -90,6 +90,14 @@ const setupActivePersonAnalyticsHandlers = (options?: {
         total: 0,
       });
     }),
+    http.get('*/alert-rules', () =>
+      HttpResponse.json({
+        items: [],
+        page: 1,
+        page_size: 50,
+        total: 0,
+      }),
+    ),
     http.get('*/detection-events/search', ({ request }) => {
       options?.onDetectionEventsRequest?.(request.url);
       return HttpResponse.json({
@@ -307,6 +315,14 @@ describe('PersonAnalyticsDashboard', () => {
     });
 
     server.use(
+      http.get('*/alert-rules', () =>
+        HttpResponse.json({
+          items: [],
+          page: 1,
+          page_size: 50,
+          total: 0,
+        }),
+      ),
       http.get('*/detection-events/search', ({ request }) => {
         requestedUrls.push(request.url);
         return HttpResponse.json({
@@ -577,5 +593,62 @@ describe('PersonAnalyticsDashboard', () => {
     expect(screen.getByLabelText('Surveillance camera')).toHaveValue(
       'cam-gate-2',
     );
+  });
+
+  it('shows count, watchlist, and alert rule badges without tracking_id in Recent Person Events', async () => {
+    setupActivePersonAnalyticsHandlers();
+    server.use(
+      http.get('*/detection-events/search', () =>
+        HttpResponse.json({
+          items: [
+            {
+              event_id: 'evt-recent-1',
+              occurred_at: '2026-12-15T12:15:00Z',
+              branch_name: 'HQ Branch',
+              camera_id: 'cam-lobby-1',
+              camera_name: 'Lobby-Cam-01',
+              zone_name: 'Main Lobby',
+              class_name: 'person',
+              event_type: 'person_count_detected',
+              tracking_id: '41147059-raw-frame-path/frame_0001.jpg',
+              count: 5,
+              attributes: {
+                watchlist_name: 'VIP Guests',
+              },
+            },
+          ],
+          page_number: 1,
+          page_size: 4,
+          total: 1,
+        }),
+      ),
+      http.get('*/alert-rules', () =>
+        HttpResponse.json({
+          items: [
+            {
+              alert_rule_id: 'rule-1',
+              name: 'Lobby Crowding',
+              event_type: 'person_count_detected',
+              enabled: true,
+              conditions: {
+                all: [{ field: 'count', operator: '>', value: '3' }],
+              },
+            },
+          ],
+          page: 1,
+          page_size: 50,
+          total: 1,
+        }),
+      ),
+    );
+
+    renderWithProviders(<PersonAnalyticsDashboard />);
+
+    expect(await screen.findByText('5 people')).toBeInTheDocument();
+    expect(screen.getByText('Watchlist: VIP Guests')).toBeInTheDocument();
+    expect(screen.getByText('Alert: Lobby Crowding')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/41147059-raw-frame-path/i),
+    ).not.toBeInTheDocument();
   });
 });

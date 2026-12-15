@@ -62,6 +62,8 @@ export interface DetectionEventDto {
   branch_name?: string | null;
   device_name?: string | null;
   media_url?: string | null;
+  media_width?: number | null;
+  media_height?: number | null;
   latitude?: number | null;
   longitude?: number | null;
   event_type?: string;

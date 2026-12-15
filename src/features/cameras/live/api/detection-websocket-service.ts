@@ -48,6 +48,118 @@ export function normalizeCameraIdentifier(id: string): string {
   return lastSegment.replace(/[^a-z0-9_-]/g, '_');
 }
 
+const toPositiveDimension = (value: unknown): number | undefined => {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+  }
+  return undefined;
+};
+
+const parseResolutionString = (
+  value: unknown,
+): { width: number; height: number } | null => {
+  if (typeof value !== 'string') return null;
+  const match = value
+    .trim()
+    .match(/^(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)$/);
+  if (!match) return null;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+  return { width, height };
+};
+
+const pickDimensionPair = (
+  candidates: Array<{ w: unknown; h: unknown }>,
+): { width: number; height: number } | null => {
+  for (const { w, h } of candidates) {
+    const width = toPositiveDimension(w);
+    const height = toPositiveDimension(h);
+    if (width !== undefined && height !== undefined) {
+      return { width, height };
+    }
+  }
+  return null;
+};
+
+const resolveFrameDimensions = (
+  raw: Record<string, any>,
+  msgObj: Record<string, unknown>,
+): { width: number; height: number; hasExplicitDimensions: boolean } => {
+  const rawFrame =
+    raw.frame && typeof raw.frame === 'object'
+      ? (raw.frame as Record<string, unknown>)
+      : undefined;
+  const telemetryList = Array.isArray(raw.telemetry)
+    ? (raw.telemetry as Array<Record<string, any>>)
+    : [];
+
+  // Prefer explicit media_width / media_height (the exact inference/snapshot frame space),
+  // then frame/media width & height, then resolution strings.
+  const mediaPair = pickDimensionPair([
+    { w: raw.media_width, h: raw.media_height },
+    { w: rawFrame?.media_width, h: rawFrame?.media_height },
+    { w: raw.media?.media_width, h: raw.media?.media_height },
+    { w: raw.source?.media?.media_width, h: raw.source?.media?.media_height },
+    { w: raw.source?.frame?.media_width, h: raw.source?.frame?.media_height },
+    { w: msgObj.media_width, h: msgObj.media_height },
+    ...telemetryList.map((tel) => ({
+      w: tel?.media_width,
+      h: tel?.media_height,
+    })),
+  ]);
+  if (mediaPair) {
+    return { ...mediaPair, hasExplicitDimensions: true };
+  }
+
+  const framePair = pickDimensionPair([
+    { w: rawFrame?.width, h: rawFrame?.height },
+    { w: raw.source?.frame?.width, h: raw.source?.frame?.height },
+    { w: raw.media?.width, h: raw.media?.height },
+    { w: raw.source?.media?.width, h: raw.source?.media?.height },
+    { w: raw.frame_width, h: raw.frame_height },
+    { w: raw.width, h: raw.height },
+    { w: msgObj.frame_width, h: msgObj.frame_height },
+    { w: msgObj.width, h: msgObj.height },
+    ...telemetryList.flatMap((tel) => [
+      { w: tel?.frame?.width, h: tel?.frame?.height },
+      { w: tel?.frame_width, h: tel?.frame_height },
+      { w: tel?.width, h: tel?.height },
+    ]),
+  ]);
+  if (framePair) {
+    return { ...framePair, hasExplicitDimensions: true };
+  }
+
+  const resStrings = [
+    raw.media_resolution,
+    raw.resolution,
+    rawFrame?.resolution,
+    raw.media?.resolution,
+    raw.source?.media?.resolution,
+    msgObj.resolution,
+  ];
+  for (const res of resStrings) {
+    const parsed = parseResolutionString(res);
+    if (parsed) {
+      return { ...parsed, hasExplicitDimensions: true };
+    }
+  }
+
+  return { width: 1920, height: 1080, hasExplicitDimensions: false };
+};
+
 /**
  * Safely parses and normalizes raw bounding box inputs:
  * 1. Array tuple format [x1, y1, x2, y2] (e.g. [997, 137, 1336, 507] or [0.5, 0.1, 0.7, 0.5])
@@ -256,9 +368,7 @@ class DetectionWebSocketService {
       return;
     }
 
-    const combined = new Uint8Array(
-      this.natsBuffer.length + chunk.length,
-    );
+    const combined = new Uint8Array(this.natsBuffer.length + chunk.length);
 
     combined.set(this.natsBuffer, 0);
     combined.set(chunk, this.natsBuffer.length);
@@ -293,13 +403,9 @@ class DetectionWebSocketService {
         return;
       }
 
-      const line = decoder
-        .decode(this.natsBuffer.slice(0, lineEnd))
-        .trim();
+      const line = decoder.decode(this.natsBuffer.slice(0, lineEnd)).trim();
 
-      this.natsBuffer = this.natsBuffer.slice(
-        lineEnd + newlineLength,
-      );
+      this.natsBuffer = this.natsBuffer.slice(lineEnd + newlineLength);
 
       if (!line) {
         continue;
@@ -310,15 +416,15 @@ class DetectionWebSocketService {
 
         this.sendNatsCommand(
           'CONNECT ' +
-          JSON.stringify({
-            verbose: false,
-            pedantic: false,
-            tls_required: false,
-            name: 'atomo-vision-frontend',
-            lang: 'typescript',
-            version: '1.0.0',
-            protocol: 1,
-          }),
+            JSON.stringify({
+              verbose: false,
+              pedantic: false,
+              tls_required: false,
+              name: 'atomo-vision-frontend',
+              lang: 'typescript',
+              version: '1.0.0',
+              protocol: 1,
+            }),
         );
 
         this.isNatsHandshakeComplete = true;
@@ -334,10 +440,7 @@ class DetectionWebSocketService {
 
       if (line.startsWith('+OK') || line.startsWith('-ERR')) {
         if (line.startsWith('-ERR')) {
-          console.warn(
-            '[DetectionWS] NATS Server reported:',
-            line,
-          );
+          console.warn('[DetectionWS] NATS Server reported:', line);
         }
 
         continue;
@@ -347,49 +450,33 @@ class DetectionWebSocketService {
         const parts = line.split(/\s+/);
         const subject = parts[1] || 'person.detection';
 
-        const byteCount = Number.parseInt(
-          parts[parts.length - 1],
-          10,
-        );
+        const byteCount = Number.parseInt(parts[parts.length - 1], 10);
 
         if (!Number.isFinite(byteCount) || byteCount < 0) {
-          console.warn(
-            '[DetectionWS] Invalid NATS MSG header:',
-            line,
-          );
+          console.warn('[DetectionWS] Invalid NATS MSG header:', line);
           continue;
         }
 
         if (this.natsBuffer.length < byteCount + 2) {
-          const headerBytes = new TextEncoder().encode(
-            `${line}\r\n`,
-          );
+          const headerBytes = new TextEncoder().encode(`${line}\r\n`);
 
           const restored = new Uint8Array(
             headerBytes.length + this.natsBuffer.length,
           );
 
           restored.set(headerBytes, 0);
-          restored.set(
-            this.natsBuffer,
-            headerBytes.length,
-          );
+          restored.set(this.natsBuffer, headerBytes.length);
 
           this.natsBuffer = restored;
 
           return;
         }
 
-        const payloadBytes = this.natsBuffer.slice(
-          0,
-          byteCount,
-        );
+        const payloadBytes = this.natsBuffer.slice(0, byteCount);
 
         const payload = decoder.decode(payloadBytes);
 
-        this.natsBuffer = this.natsBuffer.slice(
-          byteCount,
-        );
+        this.natsBuffer = this.natsBuffer.slice(byteCount);
 
         if (
           this.natsBuffer.length >= 2 &&
@@ -397,20 +484,14 @@ class DetectionWebSocketService {
           this.natsBuffer[1] === 10
         ) {
           this.natsBuffer = this.natsBuffer.slice(2);
-        } else if (
-          this.natsBuffer.length >= 1 &&
-          this.natsBuffer[0] === 10
-        ) {
+        } else if (this.natsBuffer.length >= 1 && this.natsBuffer[0] === 10) {
           this.natsBuffer = this.natsBuffer.slice(1);
         } else {
-          console.warn(
-            '[DetectionWS] NATS payload missing CRLF terminator',
-          );
+          console.warn('[DetectionWS] NATS payload missing CRLF terminator');
         }
 
         try {
-          const data =
-            JSON.parse(payload) as IncomingWebSocketMessage;
+          const data = JSON.parse(payload) as IncomingWebSocketMessage;
 
           this.handleIncomingMessage(data, subject);
         } catch (parseErr) {
@@ -424,10 +505,7 @@ class DetectionWebSocketService {
             payloadBytes.length,
           );
 
-          console.warn(
-            '[DetectionWS] Payload tail:',
-            payload.slice(-300),
-          );
+          console.warn('[DetectionWS] Payload tail:', payload.slice(-300));
         }
 
         continue;
@@ -435,24 +513,17 @@ class DetectionWebSocketService {
 
       if (line.startsWith('{') || line.startsWith('[')) {
         try {
-          const data =
-            JSON.parse(line) as IncomingWebSocketMessage;
+          const data = JSON.parse(line) as IncomingWebSocketMessage;
 
           this.handleIncomingMessage(data);
         } catch (parseErr) {
-          console.warn(
-            '[DetectionWS] Failed to parse JSON line:',
-            parseErr,
-          );
+          console.warn('[DetectionWS] Failed to parse JSON line:', parseErr);
         }
 
         continue;
       }
 
-      console.debug(
-        '[DetectionWS] Ignoring NATS line:',
-        line,
-      );
+      console.debug('[DetectionWS] Ignoring NATS line:', line);
     }
   }
 
@@ -596,9 +667,7 @@ class DetectionWebSocketService {
           if (typeof event.data === 'string') {
             bytes = new TextEncoder().encode(event.data);
           } else if (event.data instanceof Blob) {
-            bytes = new Uint8Array(
-              await event.data.arrayBuffer(),
-            );
+            bytes = new Uint8Array(await event.data.arrayBuffer());
           } else if (event.data instanceof ArrayBuffer) {
             bytes = new Uint8Array(event.data);
           } else {
@@ -626,10 +695,7 @@ class DetectionWebSocketService {
 
           // Detect NATS protocol before switching modes.
           const preview = new TextDecoder().decode(
-            bytes.slice(
-              0,
-              Math.min(bytes.length, 64),
-            ),
+            bytes.slice(0, Math.min(bytes.length, 64)),
           );
 
           if (
@@ -655,8 +721,7 @@ class DetectionWebSocketService {
           }
 
           try {
-            const data =
-              JSON.parse(text) as IncomingWebSocketMessage;
+            const data = JSON.parse(text) as IncomingWebSocketMessage;
 
             this.handleIncomingMessage(data);
           } catch (parseErr) {
@@ -665,10 +730,7 @@ class DetectionWebSocketService {
               parseErr,
             );
 
-            console.warn(
-              '[DetectionWS] Message length:',
-              bytes.length,
-            );
+            console.warn('[DetectionWS] Message length:', bytes.length);
           }
         } catch (err) {
           console.error(
@@ -787,7 +849,7 @@ class DetectionWebSocketService {
       ),
     );
 
-    if (idsToSubscribe.length === 0) return () => { }
+    if (idsToSubscribe.length === 0) return () => {};
 
     const newSubscribedIds: string[] = [];
 
@@ -1174,8 +1236,8 @@ class DetectionWebSocketService {
       (action === 'detection' ||
         Boolean(msgObj.topic) ||
         Boolean(msgObj.data)) &&
-        msgObj.data &&
-        typeof msgObj.data === 'object'
+      msgObj.data &&
+      typeof msgObj.data === 'object'
         ? (msgObj.data as Record<string, unknown>)
         : msgObj;
 
@@ -1189,10 +1251,14 @@ class DetectionWebSocketService {
     const raw = rawData as any;
 
     const isFaceMessage =
-      String(raw.event_type || raw.event || raw.topic || msgObj.event_type || '')
+      String(
+        raw.event_type || raw.event || raw.topic || msgObj.event_type || '',
+      )
         .toLowerCase()
         .includes('face') ||
-      String(raw.class_name || '').toLowerCase().includes('face') ||
+      String(raw.class_name || '')
+        .toLowerCase()
+        .includes('face') ||
       (Array.isArray(raw.telemetry) &&
         raw.telemetry.some((tel: any) =>
           String(tel?.event_type || tel?.event || tel?.class_name || '')
@@ -1204,7 +1270,8 @@ class DetectionWebSocketService {
       console.log('[FACE BBOX][NATS]', {
         topic: msgSubject,
         event_type: raw.event_type || raw.event,
-        camera_id: raw.source?.camera?.camera_id || raw.camera_id || raw.cameraId,
+        camera_id:
+          raw.source?.camera?.camera_id || raw.camera_id || raw.cameraId,
         frame_id: raw.frame_id || raw.frame?.id,
         telemetry: raw.telemetry,
       });
@@ -1223,7 +1290,8 @@ class DetectionWebSocketService {
               ? [tel.detection]
               : Array.isArray(tel.value?.detections)
                 ? tel.value.detections
-                : tel.value?.detection && typeof tel.value.detection === 'object'
+                : tel.value?.detection &&
+                    typeof tel.value.detection === 'object'
                   ? [tel.value.detection]
                   : [];
 
@@ -1233,9 +1301,7 @@ class DetectionWebSocketService {
             ...det,
             class_name: det.class_name || tel.class_name,
             class_id:
-              typeof det.class_id === 'number'
-                ? det.class_id
-                : tel.class_id,
+              typeof det.class_id === 'number' ? det.class_id : tel.class_id,
           });
         });
       });
@@ -1276,65 +1342,43 @@ class DetectionWebSocketService {
       typeof raw === 'object' &&
       (hasCamera || hasDetections || hasFrame || Boolean(topic))
     ) {
-      let frame: FrameInfo;
       let parsedTimestamp = Date.now() / 1000;
       if (raw.occurred_at && typeof raw.occurred_at === 'string') {
         const parsedTime = Date.parse(raw.occurred_at);
         if (!isNaN(parsedTime)) parsedTimestamp = parsedTime / 1000;
       }
 
-      if (raw.frame && typeof raw.frame === 'object') {
-        const rawF = raw.frame as Record<string, unknown>;
-        frame = {
-          id: typeof rawF.id === 'number' ? rawF.id : 1,
-          timestamp:
-            typeof rawF.timestamp === 'number'
-              ? rawF.timestamp
-              : parsedTimestamp,
-          width: typeof rawF.width === 'number' ? rawF.width : 1920,
-          height: typeof rawF.height === 'number' ? rawF.height : 1080,
-        };
-      } else {
-        frame = {
-          id:
-            typeof raw.frame_id === 'number'
+      const resolvedDims = resolveFrameDimensions(raw, msgObj);
+      const rawFrameObj =
+        raw.frame && typeof raw.frame === 'object'
+          ? (raw.frame as Record<string, unknown>)
+          : undefined;
+      const frame: FrameInfo = {
+        id:
+          typeof rawFrameObj?.id === 'number'
+            ? rawFrameObj.id
+            : typeof raw.frame_id === 'number'
               ? raw.frame_id
               : typeof msgObj.frame_id === 'number'
                 ? msgObj.frame_id
                 : 1,
-          timestamp:
-            typeof raw.frame_timestamp === 'number'
+        timestamp:
+          typeof rawFrameObj?.timestamp === 'number'
+            ? rawFrameObj.timestamp
+            : typeof raw.frame_timestamp === 'number'
               ? raw.frame_timestamp
               : typeof msgObj.frame_timestamp === 'number'
                 ? msgObj.frame_timestamp
                 : parsedTimestamp,
-          width:
-            typeof raw.width === 'number'
-              ? raw.width
-              : typeof raw.media?.width === 'number'
-                ? raw.media.width
-                : typeof msgObj.width === 'number'
-                  ? msgObj.width
-                  : 1920,
-          height:
-            typeof raw.height === 'number'
-              ? raw.height
-              : typeof raw.media?.height === 'number'
-                ? raw.media.height
-                : typeof msgObj.height === 'number'
-                  ? msgObj.height
-                  : 1080,
-        };
-      }
+        width: resolvedDims.width,
+        height: resolvedDims.height,
+        hasExplicitDimensions: resolvedDims.hasExplicitDimensions,
+      };
 
       const normalizedDetections: Detection[] = rawDetections.map(
         (det: any, idx: number) => {
           const bbox = parseBoundingBox(
-            det?.bbox ||
-              det?.box ||
-              det?.value?.bbox ||
-              det?.value?.box ||
-              det,
+            det?.bbox || det?.box || det?.value?.bbox || det?.value?.box || det,
             frame.width,
             frame.height,
           );
@@ -1342,10 +1386,10 @@ class DetectionWebSocketService {
             class_id: typeof det?.class_id === 'number' ? det.class_id : idx,
             class_name: String(
               det?.class_name ||
-              det?.label ||
-              det?.name ||
-              det?.category ||
-              'person',
+                det?.label ||
+                det?.name ||
+                det?.category ||
+                'person',
             ),
             confidence:
               typeof det?.confidence === 'number'
@@ -1360,17 +1404,17 @@ class DetectionWebSocketService {
 
       const resolvedCameraId = String(
         raw.source?.camera?.camera_id ||
-        raw.camera_id ||
-        raw.cameraId ||
-        raw.camera ||
-        msgObj.camera_id ||
-        msgObj.cameraId ||
-        (topic && topic.startsWith('devices.')
-          ? topic.split('.')[1] || ''
-          : topic && topic.includes('.') && !topic.startsWith('person')
-            ? topic.split('.')[0]
-            : '') ||
-        '*',
+          raw.camera_id ||
+          raw.cameraId ||
+          raw.camera ||
+          msgObj.camera_id ||
+          msgObj.cameraId ||
+          (topic && topic.startsWith('devices.')
+            ? topic.split('.')[1] || ''
+            : topic && topic.includes('.') && !topic.startsWith('person')
+              ? topic.split('.')[0]
+              : '') ||
+          '*',
       );
 
       const event: DetectionEvent = {

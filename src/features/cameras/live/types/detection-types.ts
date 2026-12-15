@@ -21,6 +21,7 @@ export interface FrameInfo {
   timestamp: number;
   width: number;
   height: number;
+  hasExplicitDimensions?: boolean;
 }
 
 export interface DetectionEvent {

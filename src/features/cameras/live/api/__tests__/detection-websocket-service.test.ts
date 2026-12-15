@@ -367,4 +367,69 @@ describe('Detection WebSocket Service', () => {
 
     unsub();
   });
+
+  it('uses media_width and media_height (e.g. 640x360 from NPU .nb models) over 1920x1080 default', async () => {
+    const receivedEvents: DetectionEvent[] = [];
+    const unsub = detectionWebSocketService.subscribeCamera('Cam-NB', (evt) => {
+      if (evt) receivedEvents.push(evt);
+    });
+
+    vi.advanceTimersByTime(20);
+    const wsInstance = MockWebSocket.instances[0];
+
+    wsInstance.emitMessage({
+      camera_id: 'Cam-NB',
+      frame_id: 700,
+      media_width: 640,
+      media_height: 360,
+      detections: [
+        {
+          class_id: 0,
+          class_name: 'person',
+          confidence: 0.69,
+          bbox: [528, 32, 637, 252],
+        },
+      ],
+    });
+
+    expect(receivedEvents.length).toBe(1);
+    expect(receivedEvents[0].frame.width).toBe(640);
+    expect(receivedEvents[0].frame.height).toBe(360);
+    expect(receivedEvents[0].frame.hasExplicitDimensions).toBe(true);
+
+    unsub();
+  });
+
+  it('marks hasExplicitDimensions=false when payload omits frame/media resolution', async () => {
+    const receivedEvents: DetectionEvent[] = [];
+    const unsub = detectionWebSocketService.subscribeCamera(
+      'Cam-Raw',
+      (evt) => {
+        if (evt) receivedEvents.push(evt);
+      },
+    );
+
+    vi.advanceTimersByTime(20);
+    const wsInstance = MockWebSocket.instances[0];
+
+    wsInstance.emitMessage({
+      camera_id: 'Cam-Raw',
+      frame_id: 701,
+      detections: [
+        {
+          class_id: 0,
+          class_name: 'person',
+          confidence: 0.72,
+          bbox: [100, 40, 220, 310],
+        },
+      ],
+    });
+
+    expect(receivedEvents.length).toBe(1);
+    expect(receivedEvents[0].frame.width).toBe(1920);
+    expect(receivedEvents[0].frame.height).toBe(1080);
+    expect(receivedEvents[0].frame.hasExplicitDimensions).toBe(false);
+
+    unsub();
+  });
 });

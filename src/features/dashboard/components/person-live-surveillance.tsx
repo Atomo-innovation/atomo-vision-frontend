@@ -20,6 +20,7 @@ interface PersonLiveSurveillanceProps {
   selectedCameraId: string;
   onCameraChange: (cameraId: string) => void;
   liveCameras?: CameraLiveOccupancyDTO[];
+  cameraMediaDimensions?: Record<string, { width: number; height: number }>;
   heatmap?: CameraHeatmapResponse;
   isHeatmapLoading?: boolean;
 }
@@ -30,6 +31,7 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
   selectedCameraId,
   onCameraChange,
   liveCameras = [],
+  cameraMediaDimensions = {},
   heatmap,
   isHeatmapLoading = false,
 }) => {
@@ -135,6 +137,9 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
                 showTelemetryHUD={false}
                 showAiOverlay={true}
                 allowedClasses={['person']}
+                fallbackFrameDimensions={
+                  cameraMediaDimensions[activeCamera.id] ?? null
+                }
                 enablePTZ={false}
                 autoPlay={true}
                 muted={true}
@@ -197,6 +202,9 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
                     showTelemetryHUD={false}
                     showAiOverlay={true}
                     allowedClasses={['person']}
+                    fallbackFrameDimensions={
+                      cameraMediaDimensions[cam.id] ?? null
+                    }
                     enablePTZ={false}
                     autoPlay={true}
                     muted={true}

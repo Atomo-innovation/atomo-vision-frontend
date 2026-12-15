@@ -16,6 +16,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
+import { useDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 
 import {
   usePersonAnalyticsFilters,
@@ -247,6 +248,38 @@ export const PersonAnalyticsDashboard: React.FC<
   );
 
   const configsQuery = useZoneOccupancyConfigs({ enabled: isConfigured });
+  const recentMediaQuery = useDetectionEvents({
+    filters: {
+      class_name: 'person',
+      camera_id: cameraId || undefined,
+      page: 1,
+      page_size: 20,
+      sort_by: 'created_at',
+      sort_order: 'desc',
+    },
+    queryConfig: { enabled: isConfigured },
+  });
+
+  const recentMediaItems = recentMediaQuery.data?.items;
+  const cameraMediaDimensions = useMemo(() => {
+    const map: Record<string, { width: number; height: number }> = {};
+    for (const item of recentMediaItems ?? []) {
+      const camId = item.camera_id;
+      const w = Number(item.media_width);
+      const h = Number(item.media_height);
+      if (
+        camId &&
+        !map[camId] &&
+        Number.isFinite(w) &&
+        Number.isFinite(h) &&
+        w > 0 &&
+        h > 0
+      ) {
+        map[camId] = { width: w, height: h };
+      }
+    }
+    return map;
+  }, [recentMediaItems]);
   const configsData = configsQuery.data;
   const configByZoneId = useMemo(() => {
     const map = new Map<string, NonNullable<typeof configsData>[number]>();
@@ -572,6 +605,7 @@ export const PersonAnalyticsDashboard: React.FC<
             selectedCameraId={selectedFocusCameraId}
             onCameraChange={setActiveCameraSelection}
             liveCameras={liveData?.cameras}
+            cameraMediaDimensions={cameraMediaDimensions}
             heatmap={cameraHeatmapQuery.data}
             isHeatmapLoading={cameraHeatmapQuery.isPending}
           />
