@@ -11,6 +11,7 @@ interface Links {
   label: string;
   href: string;
   icon: React.JSX.Element | React.ReactNode;
+  end?: boolean;
 }
 
 interface SidebarContextProps {
@@ -172,7 +173,7 @@ export const SidebarLink = ({
   return (
     <NavLink
       to={link.href}
-      end={link.href === '/'} // specific to our router
+      end={link.end ?? link.href === '/'} // specific to our router
       aria-label={link.label}
       title={!open ? link.label : undefined}
       className={({ isActive }) =>

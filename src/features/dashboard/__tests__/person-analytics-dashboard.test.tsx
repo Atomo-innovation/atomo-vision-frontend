@@ -1,0 +1,315 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { HttpResponse, http } from 'msw';
+import React from 'react';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AnchoredToastProvider, ToastProvider } from '@/components/ui/toast';
+import { AppSidebar } from '@/features/app-shell/components/app-sidebar';
+import { server } from '@/testing/mocks/server';
+
+import { MainDashboard } from '../components/main-dashboard';
+import { PersonAnalyticsDashboard } from '../components/person-analytics-dashboard';
+
+vi.mock('../components/dashboard-camera-map', () => ({
+  DashboardCameraMap: () => <div data-testid="mock-camera-map" />,
+}));
+
+vi.mock('@/lib/auth', () => ({
+  useUser: () => ({ data: null }),
+  useLogout: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+const createTestClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
+const renderWithProviders = (ui: React.ReactElement) => {
+  const client = createTestClient();
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <AnchoredToastProvider>{ui}</AnchoredToastProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+};
+
+const setupActivePersonAnalyticsHandlers = (options?: {
+  onUpsert?: (body: unknown) => void;
+}) => {
+  server.use(
+    http.get('*/person-analytics/filters', () =>
+      HttpResponse.json({
+        is_person_model_configured: true,
+        setup_prompt: null,
+        cameras: [
+          {
+            camera_id: 'cam-lobby-1',
+            camera_name: 'Lobby-Cam-01',
+            zone_id: 'zone-lobby',
+            camera_status: 'online',
+          },
+        ],
+        zones: [
+          {
+            zone_id: 'zone-lobby',
+            name: 'Main Lobby',
+            parent_id: null,
+            branch_id: 'branch-1',
+            zone_type: 'area',
+            max_capacity: 10,
+          },
+        ],
+      }),
+    ),
+    http.get('*/person-analytics/live-occupancy', () =>
+      HttpResponse.json({
+        total_occupancy: 6,
+        total_capacity: 10,
+        overall_utilization_pct: 60,
+        overall_status: 'filling',
+        evaluated_at: '2026-12-08T10:05:00Z',
+        zones: [
+          {
+            zone_id: 'zone-lobby',
+            zone_name: 'Main Lobby',
+            parent_id: null,
+            branch_id: 'branch-1',
+            zone_type: 'area',
+            current_occupancy: 6,
+            max_capacity: 10,
+            utilization_pct: 60,
+            status: 'filling',
+            filling_threshold_pct: 60,
+            full_threshold_pct: 90,
+            camera_count: 1,
+          },
+        ],
+        cameras: [
+          {
+            camera_id: 'cam-lobby-1',
+            camera_name: 'Lobby-Cam-01',
+            zone_id: 'zone-lobby',
+            current_count: 6,
+            last_frame_at: '2026-12-08T10:04:58Z',
+            is_stale: false,
+          },
+        ],
+      }),
+    ),
+    http.get('*/person-analytics/footfall', () =>
+      HttpResponse.json({
+        time_range: '24h',
+        interval: 'hour',
+        from_time: '2026-12-08T00:00:00Z',
+        to_time: '2026-12-08T10:10:00Z',
+        total_unique_tracks: 12,
+        peak_occupancy: 9,
+        avg_occupancy: 5.3,
+        points: [
+          {
+            bucket_start: '2026-12-08T10:00:00Z',
+            avg_occupancy: 5.3,
+            peak_count: 9,
+            min_count: 2,
+            unique_track_count: 12,
+            sample_count: 6,
+          },
+        ],
+      }),
+    ),
+    http.get('*/person-analytics/heatmap/zones', () =>
+      HttpResponse.json({
+        time_range: '24h',
+        from_time: '2026-12-08T00:00:00Z',
+        to_time: '2026-12-08T10:10:00Z',
+        zones: [
+          {
+            zone_id: 'zone-lobby',
+            zone_name: 'Main Lobby',
+            parent_id: null,
+            zone_type: 'area',
+            avg_occupancy: 5.3,
+            peak_occupancy: 9,
+            max_capacity: 10,
+            utilization_pct: 53,
+            density_level: 'medium',
+            status: 'filling',
+          },
+        ],
+      }),
+    ),
+    http.get('*/person-analytics/heatmap/camera', () =>
+      HttpResponse.json({
+        camera_id: 'cam-lobby-1',
+        camera_name: 'Lobby-Cam-01',
+        time_range: '24h',
+        from_time: '2026-12-08T00:00:00Z',
+        to_time: '2026-12-08T10:10:00Z',
+        grid_cols: 32,
+        grid_rows: 18,
+        total_hits: 32,
+        max_cell_hits: 6,
+        snapshot_url: null,
+        cells: [{ col: 9, row: 9, count: 6, intensity: 1 }],
+      }),
+    ),
+    http.get('*/person-analytics/zones/configs', () =>
+      HttpResponse.json([
+        {
+          zone_id: 'zone-lobby',
+          company_id: 'comp-1',
+          zone_type: 'area',
+          is_restricted: false,
+          max_capacity: 10,
+          filling_threshold_pct: 60,
+          full_threshold_pct: 90,
+          is_deleted: false,
+          created_at: '2026-12-08T10:00:00Z',
+          updated_at: '2026-12-08T10:00:00Z',
+        },
+      ]),
+    ),
+    http.put('*/person-analytics/zones/:zoneId/config', async ({ request }) => {
+      const body = await request.json();
+      options?.onUpsert?.(body);
+      return HttpResponse.json({
+        zone_id: 'zone-lobby',
+        company_id: 'comp-1',
+        ...(body as object),
+        is_deleted: false,
+        created_at: '2026-12-08T10:00:00Z',
+        updated_at: '2026-12-08T10:10:00Z',
+      });
+    }),
+  );
+};
+
+describe('PersonAnalyticsDashboard', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  });
+
+  it('shows setup guidance when Person model is not configured', async () => {
+    server.use(
+      http.get('*/person-analytics/filters', () =>
+        HttpResponse.json({
+          is_person_model_configured: false,
+          setup_prompt: 'Assign the Person model to a camera first.',
+          cameras: [],
+          zones: [],
+        }),
+      ),
+    );
+
+    renderWithProviders(<PersonAnalyticsDashboard />);
+
+    expect(
+      await screen.findByText('Person Detection Model Not Active'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Assign the Person model to a camera first.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Assign in Cameras' }),
+    ).toHaveAttribute('href', '/app/cameras');
+  });
+
+  it('renders live occupancy, footfall metrics, zone density, and camera heatmap', async () => {
+    setupActivePersonAnalyticsHandlers();
+
+    renderWithProviders(<PersonAnalyticsDashboard />);
+
+    expect(await screen.findByText('Live Occupancy')).toBeInTheDocument();
+    expect(await screen.findByText('5.3')).toBeInTheDocument();
+    expect(screen.getByText('Peak Occupancy')).toBeInTheDocument();
+    expect(screen.getAllByText('12').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Filling').length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText('Total hits: 32')).toBeInTheDocument();
+    expect(screen.getByText('Peak cell: 6')).toBeInTheDocument();
+  });
+
+  it('updates zone occupancy config from the dialog', async () => {
+    let savedPayload: unknown = null;
+    setupActivePersonAnalyticsHandlers({
+      onUpsert: (body) => {
+        savedPayload = body;
+      },
+    });
+
+    renderWithProviders(<PersonAnalyticsDashboard />);
+
+    const configureBtn = await screen.findByRole('button', {
+      name: 'Configure Main Lobby',
+    });
+    fireEvent.click(configureBtn);
+
+    expect(
+      await screen.findByText('Zone Capacity Settings'),
+    ).toBeInTheDocument();
+
+    const capacityInput = screen.getByLabelText('Max Capacity');
+    fireEvent.change(capacityInput, { target: { value: '20' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Config' }));
+
+    await waitFor(() => {
+      expect(savedPayload).toEqual({
+        zone_type: 'area',
+        max_capacity: 20,
+        filling_threshold_pct: 60,
+        full_threshold_pct: 90,
+        is_restricted: false,
+      });
+    });
+  });
+
+  it('keeps Overview and History tabs in MainDashboard and shows 2 dashboard sub-links under Home in AppSidebar', async () => {
+    server.use(
+      http.get('*/cameras', () => HttpResponse.json([])),
+      http.get('*/detection-events', () =>
+        HttpResponse.json({ items: [], page: 1, page_size: 1, total: 0 }),
+      ),
+      http.get('*/person-clusters/directory', () => HttpResponse.json([])),
+      http.get('*/face-recognition/events', () => HttpResponse.json([])),
+    );
+
+    renderWithProviders(
+      <>
+        <AppSidebar />
+        <MainDashboard />
+      </>,
+    );
+
+    expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'History' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', { name: 'Person Analytics' }),
+    ).not.toBeInTheDocument();
+
+    const dashboardToggle = screen.getAllByRole('button', {
+      name: 'Dashboard',
+    })[0];
+    fireEvent.click(dashboardToggle);
+
+    const overviewLink = screen.getAllByRole('link', { name: 'Overview' })[0];
+    const personLink = screen.getAllByRole('link', {
+      name: 'Person Analytics',
+    })[0];
+
+    expect(overviewLink).toHaveAttribute('href', '/app/dashboard');
+    expect(personLink).toHaveAttribute(
+      'href',
+      '/app/dashboard/person-analytics',
+    );
+  });
+});

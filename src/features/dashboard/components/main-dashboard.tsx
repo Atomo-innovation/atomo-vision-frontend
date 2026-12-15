@@ -1,13 +1,21 @@
-import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Car, ShieldAlert, Activity, AlertTriangle, RefreshCw } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  Camera,
+  Car,
+  RefreshCw,
+  ShieldAlert,
+} from 'lucide-react';
+import React, { useState } from 'react';
 
-import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
-import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
-import { DashboardCameraMap } from './dashboard-camera-map';
+import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
 import { getFaceClusters } from '@/features/face-recognition/api/get-face-events';
 import { api } from '@/lib/api-client';
+
+import { DashboardCameraMap } from './dashboard-camera-map';
 
 const getLocalDayStart = (): string => {
   const now = new Date();
