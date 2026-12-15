@@ -63,7 +63,9 @@ export const PersonAnalyticsPage: React.FC = () => {
           aria-label="Person analytics overview"
           className="min-h-0 min-w-0 flex-1 overflow-y-auto pr-1"
         >
-          <PersonAnalyticsDashboard />
+          <PersonAnalyticsDashboard
+            onViewHistory={() => setActiveTab('history')}
+          />
         </section>
       ) : (
         <section

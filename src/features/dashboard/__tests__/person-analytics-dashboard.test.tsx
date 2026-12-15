@@ -308,8 +308,9 @@ describe('PersonAnalyticsDashboard', () => {
 
     renderWithProviders(<PersonAnalyticsPage />);
 
-    const historyTab = screen.getByRole('tab', { name: 'History' });
-    fireEvent.click(historyTab);
+    expect(await screen.findByText('Recent Person Events')).toBeInTheDocument();
+    const viewAllBtn = screen.getByRole('button', { name: /View All/i });
+    fireEvent.click(viewAllBtn);
 
     expect(
       await screen.findByText('Person Analytical Events'),
@@ -331,9 +332,11 @@ describe('PersonAnalyticsDashboard', () => {
 
     renderWithProviders(<PersonAnalyticsDashboard />);
 
-    const configureBtn = await screen.findByRole('button', {
-      name: 'Configure Main Lobby',
-    });
+    const configureBtn = await screen.findByRole(
+      'button',
+      { name: 'Configure Main Lobby' },
+      { timeout: 4000 },
+    );
     fireEvent.click(configureBtn);
 
     expect(
@@ -393,6 +396,79 @@ describe('PersonAnalyticsDashboard', () => {
     expect(personLink).toHaveAttribute(
       'href',
       '/app/dashboard/person-analytics',
+    );
+  });
+
+  it('renders live thumbnail tiles for multiple cameras and switches selection on click', async () => {
+    setupActivePersonAnalyticsHandlers();
+    server.use(
+      http.get('*/cameras', () =>
+        HttpResponse.json([
+          {
+            camera_id: 'cam-lobby-1',
+            camera_name: 'Lobby-Cam-01',
+            camera_status: 'online',
+            zone_id: 'zone-lobby',
+            zone_name: 'Main Lobby',
+            rtsp_url: 'rtsp://127.0.0.1:8554/lobby',
+          },
+          {
+            camera_id: 'cam-gate-2',
+            camera_name: 'Gate-Cam-02',
+            camera_status: 'online',
+            zone_id: 'zone-lobby',
+            zone_name: 'Main Lobby',
+            rtsp_url: 'rtsp://127.0.0.1:8554/gate',
+          },
+        ]),
+      ),
+      http.get('*/person-analytics/filters', () =>
+        HttpResponse.json({
+          is_person_model_configured: true,
+          setup_prompt: null,
+          cameras: [
+            {
+              camera_id: 'cam-lobby-1',
+              camera_name: 'Lobby-Cam-01',
+              zone_id: 'zone-lobby',
+              camera_status: 'online',
+            },
+            {
+              camera_id: 'cam-gate-2',
+              camera_name: 'Gate-Cam-02',
+              zone_id: 'zone-lobby',
+              camera_status: 'online',
+            },
+          ],
+          zones: [
+            {
+              zone_id: 'zone-lobby',
+              name: 'Main Lobby',
+              parent_id: null,
+              branch_id: 'branch-1',
+              zone_type: 'area',
+              max_capacity: 10,
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderWithProviders(<PersonAnalyticsDashboard />);
+
+    const secondTile = await screen.findByRole(
+      'button',
+      { name: 'Select camera Gate-Cam-02' },
+      { timeout: 4000 },
+    );
+    expect(
+      screen.getByRole('button', { name: 'Select camera Lobby-Cam-01' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(secondTile);
+
+    expect(screen.getByLabelText('Surveillance camera')).toHaveValue(
+      'cam-gate-2',
     );
   });
 });

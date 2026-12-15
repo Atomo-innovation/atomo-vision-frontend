@@ -16,6 +16,7 @@ interface PersonCameraHeatmapProps {
   selectedAdoptedCamera?: AdoptedCamera | null;
   heatmap?: CameraHeatmapResponse;
   isLoading?: boolean;
+  embedded?: boolean;
 }
 
 export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
@@ -25,6 +26,7 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
   selectedAdoptedCamera,
   heatmap,
   isLoading = false,
+  embedded = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [showGrid, setShowGrid] = useState(false);
@@ -111,45 +113,42 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
     ctx.textAlign = 'left';
   }, [heatmap, showGrid, showCellHits]);
 
+  const wrapperClass = embedded
+    ? 'flex flex-col gap-2'
+    : 'flex h-full flex-col justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card';
+
   return (
-    <div className="flex h-full flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Flame className="size-4 text-orange-500" />
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Crowd Density Heatmap
-              </h3>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300">
-                <Radio className="size-2.5" />
-                LIVE
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Real-time spatial density overlay (5s refresh)
-            </p>
-          </div>
+    <div className={wrapperClass}>
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5">
+          <Flame className="size-3.5 text-orange-500" />
+          <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+            Crowd Density Heatmap
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <Radio className="size-2.5" />
+            LIVE
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {canShowLive ? (
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-white/10 dark:bg-[#0c121e]">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-[#0c121e]">
               <button
                 type="button"
                 onClick={() => setBackdropMode('live')}
-                className={`rounded-md px-2 py-1 text-xs font-semibold transition ${
+                className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition ${
                   backdropMode === 'live'
                     ? 'bg-[#1b55f5] text-white'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                Live Feed
+                Live
               </button>
               <button
                 type="button"
                 onClick={() => setBackdropMode('snapshot')}
-                className={`rounded-md px-2 py-1 text-xs font-semibold transition ${
+                className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition ${
                   backdropMode === 'snapshot'
                     ? 'bg-[#1b55f5] text-white'
                     : 'text-slate-600 dark:text-slate-300'
@@ -160,17 +159,17 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
             </div>
           ) : null}
 
-          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">
+          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">
             <input
               type="checkbox"
               checked={showGrid}
               onChange={(e) => setShowGrid(e.target.checked)}
               className="accent-[#1b55f5]"
             />
-            <Grid3X3 className="size-3.5" />
+            <Grid3X3 className="size-3" />
             Grid
           </label>
-          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">
+          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">
             <input
               type="checkbox"
               checked={showCellHits}
@@ -179,18 +178,21 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
             />
             Hits
           </label>
-          <select
-            aria-label="Heatmap camera"
-            value={selectedCameraId}
-            onChange={(e) => onCameraChange(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-[#1b55f5]/20 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-300"
-          >
-            {cameras.map((camera) => (
-              <option key={camera.camera_id} value={camera.camera_id}>
-                {camera.camera_name}
-              </option>
-            ))}
-          </select>
+
+          {!embedded ? (
+            <select
+              aria-label="Heatmap camera"
+              value={selectedCameraId}
+              onChange={(e) => onCameraChange(e.target.value)}
+              className="h-7 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-[#1b55f5]/20 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-300"
+            >
+              {cameras.map((camera) => (
+                <option key={camera.camera_id} value={camera.camera_id}>
+                  {camera.camera_name}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
       </div>
 
@@ -223,7 +225,7 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
             <span className="text-xs font-medium text-slate-400">
               {isLoading
                 ? 'Loading camera heatmap…'
-                : 'Reference snapshot unavailable — showing spatial heatmap grid'}
+                : 'Reference snapshot unavailable'}
             </span>
           </div>
         )}
@@ -236,35 +238,31 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
         />
 
         {!isLoading && (heatmap?.cells?.length ?? 0) === 0 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center">
-            <span className="rounded-full border border-white/15 bg-slate-900/80 px-3 py-1 text-xs font-medium text-slate-200 backdrop-blur-sm">
-              No person heatmap hits recorded in this time range
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center">
+            <span className="rounded-full border border-white/15 bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-200 backdrop-blur-sm">
+              No heatmap hits in range
             </span>
           </div>
         ) : null}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="font-medium">Density scale:</span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-sky-400" />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-full bg-sky-400" />
             Low
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-amber-500" />
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-full bg-amber-500" />
             Medium
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-red-500" />
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-full bg-red-500" />
             High
           </span>
         </div>
 
-        <div className="flex items-center gap-3 font-mono">
-          <span>
-            Grid: {heatmap?.grid_cols ?? 32}×{heatmap?.grid_rows ?? 18}
-          </span>
+        <div className="flex items-center gap-2.5 font-mono">
           <span>Total hits: {heatmap?.total_hits ?? 0}</span>
           <span>Peak cell: {heatmap?.max_cell_hits ?? 0}</span>
         </div>
