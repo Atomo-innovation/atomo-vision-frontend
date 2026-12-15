@@ -62,6 +62,8 @@ export interface DetectionEventDto {
   branch_name?: string | null;
   device_name?: string | null;
   media_url?: string | null;
+  media_width?: number | null;
+  media_height?: number | null;
   latitude?: number | null;
   longitude?: number | null;
   event_type?: string;
@@ -104,9 +106,12 @@ export interface DetectionEventListDto {
 export interface DetectionEventFilters {
   search?: string;
   camera_id?: string;
+  zone_id?: string;
+  class_name?: string;
   model_id?: string;
   company_device_id?: string;
   event_type?: DetectionEventType | '';
+  min_confidence?: number;
   created_from?: string;
   created_to?: string;
   page?: number;

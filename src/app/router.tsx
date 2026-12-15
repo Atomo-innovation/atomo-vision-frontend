@@ -122,6 +122,11 @@ export const createAppRouter = (queryClient: QueryClient) =>
               lazy: () => import('./routes/app/dashboard').then(convert(queryClient)),
             },
             {
+              path: paths.app.personAnalytics.path,
+              lazy: () =>
+                import('./routes/app/person-analytics').then(convert(queryClient)),
+            },
+            {
               path: 'attendance',
               element: <Navigate to={paths.app.attendanceDashboard.getHref()} replace />,
             },

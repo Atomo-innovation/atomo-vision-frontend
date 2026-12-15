@@ -56,7 +56,10 @@ export const buildDetectionEventSearchParams = (
 
   const entries: Array<[string, unknown]> = [
     ['camera_id', filters.camera_id],
+    ['zone_id', filters.zone_id],
+    ['class_name', filters.class_name],
     ['event_type', filters.event_type],
+    ['min_confidence', filters.min_confidence],
     ['from_time', filters.created_from],
     ['to_time', filters.created_to],
   ];
@@ -142,30 +145,39 @@ export const searchDetectionEvents = async (
       ...item,
       event_id: String(item.event_id ?? ''),
       frame_id: typeof item.frame_id === 'number' ? item.frame_id : undefined,
-      camera_id: typeof item.camera_id === 'string' ? item.camera_id : undefined,
-      camera_name: typeof item.camera_name === 'string' ? item.camera_name : undefined,
-      event_type: typeof item.event_type === 'string' ? item.event_type : undefined,
-      occurred_at: typeof item.occurred_at === 'string' ? item.occurred_at : undefined,
-      created_at: typeof item.occurred_at === 'string' ? item.occurred_at : undefined,
+      camera_id:
+        typeof item.camera_id === 'string' ? item.camera_id : undefined,
+      camera_name:
+        typeof item.camera_name === 'string' ? item.camera_name : undefined,
+      event_type:
+        typeof item.event_type === 'string' ? item.event_type : undefined,
+      occurred_at:
+        typeof item.occurred_at === 'string' ? item.occurred_at : undefined,
+      created_at:
+        typeof item.occurred_at === 'string' ? item.occurred_at : undefined,
     };
   });
 
-  const page = typeof pagePayload?.page_number === 'number'
-    ? pagePayload.page_number
-    : typeof pagePayload?.page === 'number'
-      ? pagePayload.page
-      : (filters.page ?? 1);
-  const pageSize = typeof pagePayload?.page_size === 'number'
-    ? pagePayload.page_size
-    : (filters.page_size ?? 10);
+  const page =
+    typeof pagePayload?.page_number === 'number'
+      ? pagePayload.page_number
+      : typeof pagePayload?.page === 'number'
+        ? pagePayload.page
+        : (filters.page ?? 1);
+  const pageSize =
+    typeof pagePayload?.page_size === 'number'
+      ? pagePayload.page_size
+      : (filters.page_size ?? 10);
 
   // Exact totals come from the paginated backend response. With the legacy
   // array response, infer whether another page may exist so Next still works;
   // the backend must return total for an exact total count.
-  const total = typeof pagePayload?.total === 'number'
-    ? pagePayload.total
-    : (page - 1) * pageSize + items.length +
-      (items.length === pageSize ? 1 : 0);
+  const total =
+    typeof pagePayload?.total === 'number'
+      ? pagePayload.total
+      : (page - 1) * pageSize +
+        items.length +
+        (items.length === pageSize ? 1 : 0);
 
   return {
     items,
@@ -219,41 +231,74 @@ export const getDetectionEvent = async (
   if (!response || typeof response !== 'object') {
     throw new Error('Detection event not found');
   }
-  const payload = ('event_id' in response
-    ? response
-    : (response as { data?: DetectionEventDto }).data) as DetectionEventDto | undefined;
+  const payload = (
+    'event_id' in response
+      ? response
+      : (response as { data?: DetectionEventDto }).data
+  ) as DetectionEventDto | undefined;
   if (!payload) throw new Error('Detection event not found');
 
   // Detail responses store OCR values under telemetry[].objects[]. Normalize them to the same shape as search results.
-  const objects = (payload.telemetry ?? []).flatMap((telemetry) => telemetry.objects ?? []);
-  const plateObject = objects.find((object) => String(object.object_type ?? '').toLowerCase().includes('plate'));
-  const primaryObject: DetectionEventObjectDto | undefined = plateObject ?? objects[0];
+  const objects = (payload.telemetry ?? []).flatMap(
+    (telemetry) => telemetry.objects ?? [],
+  );
+  const plateObject = objects.find((object) =>
+    String(object.object_type ?? '')
+      .toLowerCase()
+      .includes('plate'),
+  );
+  const primaryObject: DetectionEventObjectDto | undefined =
+    plateObject ?? objects[0];
   const objectAttributes = primaryObject?.attributes ?? {};
   const attributePlateValue = [
-    'plate_text', 'license_plate', 'license_plate_text', 'plate_number',
-    'number_plate', 'number_plate_text', 'ocr_text', 'text', 'name',
-  ].map((key) => objectAttributes[key]).find((value) =>
-    (typeof value === 'string' || typeof value === 'number') && String(value).trim().length > 0,
-  );
-  const normalizedObjectIdentifier = primaryObject?.object_identifier ??
-    (attributePlateValue !== undefined ? String(attributePlateValue).trim() : null);
-  const fallbackDetection = payload.result?.detections?.find((detection) => String(detection.class_name ?? '').toLowerCase().includes('plate')) ?? payload.result?.detections?.[0];
+    'plate_text',
+    'license_plate',
+    'license_plate_text',
+    'plate_number',
+    'number_plate',
+    'number_plate_text',
+    'ocr_text',
+    'text',
+    'name',
+  ]
+    .map((key) => objectAttributes[key])
+    .find(
+      (value) =>
+        (typeof value === 'string' || typeof value === 'number') &&
+        String(value).trim().length > 0,
+    );
+  const normalizedObjectIdentifier =
+    primaryObject?.object_identifier ??
+    (attributePlateValue !== undefined
+      ? String(attributePlateValue).trim()
+      : null);
+  const fallbackDetection =
+    payload.result?.detections?.find((detection) =>
+      String(detection.class_name ?? '')
+        .toLowerCase()
+        .includes('plate'),
+    ) ?? payload.result?.detections?.[0];
 
   return {
     ...payload,
-    ...(primaryObject ? {
-      object_id: primaryObject.object_id,
-      object_type: primaryObject.object_type,
-      object_identifier: normalizedObjectIdentifier,
-      searchable_text: primaryObject.searchable_text,
-      attributes: primaryObject.attributes,
-    } : {}),
-    ...(fallbackDetection && !primaryObject ? {
-      object_type: fallbackDetection.class_name,
-      object_identifier: fallbackDetection.object_identifier ?? null,
-      attributes: { ...fallbackDetection },
-    } : {}),
-    class_name: payload.telemetry?.[0]?.class_name ?? fallbackDetection?.class_name,
+    ...(primaryObject
+      ? {
+          object_id: primaryObject.object_id,
+          object_type: primaryObject.object_type,
+          object_identifier: normalizedObjectIdentifier,
+          searchable_text: primaryObject.searchable_text,
+          attributes: primaryObject.attributes,
+        }
+      : {}),
+    ...(fallbackDetection && !primaryObject
+      ? {
+          object_type: fallbackDetection.class_name,
+          object_identifier: fallbackDetection.object_identifier ?? null,
+          attributes: { ...fallbackDetection },
+        }
+      : {}),
+    class_name:
+      payload.telemetry?.[0]?.class_name ?? fallbackDetection?.class_name,
     event_type: payload.telemetry?.[0]?.event_type ?? payload.event_type,
   };
 };

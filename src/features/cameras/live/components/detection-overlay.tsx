@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { detectionWebSocketService } from '../api/detection-websocket-service';
 import type { Detection, DetectionEvent } from '../types/detection-types';
@@ -19,11 +25,15 @@ export interface DetectionOverlayProps {
   enabled?: boolean;
   objectFit?: ObjectFitMode;
   minConfidence?: number;
+  /** Optional class allow-list (case-insensitive, e.g. ['person']) */
+  allowedClasses?: string[];
   showLabels?: boolean;
   /** Optional callback reporting live target counts for parent HUDs */
   onDetectionsChange?: (count: number, topClasses: string[]) => void;
   /** Optional reference to the video element to read exact intrinsic dimensions */
   videoRef?: React.RefObject<HTMLVideoElement>;
+  /** Optional known detection frame dimensions (e.g. media_width x media_height) when NATS omits or overstates frame size */
+  fallbackFrameDimensions?: { width: number; height: number } | null;
   className?: string;
 }
 
@@ -144,7 +154,10 @@ const DEFAULT_COLOR = {
 };
 
 function getColorForClass(className: string) {
-  const normalized = className.toLowerCase().trim().replace(/[-\s]+/g, '_');
+  const normalized = className
+    .toLowerCase()
+    .trim()
+    .replace(/[-\s]+/g, '_');
   if (CLASS_COLORS[normalized]) return CLASS_COLORS[normalized];
 
   for (const [key, color] of Object.entries(CLASS_COLORS)) {
@@ -284,9 +297,11 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     enabled = true,
     objectFit = 'cover',
     minConfidence = 0.25,
+    allowedClasses,
     showLabels = true,
     onDetectionsChange,
     videoRef,
+    fallbackFrameDimensions,
     className,
   }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -327,6 +342,17 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
     const lastReportedCountRef = useRef(-1);
     const onDetectionsChangeRef = useRef(onDetectionsChange);
     onDetectionsChangeRef.current = onDetectionsChange;
+    const fallbackDimensionsRef = useRef(fallbackFrameDimensions ?? null);
+    fallbackDimensionsRef.current = fallbackFrameDimensions ?? null;
+    const allowedClassesSet = useMemo(
+      () =>
+        allowedClasses && allowedClasses.length > 0
+          ? new Set(allowedClasses.map((cls) => cls.trim().toLowerCase()))
+          : null,
+      [allowedClasses],
+    );
+    const allowedClassesRef = useRef(allowedClassesSet);
+    allowedClassesRef.current = allowedClassesSet;
 
     /**
      * Non-destructive multi-target updater:
@@ -843,14 +869,17 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
 
           // Face-recognition telemetry can contain the face-crop dimensions
           // (for example 199x210) while its bbox is still expressed in the
-          // original camera-frame coordinate space. Normalize that event before
-          // feeding either the canvas or SVG renderer.
+          // original camera-frame coordinate space. Similarly, NPU (.nb)
+          // models may omit frame dimensions or run in a sub-resolution such
+          // as 640x360 while the live player defaults to 1920x1080.
           let renderEvent = event;
-          const eventHasFace = (event.detections || []).some((det) =>
+          const detectionsList = event.detections || [];
+          const eventHasFace = detectionsList.some((det) =>
             String(det.class_name).toLowerCase().includes('face'),
           );
-          const eventBboxExceedsFrame = eventHasFace &&
-            (event.detections || []).some(
+          const eventBboxExceedsFrame =
+            eventHasFace &&
+            detectionsList.some(
               (det) =>
                 det.bbox.x1 > event.frame.width ||
                 det.bbox.y1 > event.frame.height ||
@@ -859,6 +888,19 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             );
           const liveVideoWidth = videoRef?.current?.videoWidth || 0;
           const liveVideoHeight = videoRef?.current?.videoHeight || 0;
+          const knownFallback = fallbackDimensionsRef.current;
+          const fitsKnownFallback =
+            Boolean(
+              knownFallback &&
+              knownFallback.width > 0 &&
+              knownFallback.height > 0,
+            ) &&
+            (detectionsList.length === 0 ||
+              detectionsList.every(
+                (det) =>
+                  det.bbox.x2 <= (knownFallback?.width ?? 0) + 4 &&
+                  det.bbox.y2 <= (knownFallback?.height ?? 0) + 4,
+              ));
 
           if (
             eventBboxExceedsFrame &&
@@ -873,12 +915,65 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
                 height: liveVideoHeight,
               },
             };
-            console.log('[FACE BBOX][NORMALIZED]', {
-              original_frame: event.frame,
-              live_video: { width: liveVideoWidth, height: liveVideoHeight },
-              detections: event.detections,
-            });
+          } else if (
+            !event.frame.hasExplicitDimensions &&
+            knownFallback &&
+            knownFallback.width > 0 &&
+            knownFallback.height > 0 &&
+            fitsKnownFallback
+          ) {
+            renderEvent = {
+              ...event,
+              frame: {
+                ...event.frame,
+                width: knownFallback.width,
+                height: knownFallback.height,
+              },
+            };
+          } else if (
+            !event.frame.hasExplicitDimensions &&
+            liveVideoWidth > 0 &&
+            liveVideoHeight > 0
+          ) {
+            renderEvent = {
+              ...event,
+              frame: {
+                ...event.frame,
+                width: liveVideoWidth,
+                height: liveVideoHeight,
+              },
+            };
+          } else if (
+            knownFallback &&
+            knownFallback.width > 0 &&
+            knownFallback.height > 0 &&
+            knownFallback.width < event.frame.width &&
+            knownFallback.height < event.frame.height &&
+            detectionsList.length > 0 &&
+            fitsKnownFallback
+          ) {
+            renderEvent = {
+              ...event,
+              frame: {
+                ...event.frame,
+                width: knownFallback.width,
+                height: knownFallback.height,
+              },
+            };
           }
+
+          const rawDetections = renderEvent.detections || [];
+          const allowedSet = allowedClassesRef.current;
+          const filteredDetections = allowedSet
+            ? rawDetections.filter((det) =>
+                allowedSet.has(String(det.class_name).trim().toLowerCase()),
+              )
+            : rawDetections;
+
+          renderEvent = {
+            ...renderEvent,
+            detections: filteredDetections,
+          };
 
           latestEventRef.current = renderEvent;
 
@@ -890,7 +985,7 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             ['number_plate', 'license_plate', 'plate'].includes(
               className.toLowerCase().replace(/[-\\s]+/g, '_'),
             );
-          const incoming = renderEvent.detections || [];
+          const incoming = filteredDetections;
           const hasPlateFrame = incoming.some((det) => isPlate(det.class_name));
 
           // Plate boxes are frame-only, not tracked: each new plate frame
@@ -900,7 +995,9 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
             const entry = buffer[i];
             if (
               nowMs - entry.lastSeen >
-                (isPlate(entry.detection.class_name) ? PLATE_BUFFER_MS : BUFFER_MS) ||
+                (isPlate(entry.detection.class_name)
+                  ? PLATE_BUFFER_MS
+                  : BUFFER_MS) ||
               (hasPlateFrame && isPlate(entry.detection.class_name))
             ) {
               buffer.splice(i, 1);
@@ -953,7 +1050,12 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           bufferExpiryTimerRef.current = window.setTimeout(() => {
             const expiryNow = Date.now();
             for (let i = buffer.length - 1; i >= 0; i--) {
-              if (expiryNow - buffer[i].lastSeen > (isPlate(buffer[i].detection.class_name) ? PLATE_BUFFER_MS : BUFFER_MS)) {
+              if (
+                expiryNow - buffer[i].lastSeen >
+                (isPlate(buffer[i].detection.class_name)
+                  ? PLATE_BUFFER_MS
+                  : BUFFER_MS)
+              ) {
                 buffer.splice(i, 1);
               }
             }
@@ -997,6 +1099,10 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
           ? renderEvent.detections
               .filter(
                 (det) =>
+                  (!allowedClassesSet ||
+                    allowedClassesSet.has(
+                      String(det.class_name).trim().toLowerCase(),
+                    )) &&
                   Number.isFinite(det.bbox.x1) &&
                   Number.isFinite(det.bbox.y1) &&
                   Number.isFinite(det.bbox.x2) &&
@@ -1013,15 +1119,50 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
                 const width = Math.abs(det.bbox.x2 - det.bbox.x1);
                 const height = Math.abs(det.bbox.y2 - det.bbox.y1);
 
+                const containerW = containerRef.current?.clientWidth || 0;
+                const containerH = containerRef.current?.clientHeight || 0;
+                let leftPct = (x / frameWidth) * 100;
+                let topPct = (y / frameHeight) * 100;
+                let widthPct = (width / frameWidth) * 100;
+                let heightPct = (height / frameHeight) * 100;
+
+                if (containerW > 0 && containerH > 0) {
+                  const viewport = calculateVideoViewport(
+                    containerW,
+                    containerH,
+                    frameWidth,
+                    frameHeight,
+                    objectFit,
+                  );
+                  leftPct =
+                    ((viewport.renderedX +
+                      (x / frameWidth) * viewport.renderedWidth) /
+                      containerW) *
+                    100;
+                  topPct =
+                    ((viewport.renderedY +
+                      (y / frameHeight) * viewport.renderedHeight) /
+                      containerH) *
+                    100;
+                  widthPct =
+                    (((width / frameWidth) * viewport.renderedWidth) /
+                      containerW) *
+                    100;
+                  heightPct =
+                    (((height / frameHeight) * viewport.renderedHeight) /
+                      containerH) *
+                    100;
+                }
+
                 return (
                   <div
                     key={`${renderEvent.frame.id}-${det.class_name}-${index}`}
                     className="pointer-events-none absolute"
                     style={{
-                      left: `${(x / frameWidth) * 100}%`,
-                      top: `${(y / frameHeight) * 100}%`,
-                      width: `${(width / frameWidth) * 100}%`,
-                      height: `${(height / frameHeight) * 100}%`,
+                      left: `${leftPct}%`,
+                      top: `${topPct}%`,
+                      width: `${widthPct}%`,
+                      height: `${heightPct}%`,
                       border: `3px solid ${colors.stroke}`,
                       background: colors.fill,
                       boxSizing: 'border-box',
@@ -1048,7 +1189,6 @@ export const DetectionOverlay: React.FC<DetectionOverlayProps> = React.memo(
               })
           : null}
       </div>
-    
     );
   },
 );
