@@ -3,30 +3,24 @@ import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 
-import { CreateDetectionModelDTO, MODEL_NAMES } from '../types';
+import { modelFormSchema, ModelFormValues, toModelPayload } from '../schemas';
+import { CreateDetectionModelDTO } from '../types';
 
-const createModelSchema = z.object({
-  model_name: z.enum(MODEL_NAMES, {
-    required_error: 'Model name is required',
-  }),
-  confidence_threshold: z.coerce
-    .number()
-    .min(0.01, 'Must be at least 0.01')
-    .max(1, 'Cannot exceed 1.0'),
-});
+import { ModelFormFields } from './model-form-fields';
 
 type CreateModelDialogProps = {
   open: boolean;
+  isSaving?: boolean;
   onClose: () => void;
   onSave: (values: CreateDetectionModelDTO) => void;
 };
 
 export const CreateModelDialog = ({
   open,
+  isSaving = false,
   onClose,
   onSave,
 }: CreateModelDialogProps) => {
@@ -34,18 +28,27 @@ export const CreateModelDialog = ({
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
-  } = useForm<CreateDetectionModelDTO>({
-    resolver: zodResolver(createModelSchema),
+  } = useForm<ModelFormValues>({
+    resolver: zodResolver(modelFormSchema),
     defaultValues: {
       model_name: 'Person',
+      model_type: 'person',
+      model_file: '',
       confidence_threshold: 0.5,
     },
   });
 
   useEffect(() => {
     if (!open) return;
-    reset();
+    reset({
+      model_name: 'Person',
+      model_type: 'person',
+      model_file: '',
+      confidence_threshold: 0.5,
+    });
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -63,33 +66,41 @@ export const CreateModelDialog = ({
 
   if (!open) return null;
 
+  const busy = isSaving || isSubmitting;
+
   return createPortal(
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
       <button
         type="button"
         aria-label="Close dialog"
-        className="absolute inset-0 bg-slate-900/40"
+        className="absolute inset-0 bg-background/80 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
       <section
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+        aria-labelledby="create-model-dialog-title"
+        className="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-2xl"
       >
-        <header className="flex shrink-0 items-start gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+        <header className="flex shrink-0 items-start gap-3 border-b border-border px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2
+              id="create-model-dialog-title"
+              className="text-base font-semibold tracking-tight text-foreground"
+            >
               Add Detection Model
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Register a new detection model with a threshold.
+            <p className="mt-1 text-sm text-muted-foreground">
+              Register a detection model with type, file reference, and
+              confidence threshold.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            aria-label="Close"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
           >
             <X className="size-4" />
           </button>
@@ -97,64 +108,30 @@ export const CreateModelDialog = ({
 
         <form
           id="create-model-form"
-          onSubmit={handleSubmit(onSave)}
-          className="p-5 sm:px-6"
+          onSubmit={handleSubmit((values) => onSave(toModelPayload(values)))}
+          className="overflow-y-auto p-5 sm:px-6"
         >
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="model_name"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Model Name
-              </label>
-              <select
-                id="model_name"
-                {...register('model_name')}
-                className="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-              >
-                <option value="Person">Person</option>
-                <option value="Fire">Fire</option>
-                <option value="Face detection + recognition">
-                  Face detection + recognition
-                </option>
-                <option value="Safety">Safety</option>
-              </select>
-              {errors.model_name && (
-                <p className="mt-1 text-sm text-red-600">
-                  {errors.model_name.message}
-                </p>
-              )}
-            </div>
+          <ModelFormFields
+            register={register}
+            watch={watch}
+            setValue={setValue}
+            errors={errors}
+            disabled={busy}
+            idPrefix="create"
+            autoSuggestTypeOnPreset
+          />
 
-            <div>
-              <label
-                htmlFor="confidence_threshold"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Confidence Threshold (0.01 - 1.0)
-              </label>
-              <input
-                id="confidence_threshold"
-                type="number"
-                step="0.01"
-                {...register('confidence_threshold')}
-                className="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-              />
-              {errors.confidence_threshold && (
-                <p className="mt-1 text-sm text-red-600">
-                  {errors.confidence_threshold.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-6 flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onClose}>
+          <div className="mt-6 flex justify-end gap-3 border-t border-border pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={busy}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              Add Model
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Adding...' : 'Add Model'}
             </Button>
           </div>
         </form>
