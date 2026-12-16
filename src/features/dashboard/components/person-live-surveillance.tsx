@@ -1,5 +1,12 @@
-import { ExternalLink, MapPin, Users, Video } from 'lucide-react';
-import React from 'react';
+import {
+  ExternalLink,
+  Flame,
+  Grid3X3,
+  MapPin,
+  Users,
+  Video,
+} from 'lucide-react';
+import React, { useState } from 'react';
 import { Link } from 'react-router';
 
 import { paths } from '@/config/paths';
@@ -12,7 +19,7 @@ import type {
   PersonCameraFilterItem,
 } from '../types/person-analytics';
 
-import { PersonCameraHeatmap } from './person-camera-heatmap';
+import { PersonHeatmapCanvas } from './person-camera-heatmap';
 
 interface PersonLiveSurveillanceProps {
   cameras: AdoptedCamera[];
@@ -25,6 +32,12 @@ interface PersonLiveSurveillanceProps {
   isHeatmapLoading?: boolean;
 }
 
+const TILE_COUNT_COLOR_CLASSES = [
+  'text-emerald-600 dark:text-emerald-400',
+  'text-[#1b55f5] dark:text-blue-400',
+  'text-amber-600 dark:text-amber-400',
+];
+
 export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
   cameras,
   filterCameras,
@@ -35,48 +48,85 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
   heatmap,
   isHeatmapLoading = false,
 }) => {
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [showGrid, setShowGrid] = useState(false);
+  const [showCellHits, setShowCellHits] = useState(false);
+
   const activeCamera =
     cameras.find((cam) => cam.id === selectedCameraId) ?? cameras[0] ?? null;
 
   const liveByCameraId = new Map(
     liveCameras.map((item) => [item.camera_id, item]),
   );
+  const filterByCameraId = new Map(
+    filterCameras.map((item) => [item.camera_id, item]),
+  );
   const liveInfo = activeCamera
     ? liveByCameraId.get(activeCamera.id)
     : undefined;
 
-  const tileGridClass =
-    cameras.length <= 2
-      ? 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'
-      : 'grid grid-cols-1 gap-2.5 sm:grid-cols-3';
+  // Keep only unselected cameras in the compact thumbnail strip below the main stream.
+  const otherCameras = activeCamera
+    ? cameras.filter((cam) => cam.id !== activeCamera.id)
+    : [];
+
+  const activeHeroLabel = activeCamera
+    ? [
+        activeCamera.name,
+        activeCamera.zone || filterByCameraId.get(activeCamera.id)?.zone_id
+          ? activeCamera.zone
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' | ')
+    : 'Live Camera';
 
   return (
-    <div className="flex h-full flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-      {/* Unified Card Header */}
+    <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+      {/* Header matching reference card */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Video className="size-4 text-[#1b55f5]" />
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Live Crowd Monitoring &amp; Density
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Live person bounding boxes paired with spatial crowd heatmap
-            </p>
-          </div>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            Live Crowd Monitoring
+          </h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300">
-            <span className="size-1.5 rounded-full bg-emerald-500" />
-            LIVE
-          </span>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-200 dark:hover:bg-white/10">
+            <input
+              type="checkbox"
+              aria-label="Heatmap overlay"
+              checked={showHeatmap}
+              onChange={(e) => setShowHeatmap(e.target.checked)}
+              className="accent-[#1b55f5]"
+            />
+            <Flame className="size-3.5 text-orange-500" />
+            <span>Heatmap</span>
+          </label>
 
-          {liveInfo ? (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
-              {liveInfo.current_count}{' '}
-              {liveInfo.current_count === 1 ? 'person' : 'people'}
-            </span>
+          {showHeatmap ? (
+            <>
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={showGrid}
+                  onChange={(e) => setShowGrid(e.target.checked)}
+                  className="accent-[#1b55f5]"
+                />
+                <Grid3X3 className="size-3" />
+                Grid
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={showCellHits}
+                  onChange={(e) => setShowCellHits(e.target.checked)}
+                  className="accent-[#1b55f5]"
+                />
+                Hits
+              </label>
+            </>
           ) : null}
 
           {cameras.length > 0 ? (
@@ -84,7 +134,7 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
               aria-label="Surveillance camera"
               value={activeCamera?.id ?? ''}
               onChange={(e) => onCameraChange(e.target.value)}
-              className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-[#1b55f5]/20 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-300"
+              className="h-7 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-[#1b55f5]/20 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-300"
             >
               {cameras.map((cam) => (
                 <option key={cam.id} value={cam.id}>
@@ -93,92 +143,113 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
               ))}
             </select>
           ) : null}
+
+          {liveInfo ? (
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+              {liveInfo.current_count}{' '}
+              {liveInfo.current_count === 1 ? 'person' : 'people'}
+            </span>
+          ) : null}
+
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="size-2 rounded-full bg-emerald-500" />
+            LIVE
+          </span>
         </div>
       </div>
 
-      {/* Side-by-side Live Camera (BBoxes) + Live Heatmap inside One Tile */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {/* Left Half: Live Camera Feed with Person BBoxes */}
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-emerald-500" />
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                {activeCamera ? activeCamera.name : 'Live Camera'}
-              </span>
-              {activeCamera?.zone ? (
-                <span className="text-[11px] font-medium text-slate-400">
-                  · {activeCamera.zone}
-                </span>
-              ) : null}
-            </div>
+      {/* Main Hero Live Feed (with optional Heatmap canvas overlay) */}
+      {activeCamera ? (
+        <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 dark:border-white/10">
+          <StreamPlayer
+            key={activeCamera.id}
+            camera={activeCamera}
+            isSubStream={false}
+            aspectRatio="video"
+            showControls={false}
+            showTopHud={false}
+            showTelemetryHUD={false}
+            showAiOverlay={true}
+            allowedClasses={['person']}
+            fallbackFrameDimensions={
+              cameraMediaDimensions[activeCamera.id] ?? null
+            }
+            enablePTZ={false}
+            autoPlay={true}
+            muted={true}
+            className="size-full"
+          />
 
-            {activeCamera ? (
-              <Link
-                to={paths.app.cameraLive.getHref(activeCamera.id)}
-                aria-label={`Open full live view for ${activeCamera.name}`}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1b55f5] hover:underline"
-              >
-                <span>Expand</span>
-                <ExternalLink className="size-3" />
-              </Link>
-            ) : null}
+          {showHeatmap ? (
+            <PersonHeatmapCanvas
+              heatmap={heatmap}
+              showGrid={showGrid}
+              showCellHits={showCellHits}
+              className="pointer-events-none absolute inset-0 z-10 size-full"
+            />
+          ) : null}
+
+          <div className="pointer-events-none absolute left-3 top-3 z-20 rounded-md bg-slate-950/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+            {activeHeroLabel}
           </div>
 
-          {activeCamera ? (
-            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 dark:border-white/10">
-              <StreamPlayer
-                key={activeCamera.id}
-                camera={activeCamera}
-                isSubStream={false}
-                aspectRatio="video"
-                showControls={false}
-                showTopHud={false}
-                showTelemetryHUD={false}
-                showAiOverlay={true}
-                allowedClasses={['person']}
-                fallbackFrameDimensions={
-                  cameraMediaDimensions[activeCamera.id] ?? null
-                }
-                enablePTZ={false}
-                autoPlay={true}
-                muted={true}
-                className="size-full"
-              />
-            </div>
-          ) : (
-            <div className="flex aspect-video w-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-xs text-slate-400 dark:border-white/10 dark:bg-white/[0.02]">
-              No Person-enabled cameras available.
-            </div>
-          )}
+          <Link
+            to={paths.app.cameraLive.getHref(activeCamera.id)}
+            aria-label={`Open full live view for ${activeCamera.name}`}
+            className="absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-md bg-slate-950/70 px-2 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-sm transition hover:bg-slate-950"
+          >
+            <span>Expand</span>
+            <ExternalLink className="size-3" />
+          </Link>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-            <span>Person bounding boxes overlay</span>
-            <span className="font-mono text-emerald-600 dark:text-emerald-400">
-              WebRTC · Live
+          {showHeatmap &&
+          !isHeatmapLoading &&
+          (heatmap?.cells?.length ?? 0) === 0 ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
+              <span className="rounded-full border border-white/15 bg-slate-900/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-200 backdrop-blur-sm">
+                No heatmap hits in range
+              </span>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <div className="flex aspect-video w-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-xs text-slate-400 dark:border-white/10 dark:bg-white/[0.02]">
+          No Person-enabled cameras available.
+        </div>
+      )}
+
+      {/* Heatmap Density Legend when Heatmap overlay is active */}
+      {showHeatmap ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <span className="size-2 rounded-full bg-sky-400" />
+              Low
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="size-2 rounded-full bg-amber-500" />
+              Medium
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="size-2 rounded-full bg-red-500" />
+              High
             </span>
           </div>
+          <div className="flex items-center gap-3 font-mono">
+            <span>Total hits: {heatmap?.total_hits ?? 0}</span>
+            <span>Peak cell: {heatmap?.max_cell_hits ?? 0}</span>
+          </div>
         </div>
+      ) : null}
 
-        {/* Right Half: Embedded Live Crowd Density Heatmap */}
-        <PersonCameraHeatmap
-          embedded={true}
-          cameras={filterCameras}
-          selectedCameraId={activeCamera?.id ?? selectedCameraId}
-          onCameraChange={onCameraChange}
-          selectedAdoptedCamera={activeCamera}
-          heatmap={heatmap}
-          isLoading={isHeatmapLoading}
-        />
-      </div>
-
-      {/* Multi-Camera Live Thumbnail Tiles Strip */}
-      {cameras.length > 1 ? (
-        <div className={tileGridClass}>
-          {cameras.slice(0, 6).map((cam) => {
+      {/* Small Thumbnail Strip for Unselected Cameras */}
+      {otherCameras.length > 0 ? (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {otherCameras.slice(0, 6).map((cam, index) => {
             const camLive = liveByCameraId.get(cam.id);
-            const isSelected = activeCamera?.id === cam.id;
             const count = camLive?.current_count ?? 0;
+            const countColor =
+              TILE_COUNT_COLOR_CLASSES[index % TILE_COUNT_COLOR_CLASSES.length];
 
             return (
               <button
@@ -186,11 +257,7 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
                 type="button"
                 onClick={() => onCameraChange(cam.id)}
                 aria-label={`Select camera ${cam.name}`}
-                className={`group flex flex-col overflow-hidden rounded-xl border text-left transition ${
-                  isSelected
-                    ? 'border-[#1b55f5] bg-blue-50/40 ring-1 ring-[#1b55f5] dark:bg-blue-500/10'
-                    : 'border-slate-200/90 bg-slate-50/70 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20'
-                }`}
+                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/70 text-left transition hover:border-[#1b55f5]/60 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/25"
               >
                 <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
                   <StreamPlayer
@@ -210,30 +277,18 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
                     muted={true}
                     className="size-full"
                   />
-                  <span
-                    className={`absolute left-2 top-2 z-20 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold backdrop-blur-sm ${
-                      camLive?.is_stale
-                        ? 'bg-amber-950/80 text-amber-300'
-                        : 'bg-emerald-950/80 text-emerald-300'
-                    }`}
-                  >
-                    <span
-                      className={`size-1.5 rounded-full ${
-                        camLive?.is_stale ? 'bg-amber-400' : 'bg-emerald-400'
-                      }`}
-                    />
-                    {camLive?.is_stale ? 'STALE' : 'LIVE'}
-                  </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+                <div className="flex items-center justify-between gap-2 bg-white px-2.5 py-2 dark:bg-brand-dark-card">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <MapPin className="size-3.5 shrink-0 text-[#1b55f5]" />
                     <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
                       {cam.name}
                     </span>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 text-xs font-extrabold tabular-nums ${countColor}`}
+                  >
                     <Users className="size-3.5" />
                     {count}
                   </span>

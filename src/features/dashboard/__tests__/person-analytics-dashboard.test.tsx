@@ -295,6 +295,13 @@ describe('PersonAnalyticsDashboard', () => {
     expect(screen.getByText('Peak Occupancy')).toBeInTheDocument();
     expect(screen.getAllByText('12').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Filling').length).toBeGreaterThanOrEqual(1);
+
+    const heatmapCheckbox = screen.getByRole('checkbox', {
+      name: 'Heatmap overlay',
+    });
+    expect(heatmapCheckbox).not.toBeChecked();
+    fireEvent.click(heatmapCheckbox);
+
     expect(await screen.findByText('Total hits: 32')).toBeInTheDocument();
     expect(screen.getByText('Peak cell: 6')).toBeInTheDocument();
 
@@ -585,14 +592,17 @@ describe('PersonAnalyticsDashboard', () => {
       { timeout: 4000 },
     );
     expect(
-      screen.getByRole('button', { name: 'Select camera Lobby-Cam-01' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Select camera Lobby-Cam-01' }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(secondTile);
 
     expect(screen.getByLabelText('Surveillance camera')).toHaveValue(
       'cam-gate-2',
     );
+    expect(
+      screen.getByRole('button', { name: 'Select camera Lobby-Cam-01' }),
+    ).toBeInTheDocument();
   });
 
   it('shows count, watchlist, and alert rule badges without tracking_id in Recent Person Events', async () => {

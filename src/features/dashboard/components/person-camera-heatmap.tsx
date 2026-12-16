@@ -9,38 +9,20 @@ import type {
   PersonCameraFilterItem,
 } from '../types/person-analytics';
 
-interface PersonCameraHeatmapProps {
-  cameras: PersonCameraFilterItem[];
-  selectedCameraId: string;
-  onCameraChange: (cameraId: string) => void;
-  selectedAdoptedCamera?: AdoptedCamera | null;
+interface PersonHeatmapCanvasProps {
   heatmap?: CameraHeatmapResponse;
-  isLoading?: boolean;
-  embedded?: boolean;
+  showGrid?: boolean;
+  showCellHits?: boolean;
+  className?: string;
 }
 
-export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
-  cameras,
-  selectedCameraId,
-  onCameraChange,
-  selectedAdoptedCamera,
+export const PersonHeatmapCanvas: React.FC<PersonHeatmapCanvasProps> = ({
   heatmap,
-  isLoading = false,
-  embedded = false,
+  showGrid = false,
+  showCellHits = false,
+  className = 'pointer-events-none absolute inset-0 z-20 size-full',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [showGrid, setShowGrid] = useState(false);
-  const [showCellHits, setShowCellHits] = useState(false);
-  const [snapshotFailed, setSnapshotFailed] = useState(false);
-  const [backdropMode, setBackdropMode] = useState<'live' | 'snapshot'>('live');
-
-  const snapshotUrl = heatmap?.snapshot_url ?? null;
-  const canShowLive = Boolean(selectedAdoptedCamera);
-  const showLiveStream = canShowLive && backdropMode === 'live';
-
-  useEffect(() => {
-    setSnapshotFailed(false);
-  }, [snapshotUrl, selectedCameraId]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -112,6 +94,43 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
     }
     ctx.textAlign = 'left';
   }, [heatmap, showGrid, showCellHits]);
+
+  return (
+    <canvas ref={canvasRef} width={640} height={360} className={className} />
+  );
+};
+
+interface PersonCameraHeatmapProps {
+  cameras: PersonCameraFilterItem[];
+  selectedCameraId: string;
+  onCameraChange: (cameraId: string) => void;
+  selectedAdoptedCamera?: AdoptedCamera | null;
+  heatmap?: CameraHeatmapResponse;
+  isLoading?: boolean;
+  embedded?: boolean;
+}
+
+export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
+  cameras,
+  selectedCameraId,
+  onCameraChange,
+  selectedAdoptedCamera,
+  heatmap,
+  isLoading = false,
+  embedded = false,
+}) => {
+  const [showGrid, setShowGrid] = useState(false);
+  const [showCellHits, setShowCellHits] = useState(false);
+  const [snapshotFailed, setSnapshotFailed] = useState(false);
+  const [backdropMode, setBackdropMode] = useState<'live' | 'snapshot'>('live');
+
+  const snapshotUrl = heatmap?.snapshot_url ?? null;
+  const canShowLive = Boolean(selectedAdoptedCamera);
+  const showLiveStream = canShowLive && backdropMode === 'live';
+
+  useEffect(() => {
+    setSnapshotFailed(false);
+  }, [snapshotUrl, selectedCameraId]);
 
   const wrapperClass = embedded
     ? 'flex flex-col gap-2'
@@ -196,7 +215,6 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
         </div>
       </div>
 
-      {/* Exact 16:9 container matching 32x18 grid and object-contain video */}
       <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 dark:border-white/10">
         {showLiveStream && selectedAdoptedCamera ? (
           <StreamPlayer
@@ -230,11 +248,10 @@ export const PersonCameraHeatmap: React.FC<PersonCameraHeatmapProps> = ({
           </div>
         )}
 
-        <canvas
-          ref={canvasRef}
-          width={640}
-          height={360}
-          className="pointer-events-none absolute inset-0 z-20 size-full"
+        <PersonHeatmapCanvas
+          heatmap={heatmap}
+          showGrid={showGrid}
+          showCellHits={showCellHits}
         />
 
         {!isLoading && (heatmap?.cells?.length ?? 0) === 0 ? (

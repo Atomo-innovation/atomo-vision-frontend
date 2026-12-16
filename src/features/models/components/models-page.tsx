@@ -1,6 +1,7 @@
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { useNotifications } from '@/components/ui/notifications';
 import { Spinner } from '@/components/ui/spinner';
 import { useUser } from '@/lib/auth';
@@ -9,9 +10,10 @@ import { useCreateModel } from '../api/create-model';
 import { useDeleteModel } from '../api/delete-model';
 import { useModels } from '../api/get-models';
 import { useUpdateModel } from '../api/update-model';
+import { extractApiErrorMessage } from '../schemas';
 import {
-  DetectionModel,
   CreateDetectionModelDTO,
+  DetectionModel,
   UpdateDetectionModelDTO,
 } from '../types';
 
@@ -22,7 +24,7 @@ import { ModelsList } from './models-list';
 export const ModelsPage = () => {
   const { data: user } = useUser();
   const { addNotification } = useNotifications();
-  const { data: models, isLoading, isError } = useModels();
+  const { data: models, isLoading, isError, refetch } = useModels();
 
   const createModelMutation = useCreateModel();
   const updateModelMutation = useUpdateModel();
@@ -32,7 +34,11 @@ export const ModelsPage = () => {
   const [detailsModel, setDetailsModel] = useState<DetectionModel | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
-  const canMutate = user?.role_name === 'admin' || user?.role_name === 'owner';
+  const normalizedRole = user?.role_name?.toLowerCase();
+  const canMutate =
+    normalizedRole === 'admin' ||
+    normalizedRole === 'owner' ||
+    normalizedRole === 'super_admin';
 
   const handleCreateModel = (values: CreateDetectionModelDTO) => {
     createModelMutation.mutate(values, {
@@ -49,8 +55,7 @@ export const ModelsPage = () => {
         addNotification({
           type: 'error',
           title: 'Failed to create model',
-          message:
-            error instanceof Error ? error.message : 'Unknown error occurred',
+          message: extractApiErrorMessage(error),
         });
       },
     });
@@ -65,15 +70,14 @@ export const ModelsPage = () => {
           addNotification({
             type: 'success',
             title: 'Model updated',
-            message: 'Confidence threshold has been updated.',
+            message: `${updatedModel.model_name} has been updated.`,
           });
         },
         onError: (error) => {
           addNotification({
             type: 'error',
             title: 'Failed to update model',
-            message:
-              error instanceof Error ? error.message : 'Unknown error occurred',
+            message: extractApiErrorMessage(error),
           });
         },
       },
@@ -97,8 +101,7 @@ export const ModelsPage = () => {
         addNotification({
           type: 'error',
           title: 'Failed to delete model',
-          message:
-            error instanceof Error ? error.message : 'Unknown error occurred',
+          message: extractApiErrorMessage(error),
         });
       },
     });
@@ -122,8 +125,18 @@ export const ModelsPage = () => {
           </h3>
           <p className="mt-1.5 max-w-md text-sm opacity-80">
             There was a problem fetching the models from the server. Please
-            check your network connection and try refreshing the page.
+            check your network connection and try again.
           </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="mt-4"
+          >
+            <RefreshCw className="mr-1.5 size-4" />
+            Retry
+          </Button>
         </div>
       </div>
     );
@@ -146,6 +159,7 @@ export const ModelsPage = () => {
 
       <CreateModelDialog
         open={addOpen}
+        isSaving={createModelMutation.isPending}
         onClose={() => setAddOpen(false)}
         onSave={handleCreateModel}
       />
