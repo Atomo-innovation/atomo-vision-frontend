@@ -1,3 +1,4 @@
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
@@ -17,6 +18,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { useDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import {
+  getCameraAssignmentsQueryOptions,
+  getDeviceDesiredJobsQueryOptions,
+} from '@/services/camera-assignments.service';
 
 import {
   usePersonAnalyticsFilters,
@@ -184,27 +189,74 @@ export const PersonAnalyticsDashboard: React.FC<
   const adoptedCamerasQuery = useAdoptedCameras({
     queryConfig: { enabled: isConfigured },
   });
-  const personAdoptedCameras = useMemo(() => {
+  const matchedAdoptedCameras = useMemo(() => {
     const allowedIds = new Set(filteredCameras.map((cam) => cam.camera_id));
     return (adoptedCamerasQuery.data ?? []).filter((cam) =>
       allowedIds.has(cam.id),
     );
   }, [adoptedCamerasQuery.data, filteredCameras]);
 
+  const uniqueDeviceIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          matchedAdoptedCameras
+            .map((cam) => cam.companyDeviceId)
+            .filter(Boolean),
+        ),
+      ),
+    [matchedAdoptedCameras],
+  );
+
+  const assignmentQueries = useQueries({
+    queries: uniqueDeviceIds.map((deviceId) => ({
+      ...getCameraAssignmentsQueryOptions(deviceId),
+      retry: false,
+    })),
+  });
+
+  const desiredJobQueries = useQueries({
+    queries: uniqueDeviceIds.map((deviceId) => ({
+      ...getDeviceDesiredJobsQueryOptions(deviceId),
+      retry: false,
+    })),
+  });
+
+  const runningJobCameraIds = useMemo(() => {
+    const runningIds = new Set<string>();
+    for (const query of assignmentQueries) {
+      for (const item of query.data ?? []) {
+        if (item.is_deleted) continue;
+        const status = String(item.status || '').toLowerCase();
+        const runtime = String(item.runtime_status || '').toLowerCase();
+        if (status === 'running' || runtime === 'running') {
+          runningIds.add(String(item.camera_id));
+        }
+      }
+    }
+    for (const query of desiredJobQueries) {
+      const jobs = query.data?.jobs ?? {};
+      for (const job of Object.values(jobs)) {
+        if (!job?.camera_id) continue;
+        const models = job.models ?? [];
+        const hasPersonModel =
+          models.length === 0 ||
+          models.some((m) =>
+            String(m.model_name ?? m.model_type ?? '')
+              .toLowerCase()
+              .includes('person'),
+          );
+        if (hasPersonModel) {
+          runningIds.add(String(job.camera_id));
+        }
+      }
+    }
+    return runningIds;
+  }, [assignmentQueries, desiredJobQueries]);
+
   const fromIso = useMemo(() => toIsoOrUndefined(customFrom), [customFrom]);
   const toIso = useMemo(() => toIsoOrUndefined(customTo), [customTo]);
   const customReady = timeRange !== 'custom' || Boolean(fromIso && toIso);
-
-  const selectedFocusCameraId = useMemo(() => {
-    if (cameraId) return cameraId;
-    if (
-      activeCameraSelection &&
-      filteredCameras.some((cam) => cam.camera_id === activeCameraSelection)
-    ) {
-      return activeCameraSelection;
-    }
-    return filteredCameras[0]?.camera_id ?? '';
-  }, [cameraId, activeCameraSelection, filteredCameras]);
 
   const liveQuery = usePersonLiveOccupancy(
     {
@@ -213,6 +265,47 @@ export const PersonAnalyticsDashboard: React.FC<
     },
     { enabled: isConfigured },
   );
+
+  const rankedCameras = useMemo(() => {
+    const liveById = new Map(
+      (liveQuery.data?.cameras ?? []).map((item) => [item.camera_id, item]),
+    );
+    const scoreOf = (cam: (typeof filteredCameras)[number]) => {
+      const liveCam = liveById.get(cam.camera_id);
+      let score = 0;
+      if (runningJobCameraIds.has(cam.camera_id)) score += 100;
+      if (liveCam && !liveCam.is_stale) score += 20;
+      if ((liveCam?.current_count ?? 0) > 0) score += 10;
+      if ((cam.camera_status || '').toLowerCase() === 'online') score += 5;
+      return score;
+    };
+    return filteredCameras
+      .map((cam, index) => ({ cam, index, score: scoreOf(cam) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .map((entry) => entry.cam);
+  }, [filteredCameras, liveQuery.data?.cameras, runningJobCameraIds]);
+
+  const personAdoptedCameras = useMemo(() => {
+    const rankIndex = new Map(
+      rankedCameras.map((cam, idx) => [cam.camera_id, idx]),
+    );
+    return [...matchedAdoptedCameras].sort(
+      (a, b) =>
+        (rankIndex.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (rankIndex.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    );
+  }, [matchedAdoptedCameras, rankedCameras]);
+
+  const selectedFocusCameraId = useMemo(() => {
+    if (cameraId) return cameraId;
+    if (
+      activeCameraSelection &&
+      rankedCameras.some((cam) => cam.camera_id === activeCameraSelection)
+    ) {
+      return activeCameraSelection;
+    }
+    return rankedCameras[0]?.camera_id ?? '';
+  }, [cameraId, activeCameraSelection, rankedCameras]);
 
   const footfallQuery = usePersonFootfall(
     {
@@ -300,6 +393,7 @@ export const PersonAnalyticsDashboard: React.FC<
 
   const handleZoneChange = (nextZoneId: string) => {
     setZoneId(nextZoneId);
+    setActiveCameraSelection('');
     if (
       cameraId &&
       nextZoneId &&
@@ -311,11 +405,17 @@ export const PersonAnalyticsDashboard: React.FC<
     }
   };
 
+  const queryClient = useQueryClient();
+
   const handleRefreshAll = () => {
     void filtersQuery.refetch();
     void liveQuery.refetch();
     void footfallQuery.refetch();
     void zoneDensityQuery.refetch();
+    void recentMediaQuery.refetch();
+    void queryClient.invalidateQueries({
+      queryKey: ['detection-events', 'search'],
+    });
     if (selectedFocusCameraId) {
       void cameraHeatmapQuery.refetch();
     }
@@ -753,6 +853,7 @@ export const PersonAnalyticsDashboard: React.FC<
 
             <PersonRecentEvents
               cameraId={cameraId || undefined}
+              zoneId={zoneId || undefined}
               onViewAll={onViewHistory}
             />
           </div>

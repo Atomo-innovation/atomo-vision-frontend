@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnchoredToastProvider, ToastProvider } from '@/components/ui/toast';
 import { AppSidebar } from '@/features/app-shell/components/app-sidebar';
+import { CameraLivePage } from '@/features/cameras/live/components/camera-live-page';
 import { server } from '@/testing/mocks/server';
 
 import { MainDashboard } from '../components/main-dashboard';
@@ -74,12 +75,27 @@ const setupActivePersonAnalyticsHandlers = (options?: {
         {
           camera_id: 'cam-lobby-1',
           camera_name: 'Lobby-Cam-01',
+          company_device_id: 'dev-1',
           camera_status: 'online',
           zone_id: 'zone-lobby',
           zone_name: 'Main Lobby',
           rtsp_url: 'rtsp://127.0.0.1:8554/lobby',
         },
       ]),
+    ),
+    http.get('*/devices/:deviceId/camera-assignments', () =>
+      HttpResponse.json([]),
+    ),
+    http.get('*/devices/:deviceId/desired-jobs', ({ params }) =>
+      HttpResponse.json({
+        device_name: String(params.deviceId || 'dev-1'),
+        jobs: {},
+      }),
+    ),
+    http.get('*/devices', () => HttpResponse.json([])),
+    http.get('*/zones', () => HttpResponse.json([])),
+    http.get('*/auth/me', () =>
+      HttpResponse.json({ user_id: 'user-1', company_id: 'comp-1' }),
     ),
     http.get('*/detection-events', ({ request }) => {
       options?.onDetectionEventsRequest?.(request.url);
@@ -660,5 +676,157 @@ describe('PersonAnalyticsDashboard', () => {
     expect(
       screen.queryByText(/41147059-raw-frame-path/i),
     ).not.toBeInTheDocument();
+  });
+
+  it('always selects the running Person job camera as the main stream on load', async () => {
+    setupActivePersonAnalyticsHandlers();
+    server.use(
+      http.get('*/cameras', () =>
+        HttpResponse.json([
+          {
+            camera_id: 'cam-lobby-1',
+            camera_name: 'Lobby-Cam-01',
+            company_device_id: 'dev-1',
+            camera_status: 'online',
+            zone_id: 'zone-lobby',
+            zone_name: 'Main Lobby',
+            rtsp_url: 'rtsp://127.0.0.1:8554/lobby',
+          },
+          {
+            camera_id: 'cam-gate-2',
+            camera_name: 'Gate-Cam-02',
+            company_device_id: 'dev-1',
+            camera_status: 'online',
+            zone_id: 'zone-lobby',
+            zone_name: 'Main Lobby',
+            rtsp_url: 'rtsp://127.0.0.1:8554/gate',
+          },
+        ]),
+      ),
+      http.get('*/person-analytics/filters', () =>
+        HttpResponse.json({
+          is_person_model_configured: true,
+          setup_prompt: null,
+          cameras: [
+            {
+              camera_id: 'cam-lobby-1',
+              camera_name: 'Lobby-Cam-01',
+              zone_id: 'zone-lobby',
+              camera_status: 'online',
+            },
+            {
+              camera_id: 'cam-gate-2',
+              camera_name: 'Gate-Cam-02',
+              zone_id: 'zone-lobby',
+              camera_status: 'online',
+            },
+          ],
+          zones: [
+            {
+              zone_id: 'zone-lobby',
+              name: 'Main Lobby',
+              parent_id: null,
+              branch_id: 'branch-1',
+              zone_type: 'area',
+              max_capacity: 10,
+            },
+          ],
+        }),
+      ),
+      http.get('*/devices/:deviceId/camera-assignments', () =>
+        HttpResponse.json([
+          {
+            camera_assign_id: 'assign-1',
+            model_assign_id: 'model-1',
+            camera_id: 'cam-lobby-1',
+            company_device_id: 'dev-1',
+            confidence_threshold: 0.5,
+            status: 'stopped',
+            runtime_status: 'stopped',
+            start_date: '2026-12-16T00:00:00Z',
+          },
+          {
+            camera_assign_id: 'assign-2',
+            model_assign_id: 'model-1',
+            camera_id: 'cam-gate-2',
+            company_device_id: 'dev-1',
+            confidence_threshold: 0.5,
+            status: 'running',
+            runtime_status: 'running',
+            start_date: '2026-12-16T00:00:00Z',
+          },
+        ]),
+      ),
+    );
+
+    renderWithProviders(<PersonAnalyticsDashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Surveillance camera')).toHaveValue(
+        'cam-gate-2',
+      );
+    });
+    expect(
+      screen.getByRole('button', { name: 'Select camera Lobby-Cam-01' }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders expanded CameraLivePage in Atomo theme without Snapshot, Record Clip, or Replay Clip', async () => {
+    setupActivePersonAnalyticsHandlers();
+    const eventPayload = {
+      items: [
+        {
+          event_id: 'evt-live-1',
+          occurred_at: '2026-12-16T12:30:00Z',
+          camera_id: 'cam-lobby-1',
+          camera_name: 'Lobby-Cam-01',
+          zone_name: 'Main Lobby',
+          class_name: 'person',
+          event_type: 'person_count_detected',
+          confidence: 0.88,
+        },
+      ],
+      page: 1,
+      page_number: 1,
+      page_size: 10,
+      total: 1,
+    };
+    server.use(
+      http.get('*/detection-events', () => HttpResponse.json(eventPayload)),
+      http.get('*/detection-events/search', () =>
+        HttpResponse.json(eventPayload),
+      ),
+    );
+
+    renderWithProviders(
+      <CameraLivePage
+        camera={{
+          id: 'cam-lobby-1',
+          name: 'Lobby-Cam-01',
+          status: 'Online',
+          cameraStatus: 'online',
+          companyDeviceId: 'dev-1',
+          mediaServerId: null,
+          cameraType: 'RTSP',
+          manufacturer: 'RTSP',
+          model: '1080p',
+          room: 'Main Lobby',
+          location: 'Main Lobby',
+          zoneId: 'zone-lobby',
+          zone: 'Main Lobby',
+          department: '',
+          cameraGroup: '',
+          provider: 'RTSP',
+          lastSeen: 'just now',
+          rtspUrl: 'rtsp://127.0.0.1:8554/lobby',
+        }}
+      />,
+    );
+
+    expect(await screen.findByText('View Details →')).toBeInTheDocument();
+    expect(screen.queryByText(/Snapshot/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Record 30s Clip/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Replay Clip/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Push to Talk/i)).not.toBeInTheDocument();
   });
 });
