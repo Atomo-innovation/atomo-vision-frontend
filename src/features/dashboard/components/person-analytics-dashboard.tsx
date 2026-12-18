@@ -1,3 +1,4 @@
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
@@ -17,6 +18,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { useDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import {
+  getCameraAssignmentsQueryOptions,
+  getDeviceDesiredJobsQueryOptions,
+} from '@/services/camera-assignments.service';
 
 import {
   usePersonAnalyticsFilters,
@@ -184,27 +189,74 @@ export const PersonAnalyticsDashboard: React.FC<
   const adoptedCamerasQuery = useAdoptedCameras({
     queryConfig: { enabled: isConfigured },
   });
-  const personAdoptedCameras = useMemo(() => {
+  const matchedAdoptedCameras = useMemo(() => {
     const allowedIds = new Set(filteredCameras.map((cam) => cam.camera_id));
     return (adoptedCamerasQuery.data ?? []).filter((cam) =>
       allowedIds.has(cam.id),
     );
   }, [adoptedCamerasQuery.data, filteredCameras]);
 
+  const uniqueDeviceIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          matchedAdoptedCameras
+            .map((cam) => cam.companyDeviceId)
+            .filter(Boolean),
+        ),
+      ),
+    [matchedAdoptedCameras],
+  );
+
+  const assignmentQueries = useQueries({
+    queries: uniqueDeviceIds.map((deviceId) => ({
+      ...getCameraAssignmentsQueryOptions(deviceId),
+      retry: false,
+    })),
+  });
+
+  const desiredJobQueries = useQueries({
+    queries: uniqueDeviceIds.map((deviceId) => ({
+      ...getDeviceDesiredJobsQueryOptions(deviceId),
+      retry: false,
+    })),
+  });
+
+  const runningJobCameraIds = useMemo(() => {
+    const runningIds = new Set<string>();
+    for (const query of assignmentQueries) {
+      for (const item of query.data ?? []) {
+        if (item.is_deleted) continue;
+        const status = String(item.status || '').toLowerCase();
+        const runtime = String(item.runtime_status || '').toLowerCase();
+        if (status === 'running' || runtime === 'running') {
+          runningIds.add(String(item.camera_id));
+        }
+      }
+    }
+    for (const query of desiredJobQueries) {
+      const jobs = query.data?.jobs ?? {};
+      for (const job of Object.values(jobs)) {
+        if (!job?.camera_id) continue;
+        const models = job.models ?? [];
+        const hasPersonModel =
+          models.length === 0 ||
+          models.some((m) =>
+            String(m.model_name ?? m.model_type ?? '')
+              .toLowerCase()
+              .includes('person'),
+          );
+        if (hasPersonModel) {
+          runningIds.add(String(job.camera_id));
+        }
+      }
+    }
+    return runningIds;
+  }, [assignmentQueries, desiredJobQueries]);
+
   const fromIso = useMemo(() => toIsoOrUndefined(customFrom), [customFrom]);
   const toIso = useMemo(() => toIsoOrUndefined(customTo), [customTo]);
   const customReady = timeRange !== 'custom' || Boolean(fromIso && toIso);
-
-  const selectedFocusCameraId = useMemo(() => {
-    if (cameraId) return cameraId;
-    if (
-      activeCameraSelection &&
-      filteredCameras.some((cam) => cam.camera_id === activeCameraSelection)
-    ) {
-      return activeCameraSelection;
-    }
-    return filteredCameras[0]?.camera_id ?? '';
-  }, [cameraId, activeCameraSelection, filteredCameras]);
 
   const liveQuery = usePersonLiveOccupancy(
     {
@@ -213,6 +265,47 @@ export const PersonAnalyticsDashboard: React.FC<
     },
     { enabled: isConfigured },
   );
+
+  const rankedCameras = useMemo(() => {
+    const liveById = new Map(
+      (liveQuery.data?.cameras ?? []).map((item) => [item.camera_id, item]),
+    );
+    const scoreOf = (cam: (typeof filteredCameras)[number]) => {
+      const liveCam = liveById.get(cam.camera_id);
+      let score = 0;
+      if (runningJobCameraIds.has(cam.camera_id)) score += 100;
+      if (liveCam && !liveCam.is_stale) score += 20;
+      if ((liveCam?.current_count ?? 0) > 0) score += 10;
+      if ((cam.camera_status || '').toLowerCase() === 'online') score += 5;
+      return score;
+    };
+    return filteredCameras
+      .map((cam, index) => ({ cam, index, score: scoreOf(cam) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .map((entry) => entry.cam);
+  }, [filteredCameras, liveQuery.data?.cameras, runningJobCameraIds]);
+
+  const personAdoptedCameras = useMemo(() => {
+    const rankIndex = new Map(
+      rankedCameras.map((cam, idx) => [cam.camera_id, idx]),
+    );
+    return [...matchedAdoptedCameras].sort(
+      (a, b) =>
+        (rankIndex.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (rankIndex.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    );
+  }, [matchedAdoptedCameras, rankedCameras]);
+
+  const selectedFocusCameraId = useMemo(() => {
+    if (cameraId) return cameraId;
+    if (
+      activeCameraSelection &&
+      rankedCameras.some((cam) => cam.camera_id === activeCameraSelection)
+    ) {
+      return activeCameraSelection;
+    }
+    return rankedCameras[0]?.camera_id ?? '';
+  }, [cameraId, activeCameraSelection, rankedCameras]);
 
   const footfallQuery = usePersonFootfall(
     {
@@ -300,6 +393,7 @@ export const PersonAnalyticsDashboard: React.FC<
 
   const handleZoneChange = (nextZoneId: string) => {
     setZoneId(nextZoneId);
+    setActiveCameraSelection('');
     if (
       cameraId &&
       nextZoneId &&
@@ -311,11 +405,17 @@ export const PersonAnalyticsDashboard: React.FC<
     }
   };
 
+  const queryClient = useQueryClient();
+
   const handleRefreshAll = () => {
     void filtersQuery.refetch();
     void liveQuery.refetch();
     void footfallQuery.refetch();
     void zoneDensityQuery.refetch();
+    void recentMediaQuery.refetch();
+    void queryClient.invalidateQueries({
+      queryKey: ['detection-events', 'search'],
+    });
     if (selectedFocusCameraId) {
       void cameraHeatmapQuery.refetch();
     }
@@ -494,111 +594,10 @@ export const PersonAnalyticsDashboard: React.FC<
         </Button>
       </div>
 
-      {/* Row 1: 4 Compact KPI Cards with Sparklines */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <Users className="size-4 shrink-0 text-[#1b55f5]" />
-              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Live Occupancy
-              </p>
-              <span
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${overallBadge.badge}`}
-              >
-                {overallBadge.label}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
-                {liveData?.total_occupancy ?? 0}
-              </span>
-              {liveData?.total_capacity ? (
-                <span className="text-xs font-semibold text-slate-400">
-                  / {liveData.total_capacity} (
-                  {liveData.overall_utilization_pct?.toFixed(0) ?? 0}%)
-                </span>
-              ) : null}
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Updated {formatRelativeTimestamp(liveData?.evaluated_at)}
-            </p>
-          </div>
-          <MiniSparkline
-            values={points.map((p) => p.avg_occupancy)}
-            stroke="#1b55f5"
-            gradientId="sparkLive"
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Peak Occupancy
-              </p>
-            </div>
-            <div className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
-              {footfallData?.peak_occupancy ?? 0}
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Max concurrent in range
-            </p>
-          </div>
-          <MiniSparkline
-            values={points.map((p) => p.peak_count)}
-            stroke="#10b981"
-            gradientId="sparkPeak"
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <Activity className="size-4 shrink-0 text-violet-600 dark:text-violet-400" />
-              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Average Occupancy
-              </p>
-            </div>
-            <div className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
-              {(footfallData?.avg_occupancy ?? 0).toFixed(1)}
-            </div>
-            <p className="text-[11px] text-slate-400">Mean crowd per sample</p>
-          </div>
-          <MiniSparkline
-            values={points.map((p) => p.avg_occupancy)}
-            stroke="#8b5cf6"
-            gradientId="sparkAvg"
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <Footprints className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Unique Footfall
-              </p>
-            </div>
-            <div className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
-              {footfallData?.total_unique_tracks ?? 0}
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Distinct tracks observed
-            </p>
-          </div>
-          <MiniSparkline
-            values={points.map((p) => p.unique_track_count)}
-            stroke="#f59e0b"
-            gradientId="sparkFootfall"
-          />
-        </div>
-      </div>
-
-      {/* Row 2: Left (Camera + Heatmap Tile) + Right (Zone Occupancy, Graph, Alerts) */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+      {/* Main Split Grid: Left (Live Crowd Monitoring) | Right (2x2 KPI Boxes + Side-by-Side Zone & Events + Trend Graph) */}
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+        {/* Left Column: Live Crowd Monitoring */}
+        <div className="flex flex-col gap-3 lg:col-span-6">
           <PersonLiveSurveillance
             cameras={personAdoptedCameras}
             filterCameras={filteredCameras}
@@ -611,137 +610,253 @@ export const PersonAnalyticsDashboard: React.FC<
           />
         </div>
 
-        <div className="flex flex-col gap-3 lg:col-span-5">
-          {/* Zone-wise Occupancy */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MapPin className="size-4 text-[#1b55f5]" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Zone-wise Occupancy
-                </h3>
+        {/* Right Column: 2x2 Square KPI Grid + Side-by-Side Zone Occupancy & Recent Events + Trend Graph */}
+        <div className="flex flex-col gap-3 lg:col-span-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex min-h-[144px] flex-col justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Users className="size-4 shrink-0 text-[#1b55f5]" />
+                  <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Live Occupancy
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${overallBadge.badge}`}
+                >
+                  {overallBadge.label}
+                </span>
               </div>
-              <span className="text-xs text-slate-400">
-                Click zone to filter
-              </span>
+              <div className="flex items-end justify-between gap-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
+                    {liveData?.total_occupancy ?? 0}
+                  </span>
+                  {liveData?.total_capacity ? (
+                    <span className="text-xs font-semibold text-slate-400">
+                      / {liveData.total_capacity} (
+                      {liveData.overall_utilization_pct?.toFixed(0) ?? 0}%)
+                    </span>
+                  ) : null}
+                </div>
+                <MiniSparkline
+                  values={points.map((p) => p.avg_occupancy)}
+                  stroke="#1b55f5"
+                  gradientId="sparkLive"
+                />
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Updated {formatRelativeTimestamp(liveData?.evaluated_at)}
+              </p>
             </div>
 
-            {(liveData?.zones?.length ?? 0) === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-white/10">
-                No zone occupancy records available.
+            <div className="flex min-h-[144px] flex-col justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Peak Occupancy
+                </p>
               </div>
-            ) : (
-              <div className="space-y-2.5">
-                {liveData?.zones?.map((zone) => {
-                  const status = zone.status ?? 'unknown';
-                  const statusStyle =
-                    STATUS_BADGE[status] ?? STATUS_BADGE.unknown;
-                  const savedConfig = configByZoneId.get(zone.zone_id);
-                  const density = zoneDensityById.get(zone.zone_id);
-                  const barPct = zone.max_capacity
-                    ? Math.min(100, Math.max(0, zone.utilization_pct ?? 0))
-                    : Math.min(
-                        100,
-                        Math.round(
-                          (zone.current_occupancy / maxZoneOccupancy) * 100,
-                        ),
-                      );
-                  const isSelected = zoneId === zone.zone_id;
+              <div className="flex items-end justify-between gap-2">
+                <div className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
+                  {footfallData?.peak_occupancy ?? 0}
+                </div>
+                <MiniSparkline
+                  values={points.map((p) => p.peak_count)}
+                  stroke="#10b981"
+                  gradientId="sparkPeak"
+                />
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Max concurrent in range
+              </p>
+            </div>
 
-                  return (
-                    <div
-                      key={zone.zone_id}
-                      className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition ${
-                        isSelected
-                          ? 'border-[#1b55f5] bg-blue-50/40 dark:bg-blue-500/10'
-                          : 'border-slate-200/80 bg-slate-50/50 dark:border-white/10 dark:bg-white/[0.02]'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleZoneChange(isSelected ? '' : zone.zone_id)
-                        }
-                        className="min-w-0 flex-1 text-left"
+            <div className="flex min-h-[144px] flex-col justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+              <div className="flex items-center gap-2">
+                <Activity className="size-4 shrink-0 text-violet-600 dark:text-violet-400" />
+                <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Average Occupancy
+                </p>
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
+                  {(footfallData?.avg_occupancy ?? 0).toFixed(1)}
+                </div>
+                <MiniSparkline
+                  values={points.map((p) => p.avg_occupancy)}
+                  stroke="#8b5cf6"
+                  gradientId="sparkAvg"
+                />
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Mean crowd per sample
+              </p>
+            </div>
+
+            <div className="flex min-h-[144px] flex-col justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+              <div className="flex items-center gap-2">
+                <Footprints className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Unique Footfall
+                </p>
+              </div>
+              <div className="flex items-end justify-between gap-2">
+                <div className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
+                  {footfallData?.total_unique_tracks ?? 0}
+                </div>
+                <MiniSparkline
+                  values={points.map((p) => p.unique_track_count)}
+                  stroke="#f59e0b"
+                  gradientId="sparkFootfall"
+                />
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Distinct tracks observed
+              </p>
+            </div>
+          </div>
+
+          {/* Zone-wise Occupancy & Recent Person Events side by side */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <section className="flex h-full flex-col rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MapPin className="size-4 text-[#1b55f5]" />
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Zone-wise Occupancy
+                  </h3>
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  Click zone to filter
+                </span>
+              </div>
+
+              {(liveData?.zones?.length ?? 0) === 0 ? (
+                <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-white/10">
+                  No zone occupancy records available.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {liveData?.zones?.map((zone) => {
+                    const status = zone.status ?? 'unknown';
+                    const statusStyle =
+                      STATUS_BADGE[status] ?? STATUS_BADGE.unknown;
+                    const savedConfig = configByZoneId.get(zone.zone_id);
+                    const density = zoneDensityById.get(zone.zone_id);
+                    const barPct = zone.max_capacity
+                      ? Math.min(100, Math.max(0, zone.utilization_pct ?? 0))
+                      : Math.min(
+                          100,
+                          Math.round(
+                            (zone.current_occupancy / maxZoneOccupancy) * 100,
+                          ),
+                        );
+                    const isSelected = zoneId === zone.zone_id;
+
+                    return (
+                      <div
+                        key={zone.zone_id}
+                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 transition ${
+                          isSelected
+                            ? 'border-[#1b55f5] bg-blue-50/40 dark:bg-blue-500/10'
+                            : 'border-slate-200/80 bg-slate-50/50 dark:border-white/10 dark:bg-white/[0.02]'
+                        }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
-                              {zone.zone_name}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleZoneChange(isSelected ? '' : zone.zone_id)
+                          }
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {zone.zone_name}
+                              </span>
+                              {savedConfig?.is_restricted ? (
+                                <span
+                                  title="Restricted zone"
+                                  className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                >
+                                  <ShieldAlert className="size-2.5" />
+                                  Restricted
+                                </span>
+                              ) : null}
+                            </div>
+                            <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
+                              {zone.current_occupancy}
+                              {zone.max_capacity
+                                ? ` / ${zone.max_capacity}`
+                                : ''}
                             </span>
-                            {savedConfig?.is_restricted ? (
-                              <span
-                                title="Restricted zone"
-                                className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                              >
-                                <ShieldAlert className="size-2.5" />
-                                Restricted
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                              <div
+                                className={`h-full rounded-full transition-all duration-300 ${statusStyle.bar}`}
+                                style={{ width: `${barPct}%` }}
+                              />
+                            </div>
+                            {density ? (
+                              <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                                Avg {density.avg_occupancy.toFixed(1)} · Pk{' '}
+                                {density.peak_occupancy}
                               </span>
                             ) : null}
                           </div>
-                          <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">
-                            {zone.current_occupancy}
-                            {zone.max_capacity ? ` / ${zone.max_capacity}` : ''}
-                          </span>
-                        </div>
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${statusStyle.bar}`}
-                              style={{ width: `${barPct}%` }}
-                            />
-                          </div>
-                          {density ? (
-                            <span className="shrink-0 font-mono text-[10px] text-slate-400">
-                              Avg {density.avg_occupancy.toFixed(1)} · Pk{' '}
-                              {density.peak_occupancy}
-                            </span>
-                          ) : null}
-                        </div>
-                      </button>
+                        </button>
 
-                      <span
-                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusStyle.badge}`}
-                      >
-                        {statusStyle.label}
-                      </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle.badge}`}
+                        >
+                          {statusStyle.label}
+                        </span>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfigTarget({
-                            zoneId: zone.zone_id,
-                            zoneName: zone.zone_name,
-                            zoneType: normalizeZoneType(
-                              savedConfig?.zone_type ?? zone.zone_type,
-                            ),
-                            maxCapacity:
-                              savedConfig?.max_capacity ??
-                              zone.max_capacity ??
-                              null,
-                            fillingThresholdPct:
-                              savedConfig?.filling_threshold_pct ??
-                              zone.filling_threshold_pct ??
-                              60,
-                            fullThresholdPct:
-                              savedConfig?.full_threshold_pct ??
-                              zone.full_threshold_pct ??
-                              90,
-                            isRestricted: savedConfig?.is_restricted ?? false,
-                          })
-                        }
-                        aria-label={`Configure ${zone.zone_name}`}
-                        title="Configure zone capacity"
-                        className="shrink-0 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:text-slate-900 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-400 dark:hover:text-white"
-                      >
-                        <SlidersHorizontal className="size-3.5" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfigTarget({
+                              zoneId: zone.zone_id,
+                              zoneName: zone.zone_name,
+                              zoneType: normalizeZoneType(
+                                savedConfig?.zone_type ?? zone.zone_type,
+                              ),
+                              maxCapacity:
+                                savedConfig?.max_capacity ??
+                                zone.max_capacity ??
+                                null,
+                              fillingThresholdPct:
+                                savedConfig?.filling_threshold_pct ??
+                                zone.filling_threshold_pct ??
+                                60,
+                              fullThresholdPct:
+                                savedConfig?.full_threshold_pct ??
+                                zone.full_threshold_pct ??
+                                90,
+                              isRestricted: savedConfig?.is_restricted ?? false,
+                            })
+                          }
+                          aria-label={`Configure ${zone.zone_name}`}
+                          title="Configure zone capacity"
+                          className="shrink-0 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:text-slate-900 dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-400 dark:hover:text-white"
+                        >
+                          <SlidersHorizontal className="size-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <PersonRecentEvents
+              cameraId={cameraId || undefined}
+              zoneId={zoneId || undefined}
+              onViewAll={onViewHistory}
+            />
+          </div>
 
           {/* Footfall & Occupancy Graph */}
           <PersonFootfallChart
@@ -750,12 +865,6 @@ export const PersonAnalyticsDashboard: React.FC<
             selectedInterval={interval}
             onIntervalChange={setInterval}
             isLoading={footfallQuery.isPending}
-          />
-
-          {/* Recent Person Alerts / Events */}
-          <PersonRecentEvents
-            cameraId={cameraId || undefined}
-            onViewAll={onViewHistory}
           />
         </div>
       </div>

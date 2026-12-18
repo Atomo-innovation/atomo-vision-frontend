@@ -16,6 +16,7 @@ import { api } from '@/lib/api-client';
 
 interface PersonRecentEventsProps {
   cameraId?: string;
+  zoneId?: string;
   onViewAll?: () => void;
 }
 
@@ -165,6 +166,7 @@ const matchesRuleForEvent = (
 
 export const PersonRecentEvents: React.FC<PersonRecentEventsProps> = ({
   cameraId,
+  zoneId,
   onViewAll,
 }) => {
   const [selectedEvent, setSelectedEvent] = useState<DetectionEventDto | null>(
@@ -175,10 +177,19 @@ export const PersonRecentEvents: React.FC<PersonRecentEventsProps> = ({
     filters: {
       class_name: 'person',
       camera_id: cameraId || undefined,
+      zone_id: zoneId || undefined,
       page: 1,
       page_size: 4,
       sort_by: 'created_at',
       sort_order: 'desc',
+    },
+    queryConfig: {
+      staleTime: 0,
+      refetchOnMount: true,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+      refetchInterval: 5000,
+      refetchIntervalInBackground: false,
     },
   });
 

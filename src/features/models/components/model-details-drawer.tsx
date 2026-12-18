@@ -1,15 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X, LayoutGrid, Settings } from 'lucide-react';
+import { LayoutGrid, Settings, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/utils/cn';
 
+import { modelFormSchema, ModelFormValues, toModelPayload } from '../schemas';
 import { DetectionModel, UpdateDetectionModelDTO } from '../types';
 import { getModelIcon } from '../utils/icons';
+
+import { ModelFormFields } from './model-form-fields';
 
 type DrawerTab = 'overview' | 'settings';
 
@@ -23,13 +25,6 @@ type ModelDetailsDrawerProps = {
   isUpdating?: boolean;
   isDeleting?: boolean;
 };
-
-const updateModelSchema = z.object({
-  confidence_threshold: z.coerce
-    .number()
-    .min(0.01, 'Must be at least 0.01')
-    .max(1, 'Cannot exceed 1.0'),
-});
 
 const formatDate = (value: string) => {
   if (!value) return '—';
@@ -54,15 +49,20 @@ export const ModelDetailsDrawer = ({
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
-  } = useForm<UpdateDetectionModelDTO>({
-    resolver: zodResolver(updateModelSchema),
+  } = useForm<ModelFormValues>({
+    resolver: zodResolver(modelFormSchema),
   });
 
   useEffect(() => {
     if (!open || !model) return;
     setTab('overview');
     reset({
+      model_name: model.model_name,
+      model_type: model.model_type ?? '',
+      model_file: model.model_file ?? '',
       confidence_threshold: model.confidence_threshold,
     });
   }, [open, model, reset]);
@@ -78,6 +78,8 @@ export const ModelDetailsDrawer = ({
 
   if (!open || !model) return null;
 
+  const Icon = getModelIcon(model.model_name);
+
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end">
       <button
@@ -89,23 +91,32 @@ export const ModelDetailsDrawer = ({
       <section
         role="dialog"
         aria-modal="true"
+        aria-labelledby="model-details-drawer-title"
         className="relative z-10 flex w-full max-w-md flex-col border-l border-border bg-card shadow-2xl"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-border bg-card/80 px-6 py-5 backdrop-blur-md">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50 text-foreground shadow-sm">
-              {(() => {
-                const Icon = getModelIcon(model.model_name);
-                return <Icon className="size-5" />;
-              })()}
+              <Icon className="size-5" />
             </div>
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              {model.model_name}
-            </h2>
+            <div className="min-w-0">
+              <h2
+                id="model-details-drawer-title"
+                className="truncate text-base font-semibold tracking-tight text-foreground"
+              >
+                {model.model_name}
+              </h2>
+              {model.model_type && (
+                <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                  {model.model_type}
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close"
             className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground active:scale-95"
           >
             <X className="size-4" />
@@ -117,9 +128,10 @@ export const ModelDetailsDrawer = ({
             {(['overview', 'settings'] as DrawerTab[]).map((t) => (
               <button
                 key={t}
+                type="button"
                 onClick={() => setTab(t)}
                 className={cn(
-                  'flex items-center gap-2 border-b-2 py-4 text-sm font-medium transition-colors relative',
+                  'relative flex items-center gap-2 border-b-2 py-4 text-sm font-medium transition-colors',
                   tab === t
                     ? 'border-primary text-primary'
                     : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
@@ -138,48 +150,79 @@ export const ModelDetailsDrawer = ({
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-background/30 p-6">
           {tab === 'overview' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div>
                 <h3 className="text-[13px] font-medium text-muted-foreground">
                   Model ID
                 </h3>
-                <p className="mt-1 inline-block rounded-md border border-border/50 bg-muted/30 px-2.5 py-1 font-mono text-sm text-foreground">
+                <p className="mt-1 inline-block break-all rounded-md border border-border/50 bg-muted/30 px-2.5 py-1 font-mono text-xs text-foreground">
                   {model.model_id}
                 </p>
               </div>
 
               <div>
                 <h3 className="text-[13px] font-medium text-muted-foreground">
-                  Confidence Threshold
+                  Model Name
                 </h3>
                 <p className="mt-1 text-sm font-semibold text-foreground">
-                  {(model.confidence_threshold * 100).toFixed(0)}%
+                  {model.model_name}
                 </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <h3 className="text-[13px] font-medium text-muted-foreground">
+                    Model Type
+                  </h3>
+                  <p className="mt-1 font-mono text-sm text-foreground">
+                    {model.model_type || '—'}
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="text-[13px] font-medium text-muted-foreground">
+                    Confidence Threshold
+                  </h3>
+                  <p className="mt-1 text-sm font-semibold text-foreground">
+                    {(model.confidence_threshold * 100).toFixed(0)}%
+                  </p>
+                </div>
               </div>
 
               <div>
                 <h3 className="text-[13px] font-medium text-muted-foreground">
-                  Created At
+                  Model File
                 </h3>
-                <p className="mt-1 text-sm text-foreground">
-                  {formatDate(model.created_at)}
+                <p className="mt-1 break-all font-mono text-sm text-foreground">
+                  {model.model_file || '—'}
                 </p>
               </div>
 
-              <div>
-                <h3 className="text-[13px] font-medium text-muted-foreground">
-                  Updated At
-                </h3>
-                <p className="mt-1 text-sm text-foreground">
-                  {formatDate(model.updated_at)}
-                </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <h3 className="text-[13px] font-medium text-muted-foreground">
+                    Created At
+                  </h3>
+                  <p className="mt-1 text-sm text-foreground">
+                    {formatDate(model.created_at)}
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="text-[13px] font-medium text-muted-foreground">
+                    Updated At
+                  </h3>
+                  <p className="mt-1 text-sm text-foreground">
+                    {formatDate(model.updated_at)}
+                  </p>
+                </div>
               </div>
 
               <div>
                 <h3 className="text-[13px] font-medium text-muted-foreground">
                   Uploaded By
                 </h3>
-                <p className="mt-1 font-mono text-sm text-foreground">
+                <p className="mt-1 break-all font-mono text-sm text-foreground">
                   {model.uploaded_by ? model.uploaded_by : 'System'}
                 </p>
               </div>
@@ -204,12 +247,13 @@ export const ModelDetailsDrawer = ({
               {canMutate && (
                 <div className="mt-8 border-t border-border pt-6">
                   <Button
+                    type="button"
                     variant="outline"
                     disabled={isDeleting}
                     className="w-full text-destructive transition-all hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive active:scale-[0.98] disabled:opacity-50"
                     onClick={() => onDelete(model.model_id)}
                   >
-                    Delete Model
+                    {isDeleting ? 'Deleting...' : 'Delete Model'}
                   </Button>
                 </div>
               )}
@@ -218,30 +262,19 @@ export const ModelDetailsDrawer = ({
 
           {tab === 'settings' && (
             <form
-              onSubmit={handleSubmit((data) => onUpdate(model.model_id, data))}
+              onSubmit={handleSubmit((data) =>
+                onUpdate(model.model_id, toModelPayload(data)),
+              )}
               className="space-y-6"
             >
-              <div>
-                <label
-                  htmlFor="settings_confidence_threshold"
-                  className="mb-1.5 block text-[13px] font-medium text-foreground"
-                >
-                  Confidence Threshold (0.01 - 1.0)
-                </label>
-                <input
-                  id="settings_confidence_threshold"
-                  type="number"
-                  step="0.01"
-                  disabled={!canMutate}
-                  {...register('confidence_threshold')}
-                  className="block w-full rounded-md border-border bg-background px-3 py-2 shadow-sm transition-colors focus:border-primary focus:ring-primary disabled:bg-muted/50 disabled:text-muted-foreground sm:text-sm"
-                />
-                {errors.confidence_threshold && (
-                  <p className="mt-1.5 text-xs font-medium text-destructive">
-                    {errors.confidence_threshold.message}
-                  </p>
-                )}
-              </div>
+              <ModelFormFields
+                register={register}
+                watch={watch}
+                setValue={setValue}
+                errors={errors}
+                disabled={!canMutate || Boolean(isUpdating)}
+                idPrefix="settings"
+              />
 
               {canMutate && (
                 <div className="mt-8 flex justify-end border-t border-border pt-6">
@@ -250,7 +283,7 @@ export const ModelDetailsDrawer = ({
                     disabled={isUpdating}
                     className="transition-all active:scale-[0.97]"
                   >
-                    Save Changes
+                    {isUpdating ? 'Saving...' : 'Save Changes'}
                   </Button>
                 </div>
               )}
