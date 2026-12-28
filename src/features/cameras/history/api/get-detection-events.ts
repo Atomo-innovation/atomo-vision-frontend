@@ -12,6 +12,7 @@ import type {
   DetectionEventDto,
   DetectionEventFilters,
   DetectionEventListDto,
+  DetectionEventMediaDto,
   DetectionEventObjectDto,
   NumberPlateCorrectionDto,
 } from './detection-types';
@@ -343,3 +344,20 @@ export const useDetectionEvent = ({
     ...queryConfig,
   });
 };
+
+export const getDetectionEventMedia = async (
+  eventId: string,
+): Promise<DetectionEventMediaDto[]> => {
+  const response = await api.get<DetectionEventMediaDto[]>(
+    `/detection-events/${encodeURIComponent(eventId)}/media`,
+  );
+  return Array.isArray(response) ? response : [];
+};
+
+/** The event's main frame and its crops, with presigned MinIO URLs. */
+export const useDetectionEventMedia = (eventId: string) =>
+  useQuery({
+    queryKey: ['detection-events', 'media', String(eventId)],
+    queryFn: () => getDetectionEventMedia(eventId),
+    enabled: Boolean(eventId),
+  });

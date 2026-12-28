@@ -414,7 +414,7 @@ export const PersonDetectionHistory: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs dark:divide-white/10">
-                {events.map((event) => {
+                {events.map((event, index) => {
                   const ts = formatTimestamp(
                     event.occurred_at || event.created_at,
                   );
@@ -424,7 +424,8 @@ export const PersonDetectionHistory: React.FC = () => {
 
                   return (
                     <tr
-                      key={event.event_id}
+                      // One row per detected object: a frame's objects share event_id.
+                      key={event.object_id || `${event.event_id}:${index}`}
                       tabIndex={0}
                       onClick={() => {
                         setSelectedEventId(event.event_id);
