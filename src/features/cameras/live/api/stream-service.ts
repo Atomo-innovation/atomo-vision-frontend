@@ -388,7 +388,33 @@ async function connectViaWhep(
       }
     ).__ATMO_PC__ = pc;
 
-    pc.addTransceiver('video', { direction: 'recvonly' });
+    // Prefer H.264 when the browser exposes it. It is the most widely
+    // hardware-decoded codec across Chrome installations and avoids choosing
+    // a less compatible codec when the media server offers multiple codecs.
+    // Keep the browser's complete codec list so negotiation still falls back
+    // to VP8/VP9/AV1 when H.264 is not available from the source.
+    const videoTransceiver = pc.addTransceiver('video', {
+      direction: 'recvonly',
+    });
+    try {
+      const videoCodecs = RTCRtpReceiver.getCapabilities?.('video')?.codecs;
+      if (videoCodecs?.length && videoTransceiver.setCodecPreferences) {
+        const h264Codecs = videoCodecs.filter((codec) =>
+          codec.mimeType.toLowerCase() === 'video/h264',
+        );
+        const otherCodecs = videoCodecs.filter(
+          (codec) => codec.mimeType.toLowerCase() !== 'video/h264',
+        );
+        if (h264Codecs.length) {
+          videoTransceiver.setCodecPreferences([...h264Codecs, ...otherCodecs]);
+        }
+      }
+    } catch (codecPreferenceError) {
+      // Codec preference APIs are not available in every supported browser.
+      // The browser's normal WebRTC negotiation remains the fallback.
+      console.debug('[stream] Using browser-default video codec order', codecPreferenceError);
+    }
+
     if (enableAudio) {
       pc.addTransceiver('audio', { direction: 'recvonly' });
     }
