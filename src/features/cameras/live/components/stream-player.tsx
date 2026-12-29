@@ -314,6 +314,67 @@ export const StreamPlayer = React.memo(
         }
       }, [autoPlay, isVisible, status]);
 
+      // Per-camera playback diagnostics. A WebRTC peer can reach "connected"
+      // while the browser still has no decodable video frames. Capture the
+      // actual media-element state so a black tile is not mistaken for a
+      // healthy stream during cross-device troubleshooting.
+      useEffect(() => {
+        const video = videoRef.current;
+        if (!video || activeMode !== 'webrtc' || !isVisible) return;
+
+        const report = (eventName: string) => {
+          const tracks = connection.mediaStream?.getVideoTracks() ?? [];
+          console.debug('[StreamPlayer] Video diagnostics', {
+            cameraId: camera.id,
+            cameraName: camera.name,
+            event: eventName,
+            readyState: video.readyState,
+            networkState: video.networkState,
+            videoWidth: video.videoWidth,
+            videoHeight: video.videoHeight,
+            paused: video.paused,
+            currentTime: video.currentTime,
+            error: video.error
+              ? { code: video.error.code, message: video.error.message }
+              : null,
+            tracks: tracks.map((track) => ({
+              id: track.id,
+              readyState: track.readyState,
+              enabled: track.enabled,
+              muted: track.muted,
+            })),
+          });
+        };
+
+        const events = [
+          'loadstart',
+          'loadedmetadata',
+          'loadeddata',
+          'canplay',
+          'playing',
+          'waiting',
+          'stalled',
+          'suspend',
+          'error',
+          'emptied',
+        ] as const;
+        const handlers = events.map((eventName) => {
+          const handler = () => report(eventName);
+          video.addEventListener(eventName, handler);
+          return [eventName, handler] as const;
+        });
+
+        report('diagnostic-start');
+        const intervalId = window.setInterval(() => report('periodic-sample'), 5000);
+
+        return () => {
+          window.clearInterval(intervalId);
+          handlers.forEach(([eventName, handler]) => {
+            video.removeEventListener(eventName, handler);
+          });
+        };
+      }, [camera.id, camera.name, connection.mediaStream, activeMode, isVisible]);
+
       // ─── Anti-Drift Clock Sync Guard (Pinned to Live Edge) ───
       // Gated on isVisible to prevent 100+ background timers when cameras
       // are scrolled off-screen in large camera inventories.
