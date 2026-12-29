@@ -542,6 +542,7 @@ export function createStreamConnection(
   let currentProtocol: StreamProtocol | 'simulated' = 'simulated';
   let peerConnection: RTCPeerConnection | null = null;
   let mediaStream: MediaStream | null = null;
+  let statsInterval: ReturnType<typeof setInterval> | null = null;
   const abortController = new AbortController();
   const connId = `conn_${cameraId}_${Date.now()}`;
 
@@ -569,6 +570,10 @@ export function createStreamConnection(
   };
 
   const cleanup = () => {
+    if (statsInterval) {
+      clearInterval(statsInterval);
+      statsInterval = null;
+    }
     if (peerConnection) {
       peerConnection.ontrack = null;
       peerConnection.onicecandidate = null;
@@ -598,6 +603,63 @@ export function createStreamConnection(
     connection.mediaStream = stream;
 
     onMediaStreamChange?.(stream);
+
+    // A peer connection can be "connected" while the browser receives no
+    // usable video frames. Log inbound RTP and the negotiated codec per
+    // camera so black tiles can be diagnosed on the affected browser.
+    if (statsInterval) clearInterval(statsInterval);
+    const logVideoStats = async () => {
+      const activePeer = peerConnection;
+      if (!activePeer || activePeer.connectionState === 'closed') return;
+      try {
+        const report = await activePeer.getStats();
+        const codecs = new Map<string, string>();
+        report.forEach((entry) => {
+          if (entry.type === 'codec') {
+            const codec = entry as RTCCodecStats;
+            codecs.set(codec.id, codec.mimeType);
+          }
+        });
+        const inboundVideo = Array.from(report.values())
+          .filter(
+            (entry) =>
+              entry.type === 'inbound-rtp' &&
+              (entry as RTCInboundRtpStreamStats).kind === 'video',
+          )
+          .map((entry) => {
+            const stat = entry as RTCInboundRtpStreamStats;
+            return {
+              codec: stat.codecId ? codecs.get(stat.codecId) : undefined,
+              ssrc: stat.ssrc,
+              packetsReceived: stat.packetsReceived,
+              packetsLost: stat.packetsLost,
+              bytesReceived: stat.bytesReceived,
+              framesReceived: stat.framesReceived,
+              framesDecoded: stat.framesDecoded,
+              framesDropped: stat.framesDropped,
+              frameWidth: stat.frameWidth,
+              frameHeight: stat.frameHeight,
+              framesPerSecond: stat.framesPerSecond,
+              freezeCount: stat.freezeCount,
+            };
+          });
+        console.debug('[stream] WebRTC inbound video stats', {
+          cameraId,
+          cameraName: mediaServer?.name,
+          connectionState: activePeer.connectionState,
+          iceConnectionState: activePeer.iceConnectionState,
+          signalingState: activePeer.signalingState,
+          inboundVideo,
+        });
+      } catch (error) {
+        console.debug('[stream] Unable to read WebRTC stats', {
+          cameraId,
+          error,
+        });
+      }
+    };
+    void logVideoStats();
+    statsInterval = setInterval(() => void logVideoStats(), 5000);
 
     peerConnection.onconnectionstatechange = () => {
       if (!peerConnection) return;
