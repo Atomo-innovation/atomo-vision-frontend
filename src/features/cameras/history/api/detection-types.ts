@@ -120,6 +120,17 @@ export interface DetectionEventFilters {
   sort_order?: 'asc' | 'desc';
 }
 
+/** One row of GET /detection-events/{event_id}/media. */
+export interface DetectionEventMediaDto {
+  event_media_id?: string;
+  event_id?: string;
+  detection_object_id?: string | null;
+  media_type?: string;
+  storage_path?: string;
+  presigned_url?: string | null;
+  thumbnail_path?: string | null;
+}
+
 export interface NumberPlateCorrectionDto {
   object_id: string;
   object_identifier: string;

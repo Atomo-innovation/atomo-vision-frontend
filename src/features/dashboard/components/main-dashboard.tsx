@@ -10,7 +10,7 @@ import {
 import React, { useState } from 'react';
 
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
-import { getDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import { searchDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { DetectionEventHistory } from '@/features/cameras/history/components/detection-event-history';
 import { getFaceClusters } from '@/features/face-recognition/api/get-face-events';
 import { api } from '@/lib/api-client';
@@ -25,15 +25,39 @@ const getLocalDayStart = (): string => {
   return `${year}-${month}-${day}T00:00:00`;
 };
 
-const getTodayNumberPlateCount = async (): Promise<number> => {
-  const result = await getDetectionEvents({
-    event_type: 'number_plate_detected',
-    created_from: getLocalDayStart(),
-    page: 1,
-    page_size: 1,
-  });
+const VEHICLE_PAGE_SIZE = 100; // the search endpoint's maximum
+const MAX_VEHICLE_PAGES = 100; // safety stop: 10,000 rows
 
-  return Number.isFinite(result.total) ? result.total : 0;
+const getTodayVehicleCount = async (): Promise<number> => {
+  // The slave sends vehicle_detected events, one row per vehicle per frame.
+  // A vehicle seen on several frames keeps its tracking_id, so count
+  // distinct (job_id, tracking_id) pairs: each vehicle once.
+  const createdFrom = getLocalDayStart();
+  const vehicles = new Set<string>();
+
+  for (let page = 1; page <= MAX_VEHICLE_PAGES; page += 1) {
+    const result = await searchDetectionEvents({
+      event_type: 'vehicle_detected',
+      created_from: createdFrom,
+      page,
+      page_size: VEHICLE_PAGE_SIZE,
+    });
+    for (const row of result.items) {
+      vehicles.add(
+        row.tracking_id
+          ? `${row.job_id ?? row.camera_id ?? ''}|${row.tracking_id}`
+          : `object|${row.object_id ?? row.event_id}`,
+      );
+    }
+    if (
+      result.items.length < VEHICLE_PAGE_SIZE ||
+      page * VEHICLE_PAGE_SIZE >= result.total
+    ) {
+      break;
+    }
+  }
+
+  return vehicles.size;
 };
 
 const getTodayKnownFaceCount = async (): Promise<number> => {
@@ -104,8 +128,9 @@ export const MainDashboard: React.FC = () => {
 
   const numberPlateCountQuery = useQuery({
     queryKey: ['dashboard', 'vehicle-detection-count'],
-    queryFn: getTodayNumberPlateCount,
-    staleTime: Infinity,
+    queryFn: getTodayVehicleCount,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -235,7 +260,7 @@ export const MainDashboard: React.FC = () => {
                 </div>
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl bg-indigo-50/70 px-4 py-5 text-center dark:bg-indigo-500/10">
                   <span className="text-5xl font-extrabold leading-none tabular-nums text-indigo-700 dark:text-indigo-300">{numberPlateDetectionCount}</span>
-                  <p className="text-sm font-medium text-indigo-900/75 dark:text-indigo-200/80">Number plates detected today</p>
+                  <p className="text-sm font-medium text-indigo-900/75 dark:text-indigo-200/80">Vehicles detected today</p>
                 </div>
                 <p className="text-xs font-medium text-slate-400 dark:text-slate-500">Daily vehicle recognition count</p>
               </div>

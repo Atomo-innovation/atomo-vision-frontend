@@ -12,13 +12,61 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import type { DetectionEventDto } from '../api/detection-types';
-import { useDetectionEvents } from '../api/get-detection-events';
+import {
+  useDetectionEventMedia,
+  useDetectionEvents,
+} from '../api/get-detection-events';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { useDebounce } from '@/hooks/use-debounce';
 
 
 import { DetectionEventDetailModal } from './detection-event-detail-modal';
 import { DetectionEventMedia } from './detection-event-media';
+import {
+  findVehicleCrop,
+  getVehicleCropUrl,
+  hideDuplicatePlateRows,
+  isVehicleEvent,
+} from './vehicle-media';
+
+/**
+ * A vehicle row's thumbnail: its own vehicle crop, never the main frame.
+ * All rows of one frame share one cached /media request. Without a crop
+ * (too small, or deleted by MinIO cleanup) it shows an empty "No crop" box.
+ */
+const VehicleRowThumbnail: React.FC<{
+  event: DetectionEventDto;
+  alt: string;
+  className: string;
+}> = ({ event, alt, className }) => {
+  const mediaQuery = useDetectionEventMedia(event.event_id);
+  const crop = findVehicleCrop(
+    mediaQuery.data,
+    event.object_id,
+    getVehicleCropUrl(event),
+  );
+  const [cropFailed, setCropFailed] = useState(false);
+
+  if (crop && !cropFailed) {
+    return (
+      <img
+        src={String(crop.presigned_url)}
+        alt={alt}
+        loading="lazy"
+        className={className}
+        onError={() => setCropFailed(true)}
+      />
+    );
+  }
+  if (!mediaQuery.data) return null;
+  return (
+    <div
+      className={`${className} flex items-center justify-center text-[9px] font-medium text-slate-400`}
+    >
+      No crop
+    </div>
+  );
+};
 
 const EVENT_TYPES: Array<{ label: string; value: string }> = [
   { label: 'All types', value: '' },
@@ -164,7 +212,10 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
 
   const eventsQuery = useDetectionEvents({ filters });
   const data = eventsQuery.data;
-  const items = data?.items ?? [];
+  const items = useMemo(
+    () => hideDuplicatePlateRows(data?.items ?? []),
+    [data?.items],
+  );
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -280,7 +331,8 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
             </span>
             <input
               type="text"
-              placeholder="e.g. GJ32AG2888..."
+              placeholder="Plate, text, no_helmet…"
+              title="Search by number plate (GJ32AG2888), text written on the vehicle, colour, vehicle type, or violation (no_helmet, no_seat_belt)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`${selectClass} w-44`}
@@ -384,10 +436,11 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                {items.map((event) => {
+                {items.map((event, index) => {
                   return (
                     <tr
-                      key={event.event_id}
+                      // One row per detected object: a frame's objects share event_id.
+                      key={event.object_id || `${event.event_id}:${index}`}
                       tabIndex={0}
                       role="button"
                       onClick={() => {
@@ -407,12 +460,20 @@ export const DetectionEventHistory: React.FC<DetectionEventHistoryProps> = ({
                         {formatDateTime(event.occurred_at || event.created_at)}
                       </td>
                       <td className="px-3 py-2.5">
-                        <DetectionEventMedia
-                          eventId={event.event_id}
-                          src={event.media_url}
-                          alt={getObjectValue(event)}
-                          className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
-                        />
+                        {isVehicleEvent(event) ? (
+                          <VehicleRowThumbnail
+                            event={event}
+                            alt={getObjectValue(event)}
+                            className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
+                          />
+                        ) : (
+                          <DetectionEventMedia
+                            eventId={event.event_id}
+                            src={event.media_url}
+                            alt={getObjectValue(event)}
+                            className="h-12 w-20 rounded-md border border-slate-200 bg-slate-100 object-cover dark:border-white/10 dark:bg-slate-900"
+                          />
+                        )}
                       </td>
                       <td className="px-3 py-3 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
                         {getObjectValue(event)}

@@ -9,10 +9,17 @@ type DetectionEventMediaProps = {
   className?: string;
   loading?: 'lazy' | 'eager';
   bbox?: number[] | null;
+  /**
+   * The event's media list when the caller already loaded it (the detail
+   * modal also shows its crops). The main frame is then the snapshot item.
+   * Left out, the list is fetched here and its first item is shown.
+   */
+  media?: DetectionEventMediaItem[];
 };
 
 type DetectionEventMediaItem = {
   presigned_url?: string | null;
+  media_type?: string;
 };
 
 export const DetectionEventMedia: React.FC<DetectionEventMediaProps> = ({
@@ -21,11 +28,21 @@ export const DetectionEventMedia: React.FC<DetectionEventMediaProps> = ({
   className,
   loading = 'lazy',
   bbox,
+  media: providedMedia,
 }) => {
   const [mediaSrc, setMediaSrc] = useState<string | null>(null);
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
+    if (providedMedia === undefined) return;
+    const snapshot =
+      providedMedia.find((item) => item.media_type === 'snapshot') ??
+      providedMedia[0];
+    setMediaSrc(snapshot?.presigned_url ?? null);
+  }, [providedMedia]);
+
+  useEffect(() => {
+    if (providedMedia !== undefined) return;
     let cancelled = false;
 
     void api
@@ -44,7 +61,7 @@ export const DetectionEventMedia: React.FC<DetectionEventMediaProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [eventId]);
+  }, [eventId, providedMedia]);
 
   if (!mediaSrc) return null;
 
