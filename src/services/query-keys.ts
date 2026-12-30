@@ -40,4 +40,12 @@ export const queryKeys = {
     byBranch: (companyId: string, branchId: string) =>
       ['zones', companyId, branchId] as const,
   },
+  demoVideos: {
+    all: ['demo-videos'] as const,
+    list: (filters: Record<string, unknown> = {}) =>
+      ['demo-videos', 'list', filters] as const,
+    categories: (includeInactive = false) =>
+      ['demo-videos', 'categories', { includeInactive }] as const,
+    detail: (id: string) => ['demo-videos', 'detail', id] as const,
+  },
 };

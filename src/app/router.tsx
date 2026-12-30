@@ -118,6 +118,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
               lazy: () => import('./routes/app/incidents').then(convert(queryClient)),
             },
             {
+              path: paths.app.demo.path,
+              lazy: () => import('./routes/app/demo').then(convert(queryClient)),
+            },
+            {
               path: paths.app.dashboard.path,
               lazy: () => import('./routes/app/dashboard').then(convert(queryClient)),
             },

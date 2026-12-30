@@ -114,5 +114,9 @@ export const paths = {
       path: 'incidents',
       getHref: () => '/app/incidents',
     },
+    demo: {
+      path: 'demo',
+      getHref: () => '/app/demo',
+    },
   },
 } as const;
