@@ -8,6 +8,7 @@ import {
   LogOut,
   MapPinned,
   Menu,
+  PlaySquare,
   Radio,
   ScanFace,
   Settings,
@@ -92,6 +93,11 @@ const navItems = [
     icon: <ShieldAlert aria-hidden="true" />,
   },
   {
+    label: 'DEMO',
+    to: paths.app.demo.getHref(),
+    icon: <PlaySquare aria-hidden="true" />,
+  },
+  {
     label: 'Settings',
     to: paths.app.settings.getHref(),
     icon: <Settings aria-hidden="true" />,
@@ -106,12 +112,20 @@ export const AppSidebar: React.FC = () => {
       <SidebarBody className="justify-between gap-10 border-r border-slate-200/80 bg-white shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-brand-dark-card md:px-3">
         <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
           {/* Brand Header */}
-          <div className="flex h-12 shrink-0 items-center justify-between px-2">
+          <div
+            className={cn(
+              'flex h-12 shrink-0 items-center',
+              open ? 'justify-between px-2' : 'justify-center px-0',
+            )}
+          >
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setOpen(!open)}
                 aria-label="Toggle Sidebar"
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 transition-colors dark:text-slate-400 dark:hover:bg-white/10"
+                className={cn(
+                  'flex shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/10',
+                  open ? 'size-8' : 'size-11',
+                )}
               >
                 <Menu className="size-5" />
               </button>
@@ -276,10 +290,20 @@ const SidebarFooter = ({ open }: { open: boolean }) => {
         : 'User';
 
   return (
-    <div className="flex flex-col gap-2.5 px-1 pb-4">
+    <div
+      className={cn(
+        'flex flex-col gap-2.5 pb-4',
+        open ? 'px-1' : 'items-center px-0',
+      )}
+    >
       {/* User Card */}
       {user.data ? (
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200/90 bg-slate-50/70 p-2 shadow-card dark:border-white/10 dark:bg-brand-dark-elevated">
+        <div
+          className={cn(
+            'flex items-center rounded-2xl border border-slate-200/90 bg-slate-50/70 shadow-card dark:border-white/10 dark:bg-brand-dark-elevated',
+            open ? 'w-full justify-between p-2' : 'size-11 justify-center p-0',
+          )}
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/60 bg-white text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
               <UserIcon className="size-4" />
