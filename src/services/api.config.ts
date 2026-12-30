@@ -72,4 +72,12 @@ export const API_URLS = {
       method: 'DELETE',
     },
   },
+  demoVideos: {
+    list: { url: '/demo-videos', method: 'GET' },
+    categories: { url: '/demo-videos/categories', method: 'GET' },
+    create: { url: '/demo-videos', method: 'POST' },
+    get: { url: '/demo-videos/{id}', method: 'GET' },
+    update: { url: '/demo-videos/{id}', method: 'PATCH' },
+    delete: { url: '/demo-videos/{id}', method: 'DELETE' },
+  },
 } as const;
