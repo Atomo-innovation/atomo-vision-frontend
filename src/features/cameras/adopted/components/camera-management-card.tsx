@@ -19,6 +19,8 @@ type CameraManagementCardProps = {
   camera: AdoptedCamera;
   isSelected?: boolean;
   onToggleSelect?: (id: string) => void;
+  isCameraVisible?: boolean;
+  onToggleCameraVisibility?: (camera: AdoptedCamera) => void;
   onInfo: (camera: AdoptedCamera) => void;
   onEdit: (camera: AdoptedCamera) => void;
   onDelete: (camera: AdoptedCamera) => void;
@@ -28,6 +30,8 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
   camera,
   isSelected = false,
   onToggleSelect,
+  isCameraVisible = true,
+  onToggleCameraVisibility,
   onInfo,
   onEdit,
   onDelete,
@@ -120,6 +124,53 @@ export const CameraManagementCard: React.FC<CameraManagementCardProps> = ({
             {camera.model || 'ONVIF S'}
           </span>
         </div>
+
+        {/* Dashboard Visibility Toggle (Live Surveillance & Person Analytics) */}
+        {onToggleCameraVisibility ? (
+          <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#182030]/60">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">
+              Visibility
+            </span>
+            <div className="inline-flex items-center gap-2">
+              <span
+                className={cn(
+                  'text-[11px] font-semibold',
+                  isCameraVisible
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-slate-400 dark:text-slate-500',
+                )}
+              >
+                {isCameraVisible ? 'Shown' : 'Hidden'}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isCameraVisible}
+                aria-label={`Show ${camera.name} on Live Surveillance and Person Analytics`}
+                title={
+                  isCameraVisible
+                    ? `Hide ${camera.name} from Live Surveillance & Person Analytics`
+                    : `Show ${camera.name} on Live Surveillance & Person Analytics`
+                }
+                onClick={() => onToggleCameraVisibility(camera)}
+                className={cn(
+                  'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] focus-visible:ring-offset-1',
+                  isCameraVisible
+                    ? 'bg-emerald-500'
+                    : 'bg-slate-300 dark:bg-slate-600',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none inline-block size-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                    isCameraVisible ? 'translate-x-2' : '-translate-x-2',
+                  )}
+                />
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Action Buttons */}
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-white/10">

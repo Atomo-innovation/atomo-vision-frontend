@@ -829,4 +829,101 @@ describe('PersonAnalyticsDashboard', () => {
     expect(screen.queryByText(/Replay Clip/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Push to Talk/i)).not.toBeInTheDocument();
   });
+
+  it('hides cameras toggled off for Person Analytics and shows all-hidden state', async () => {
+    window.localStorage.setItem(
+      'atomo_hidden_camera_ids',
+      JSON.stringify(['cam-lobby-1']),
+    );
+    setupActivePersonAnalyticsHandlers();
+    server.use(
+      http.get('*/person-analytics/filters', () =>
+        HttpResponse.json({
+          is_person_model_configured: true,
+          cameras: [
+            {
+              camera_id: 'cam-lobby-1',
+              camera_name: 'Lobby-Cam-01',
+              zone_id: 'zone-lobby',
+              camera_status: 'online',
+            },
+            {
+              camera_id: 'cam-gate-2',
+              camera_name: 'Gate-Cam-02',
+              zone_id: 'zone-gate',
+              camera_status: 'online',
+            },
+          ],
+          zones: [
+            {
+              zone_id: 'zone-lobby',
+              name: 'Main Lobby',
+              branch_id: 'branch-1',
+              zone_type: 'room',
+            },
+            {
+              zone_id: 'zone-gate',
+              name: 'Main Gate',
+              branch_id: 'branch-1',
+              zone_type: 'area',
+            },
+          ],
+        }),
+      ),
+      http.get('*/cameras', () =>
+        HttpResponse.json([
+          {
+            camera_id: 'cam-lobby-1',
+            camera_name: 'Lobby-Cam-01',
+            company_device_id: 'dev-1',
+            camera_status: 'online',
+            zone_id: 'zone-lobby',
+            zone_name: 'Main Lobby',
+            rtsp_url: 'rtsp://127.0.0.1:8554/lobby',
+          },
+          {
+            camera_id: 'cam-gate-2',
+            camera_name: 'Gate-Cam-02',
+            company_device_id: 'dev-1',
+            camera_status: 'online',
+            zone_id: 'zone-gate',
+            zone_name: 'Main Gate',
+            rtsp_url: 'rtsp://127.0.0.1:8554/gate',
+          },
+        ]),
+      ),
+    );
+
+    try {
+      const { unmount } = renderWithProviders(<PersonAnalyticsDashboard />);
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('Surveillance camera')).toHaveValue(
+          'cam-gate-2',
+        );
+      });
+      expect(
+        screen.queryByRole('option', { name: 'Lobby-Cam-01' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Select camera Lobby-Cam-01' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Select camera Gate-Cam-02' }),
+      ).not.toBeInTheDocument();
+
+      unmount();
+      window.localStorage.setItem(
+        'atomo_hidden_camera_ids',
+        JSON.stringify(['cam-lobby-1', 'cam-gate-2']),
+      );
+
+      renderWithProviders(<PersonAnalyticsDashboard />);
+      expect(
+        await screen.findByText('All Cameras Hidden from Person Analytics'),
+      ).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem('atomo_hidden_camera_ids');
+    }
+  });
 });

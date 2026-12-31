@@ -27,6 +27,8 @@ type CameraTableViewProps = {
     camera: AdoptedCamera,
     assignment?: DeviceCameraAssignmentDto,
   ) => void;
+  isCameraVisible?: (cameraId: string) => boolean;
+  onToggleCameraVisibility?: (camera: AdoptedCamera) => void;
   selectedCameraIds: Set<string>;
   onToggleSelectCamera: (id: string) => void;
   onToggleSelectAll: () => void;
@@ -43,6 +45,8 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
   assignmentsByCameraId,
   togglingJobCameraId,
   onToggleCameraJob,
+  isCameraVisible,
+  onToggleCameraVisibility,
   selectedCameraIds,
   onToggleSelectCamera,
   onToggleSelectAll,
@@ -60,6 +64,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
     [mediaServers],
   );
 
+  const hasVisibilityColumn = Boolean(onToggleCameraVisibility);
   const allSelected =
     cameras.length > 0 && cameras.every((c) => selectedCameraIds.has(c.id));
   const someSelected =
@@ -95,6 +100,9 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
               <th className="px-4 py-3.5">AI Job</th>
               <th className="px-4 py-3.5">Type / Model</th>
               <th className="px-4 py-3.5">Department</th>
+              {hasVisibilityColumn ? (
+                <th className="whitespace-nowrap px-4 py-3.5">Visibility</th>
+              ) : null}
               <th className="px-4 py-3.5 pr-6 text-right">Actions</th>
             </tr>
           </thead>
@@ -104,7 +112,7 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
             {cameras.length === 0 ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={hasVisibilityColumn ? 10 : 9}
                   className="py-16 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   <div className="flex flex-col items-center justify-center">
@@ -318,6 +326,57 @@ export const CameraTableView: React.FC<CameraTableViewProps> = ({
                     <td className="px-4 py-3.5 font-medium text-slate-600 dark:text-slate-300">
                       {camera.department || 'Security'}
                     </td>
+
+                    {/* Dashboard Visibility Toggle (Live Surveillance & Person Analytics) */}
+                    {onToggleCameraVisibility ? (
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        {(() => {
+                          const isShown = isCameraVisible?.(camera.id) ?? true;
+                          return (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={isShown}
+                                aria-label={`Show ${camera.name} on Live Surveillance and Person Analytics`}
+                                title={
+                                  isShown
+                                    ? `Hide ${camera.name} from Live Surveillance & Person Analytics`
+                                    : `Show ${camera.name} on Live Surveillance & Person Analytics`
+                                }
+                                onClick={() => onToggleCameraVisibility(camera)}
+                                className={cn(
+                                  'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b55f5] focus-visible:ring-offset-1',
+                                  isShown
+                                    ? 'bg-emerald-500'
+                                    : 'bg-slate-300 dark:bg-slate-600',
+                                )}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    'pointer-events-none inline-block size-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                                    isShown
+                                      ? 'translate-x-2'
+                                      : '-translate-x-2',
+                                  )}
+                                />
+                              </button>
+                              <span
+                                className={cn(
+                                  'text-[11px] font-semibold',
+                                  isShown
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : 'text-slate-400 dark:text-slate-500',
+                                )}
+                              >
+                                {isShown ? 'Shown' : 'Hidden'}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                      </td>
+                    ) : null}
 
                     {/* Action Buttons: High-Visibility Tactile Action Pills */}
                     <td className="whitespace-nowrap px-4 py-3.5 pr-6 text-right">
