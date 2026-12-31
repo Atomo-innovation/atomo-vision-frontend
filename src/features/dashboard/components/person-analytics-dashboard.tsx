@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { paths } from '@/config/paths';
 import { useAdoptedCameras } from '@/features/cameras/adopted/api/get-adopted-cameras';
 import { useDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
+import { useCameraVisibility } from '@/hooks/use-camera-visibility';
 import {
   getCameraAssignmentsQueryOptions,
   getDeviceDesiredJobsQueryOptions,
@@ -172,19 +173,52 @@ export const PersonAnalyticsDashboard: React.FC<
     null,
   );
 
+  const { hiddenCameraIds, isCameraVisible } = useCameraVisibility();
   const filtersQuery = usePersonAnalyticsFilters();
   const filters = filtersQuery.data;
-  const allCameras = useMemo(() => filters?.cameras ?? [], [filters?.cameras]);
-  const allZones = useMemo(() => filters?.zones ?? [], [filters?.zones]);
+  const backendCameras = useMemo(
+    () => filters?.cameras ?? [],
+    [filters?.cameras],
+  );
+  const allCameras = useMemo(
+    () => backendCameras.filter((cam) => isCameraVisible(cam.camera_id)),
+    [backendCameras, isCameraVisible],
+  );
+  const hasHiddenCameras = allCameras.length < backendCameras.length;
+  const backendZones = useMemo(() => filters?.zones ?? [], [filters?.zones]);
+  const allZones = useMemo(() => {
+    if (!hasHiddenCameras) return backendZones;
+    const visibleZoneIds = new Set(
+      allCameras
+        .map((cam) => cam.zone_id)
+        .filter((id): id is string => Boolean(id)),
+    );
+    return backendZones.filter((zone) => visibleZoneIds.has(zone.zone_id));
+  }, [allCameras, backendZones, hasHiddenCameras]);
+
+  const effectiveZoneId =
+    zoneId && allZones.some((zone) => zone.zone_id === zoneId) ? zoneId : '';
 
   const filteredCameras = useMemo(() => {
-    if (!zoneId) return allCameras;
-    return allCameras.filter((cam) => cam.zone_id === zoneId);
-  }, [allCameras, zoneId]);
+    if (!effectiveZoneId) return allCameras;
+    return allCameras.filter((cam) => cam.zone_id === effectiveZoneId);
+  }, [allCameras, effectiveZoneId]);
 
-  const isConfigured = Boolean(
-    filters?.is_person_model_configured && allCameras.length > 0,
+  const effectiveCameraId =
+    cameraId && allCameras.some((cam) => cam.camera_id === cameraId)
+      ? cameraId
+      : '';
+  const apiCameraId =
+    effectiveCameraId ||
+    (hasHiddenCameras && filteredCameras.length === 1
+      ? filteredCameras[0].camera_id
+      : '');
+
+  const isModelConfigured = Boolean(
+    filters?.is_person_model_configured && backendCameras.length > 0,
   );
+  const allHiddenByUser = isModelConfigured && allCameras.length === 0;
+  const isConfigured = isModelConfigured && allCameras.length > 0;
 
   const adoptedCamerasQuery = useAdoptedCameras({
     queryConfig: { enabled: isConfigured },
@@ -260,15 +294,23 @@ export const PersonAnalyticsDashboard: React.FC<
 
   const liveQuery = usePersonLiveOccupancy(
     {
-      zoneId: zoneId || undefined,
-      cameraId: cameraId || undefined,
+      zoneId: effectiveZoneId || undefined,
+      cameraId: apiCameraId || undefined,
     },
     { enabled: isConfigured },
   );
 
+  const visibleLiveCameras = useMemo(
+    () =>
+      (liveQuery.data?.cameras ?? []).filter((item) =>
+        isCameraVisible(item.camera_id),
+      ),
+    [liveQuery.data?.cameras, isCameraVisible],
+  );
+
   const rankedCameras = useMemo(() => {
     const liveById = new Map(
-      (liveQuery.data?.cameras ?? []).map((item) => [item.camera_id, item]),
+      visibleLiveCameras.map((item) => [item.camera_id, item]),
     );
     const scoreOf = (cam: (typeof filteredCameras)[number]) => {
       const liveCam = liveById.get(cam.camera_id);
@@ -283,7 +325,7 @@ export const PersonAnalyticsDashboard: React.FC<
       .map((cam, index) => ({ cam, index, score: scoreOf(cam) }))
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map((entry) => entry.cam);
-  }, [filteredCameras, liveQuery.data?.cameras, runningJobCameraIds]);
+  }, [filteredCameras, visibleLiveCameras, runningJobCameraIds]);
 
   const personAdoptedCameras = useMemo(() => {
     const rankIndex = new Map(
@@ -297,7 +339,7 @@ export const PersonAnalyticsDashboard: React.FC<
   }, [matchedAdoptedCameras, rankedCameras]);
 
   const selectedFocusCameraId = useMemo(() => {
-    if (cameraId) return cameraId;
+    if (effectiveCameraId) return effectiveCameraId;
     if (
       activeCameraSelection &&
       rankedCameras.some((cam) => cam.camera_id === activeCameraSelection)
@@ -305,15 +347,15 @@ export const PersonAnalyticsDashboard: React.FC<
       return activeCameraSelection;
     }
     return rankedCameras[0]?.camera_id ?? '';
-  }, [cameraId, activeCameraSelection, rankedCameras]);
+  }, [effectiveCameraId, activeCameraSelection, rankedCameras]);
 
   const footfallQuery = usePersonFootfall(
     {
       timeRange,
       fromTime: fromIso,
       toTime: toIso,
-      zoneId: zoneId || undefined,
-      cameraId: cameraId || undefined,
+      zoneId: effectiveZoneId || undefined,
+      cameraId: apiCameraId || undefined,
       interval,
     },
     { enabled: isConfigured && customReady },
@@ -324,8 +366,8 @@ export const PersonAnalyticsDashboard: React.FC<
       timeRange,
       fromTime: fromIso,
       toTime: toIso,
-      zoneId: zoneId || undefined,
-      cameraId: cameraId || undefined,
+      zoneId: effectiveZoneId || undefined,
+      cameraId: apiCameraId || undefined,
     },
     { enabled: isConfigured && customReady },
   );
@@ -344,7 +386,7 @@ export const PersonAnalyticsDashboard: React.FC<
   const recentMediaQuery = useDetectionEvents({
     filters: {
       class_name: 'person',
-      camera_id: cameraId || undefined,
+      camera_id: apiCameraId || undefined,
       page: 1,
       page_size: 20,
       sort_by: 'created_at',
@@ -457,7 +499,7 @@ export const PersonAnalyticsDashboard: React.FC<
     );
   }
 
-  if (!isConfigured) {
+  if (!isModelConfigured) {
     return (
       <div className="mx-auto my-6 flex max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm dark:border-white/15 dark:bg-brand-dark-card">
         <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#1b55f5]/10 text-[#1b55f5]">
@@ -488,11 +530,43 @@ export const PersonAnalyticsDashboard: React.FC<
     );
   }
 
+  if (allHiddenByUser) {
+    return (
+      <div className="mx-auto my-6 flex max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm dark:border-white/15 dark:bg-brand-dark-card">
+        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300">
+          <Users className="size-6" />
+        </div>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          All Cameras Hidden from Person Analytics
+        </h2>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          Every camera is currently toggled off. Turn on the Visibility toggle
+          for one or more cameras on the Cameras page to display them here.
+        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <Link
+            to={paths.app.cameras.getHref()}
+            className={buttonVariants({ size: 'sm' })}
+          >
+            Manage in Cameras
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const liveData = liveQuery.data;
   const footfallData = footfallQuery.data;
   const points = footfallData?.points ?? [];
   const overallStatus: OccupancyStatus = liveData?.overall_status ?? 'unknown';
   const overallBadge = STATUS_BADGE[overallStatus] ?? STATUS_BADGE.unknown;
+  const displayedTotalOccupancy =
+    hasHiddenCameras && !apiCameraId
+      ? visibleLiveCameras.reduce(
+          (sum, cam) => sum + (cam.current_count ?? 0),
+          0,
+        )
+      : (liveData?.total_occupancy ?? 0);
 
   const isRefreshing =
     liveQuery.isFetching ||
@@ -500,9 +574,16 @@ export const PersonAnalyticsDashboard: React.FC<
     zoneDensityQuery.isFetching ||
     cameraHeatmapQuery.isFetching;
 
+  const visibleZoneIdSet = new Set(allZones.map((zone) => zone.zone_id));
+  const visibleLiveZones = hasHiddenCameras
+    ? (liveData?.zones ?? []).filter((zone) =>
+        visibleZoneIdSet.has(zone.zone_id),
+      )
+    : (liveData?.zones ?? []);
+
   const maxZoneOccupancy = Math.max(
     1,
-    ...(liveData?.zones ?? []).map((z) =>
+    ...visibleLiveZones.map((z) =>
       Math.max(z.current_occupancy, z.max_capacity ?? 0),
     ),
   );
@@ -553,7 +634,7 @@ export const PersonAnalyticsDashboard: React.FC<
 
           <select
             aria-label="Filter by zone"
-            value={zoneId}
+            value={effectiveZoneId}
             onChange={(e) => handleZoneChange(e.target.value)}
             className={selectClass}
           >
@@ -567,7 +648,7 @@ export const PersonAnalyticsDashboard: React.FC<
 
           <select
             aria-label="Filter by camera"
-            value={cameraId}
+            value={effectiveCameraId}
             onChange={(e) => setCameraId(e.target.value)}
             className={selectClass}
           >
@@ -603,7 +684,7 @@ export const PersonAnalyticsDashboard: React.FC<
             filterCameras={filteredCameras}
             selectedCameraId={selectedFocusCameraId}
             onCameraChange={setActiveCameraSelection}
-            liveCameras={liveData?.cameras}
+            liveCameras={visibleLiveCameras}
             cameraMediaDimensions={cameraMediaDimensions}
             heatmap={cameraHeatmapQuery.data}
             isHeatmapLoading={cameraHeatmapQuery.isPending}
@@ -630,7 +711,7 @@ export const PersonAnalyticsDashboard: React.FC<
               <div className="flex items-end justify-between gap-2">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-3xl font-extrabold tabular-nums leading-none text-slate-900 dark:text-white">
-                    {liveData?.total_occupancy ?? 0}
+                    {displayedTotalOccupancy}
                   </span>
                   {liveData?.total_capacity ? (
                     <span className="text-xs font-semibold text-slate-400">
@@ -732,13 +813,13 @@ export const PersonAnalyticsDashboard: React.FC<
                 </span>
               </div>
 
-              {(liveData?.zones?.length ?? 0) === 0 ? (
+              {visibleLiveZones.length === 0 ? (
                 <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-white/10">
                   No zone occupancy records available.
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {liveData?.zones?.map((zone) => {
+                  {visibleLiveZones.map((zone) => {
                     const status = zone.status ?? 'unknown';
                     const statusStyle =
                       STATUS_BADGE[status] ?? STATUS_BADGE.unknown;
@@ -752,7 +833,7 @@ export const PersonAnalyticsDashboard: React.FC<
                             (zone.current_occupancy / maxZoneOccupancy) * 100,
                           ),
                         );
-                    const isSelected = zoneId === zone.zone_id;
+                    const isSelected = effectiveZoneId === zone.zone_id;
 
                     return (
                       <div
@@ -852,8 +933,9 @@ export const PersonAnalyticsDashboard: React.FC<
             </section>
 
             <PersonRecentEvents
-              cameraId={cameraId || undefined}
-              zoneId={zoneId || undefined}
+              cameraId={effectiveCameraId || undefined}
+              zoneId={effectiveZoneId || undefined}
+              hiddenCameraIds={hasHiddenCameras ? hiddenCameraIds : []}
               onViewAll={onViewHistory}
             />
           </div>

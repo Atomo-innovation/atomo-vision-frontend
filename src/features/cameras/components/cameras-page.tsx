@@ -29,6 +29,7 @@ import { useNetworkScanner } from '@/features/cameras/discover/hooks/use-network
 import { EditCameraDialog } from '@/features/cameras/edit/components/edit-camera-dialog';
 import type { EditCameraInput } from '@/features/cameras/edit/components/edit-camera-form';
 import { useMediaServers } from '@/features/media-servers/api/manage-media-servers';
+import { useCameraVisibility } from '@/hooks/use-camera-visibility';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { useUser } from '@/lib/auth';
@@ -97,6 +98,7 @@ export const CamerasPage: React.FC = () => {
   const [togglingJobCameraId, setTogglingJobCameraId] = useState<string | null>(
     null,
   );
+  const { isCameraVisible, toggleCameraVisibility } = useCameraVisibility();
 
   const mediaServersQuery = useMediaServers();
   const mediaServers = useMemo(
@@ -286,6 +288,17 @@ export const CamerasPage: React.FC = () => {
 
   const handleOpenEdit = (camera: AdoptedCamera) => {
     setEditCamera(camera);
+  };
+
+  const handleToggleCameraVisibility = (camera: AdoptedCamera) => {
+    const nextVisible = toggleCameraVisibility(camera.id);
+    addNotification({
+      type: 'info',
+      title: nextVisible ? 'Camera shown' : 'Camera hidden',
+      message: nextVisible
+        ? `${camera.name} will now appear on Live Surveillance and Person Analytics.`
+        : `${camera.name} will no longer appear on Live Surveillance or Person Analytics.`,
+    });
   };
 
   // Single Delete Execution
@@ -720,6 +733,8 @@ export const CamerasPage: React.FC = () => {
             assignmentsByCameraId={assignmentsByCameraId}
             togglingJobCameraId={togglingJobCameraId}
             onToggleCameraJob={handleToggleCameraJob}
+            isCameraVisible={isCameraVisible}
+            onToggleCameraVisibility={handleToggleCameraVisibility}
             selectedCameraIds={selectedCameraIds}
             onToggleSelectCamera={handleToggleSelectCamera}
             onToggleSelectAll={handleToggleSelectAll}
@@ -739,6 +754,8 @@ export const CamerasPage: React.FC = () => {
                 camera={camera}
                 isSelected={selectedCameraIds.has(camera.id)}
                 onToggleSelect={handleToggleSelectCamera}
+                isCameraVisible={isCameraVisible(camera.id)}
+                onToggleCameraVisibility={handleToggleCameraVisibility}
                 onInfo={handleOpenInfo}
                 onEdit={handleOpenEdit}
                 onDelete={handleExecuteSingleDelete}

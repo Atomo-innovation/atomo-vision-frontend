@@ -19,6 +19,7 @@ import type { DetectionEventDto } from '@/features/cameras/history/api/detection
 import { useDetectionEvents } from '@/features/cameras/history/api/get-detection-events';
 import { DetectionEventDetailModal } from '@/features/cameras/history/components/detection-event-detail-modal';
 import { DetectionEventMedia } from '@/features/cameras/history/components/detection-event-media';
+import { useCameraVisibility } from '@/hooks/use-camera-visibility';
 
 import { usePersonAnalyticsFilters } from '../api/person-analytics';
 
@@ -94,28 +95,52 @@ export const PersonDetectionHistory: React.FC = () => {
     null,
   );
 
+  const { isCameraVisible } = useCameraVisibility();
   const filtersQuery = usePersonAnalyticsFilters();
-  const personCameras = useMemo(
+  const backendPersonCameras = useMemo(
     () => filtersQuery.data?.cameras ?? [],
     [filtersQuery.data?.cameras],
   );
-  const personZones = useMemo(
+  const personCameras = useMemo(
+    () => backendPersonCameras.filter((cam) => isCameraVisible(cam.camera_id)),
+    [backendPersonCameras, isCameraVisible],
+  );
+  const backendPersonZones = useMemo(
     () => filtersQuery.data?.zones ?? [],
     [filtersQuery.data?.zones],
   );
+  const personZones = useMemo(() => {
+    if (personCameras.length === backendPersonCameras.length) {
+      return backendPersonZones;
+    }
+    const visibleZoneIds = new Set(
+      personCameras
+        .map((cam) => cam.zone_id)
+        .filter((id): id is string => Boolean(id)),
+    );
+    return backendPersonZones.filter((zone) =>
+      visibleZoneIds.has(zone.zone_id),
+    );
+  }, [backendPersonCameras.length, backendPersonZones, personCameras]);
 
   const zoneNameById = useMemo(
     () => new Map(personZones.map((zone) => [zone.zone_id, zone.name])),
     [personZones],
   );
 
+  // Guard against a selected camera being hidden from Person Analytics.
+  const selectedVisibleCameraId =
+    cameraId && personCameras.some((cam) => cam.camera_id === cameraId)
+      ? cameraId
+      : '';
+
   // When only one Person-running camera is active and "All" is chosen,
   // pass its camera_id directly so the backend query stays strictly scoped.
   const effectiveCameraId = useMemo(() => {
-    if (cameraId) return cameraId;
+    if (selectedVisibleCameraId) return selectedVisibleCameraId;
     if (personCameras.length === 1) return personCameras[0].camera_id;
     return undefined;
-  }, [cameraId, personCameras]);
+  }, [selectedVisibleCameraId, personCameras]);
 
   const eventsQuery = useDetectionEvents({
     filters: {
@@ -187,8 +212,12 @@ export const PersonDetectionHistory: React.FC = () => {
   };
 
   const isLoadingCameras = filtersQuery.isPending;
+  const allCamerasHiddenByUser =
+    filtersQuery.isSuccess &&
+    backendPersonCameras.length > 0 &&
+    personCameras.length === 0;
   const noPersonCamerasConfigured =
-    filtersQuery.isSuccess && personCameras.length === 0;
+    filtersQuery.isSuccess && backendPersonCameras.length === 0;
 
   return (
     <div className="space-y-4 pb-4">
@@ -255,7 +284,7 @@ export const PersonDetectionHistory: React.FC = () => {
             <select
               id="person-history-camera"
               aria-label="Person camera"
-              value={cameraId}
+              value={selectedVisibleCameraId}
               onChange={(e) => {
                 setCameraId(e.target.value);
                 setPage(1);
@@ -364,6 +393,17 @@ export const PersonDetectionHistory: React.FC = () => {
               <Skeleton key={index} className="h-14 w-full rounded-lg" />
             ))}
           </div>
+        </div>
+      ) : allCamerasHiddenByUser ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-sm dark:border-white/15 dark:bg-brand-dark-card">
+          <Camera className="mb-3 size-9 text-slate-400" />
+          <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            All Person cameras are hidden
+          </h3>
+          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+            Turn on the Visibility toggle for one or more cameras on the Cameras
+            page to view detection history here.
+          </p>
         </div>
       ) : noPersonCamerasConfigured ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-sm dark:border-white/15 dark:bg-brand-dark-card">

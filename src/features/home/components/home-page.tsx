@@ -21,6 +21,7 @@ import { CameraUILiveModal } from '@/features/cameras/live/components/camera-ui-
 import { CameraMatrixGrid } from '@/features/cameras/matrix/components/camera-matrix-grid';
 import { useRecentEvents } from '@/features/home/api/get-recent-events';
 import { RecentEvents } from '@/features/home/components/recent-events';
+import { useCameraVisibility } from '@/hooks/use-camera-visibility';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 
@@ -41,10 +42,17 @@ export const HomePage: React.FC = () => {
     queryConfig: { enabled: Boolean(selectedCompanyDeviceId) },
   });
 
-  const rawCameras = useMemo(
+  const { isCameraVisible } = useCameraVisibility();
+  const allAdoptedCameras = useMemo(
     () => adoptedQuery.data ?? [],
     [adoptedQuery.data],
   );
+  const rawCameras = useMemo(
+    () => allAdoptedCameras.filter((cam) => isCameraVisible(cam.id)),
+    [allAdoptedCameras, isCameraVisible],
+  );
+  const allHiddenByUser =
+    allAdoptedCameras.length > 0 && rawCameras.length === 0;
 
   // Local UI and Filtering State
   const [selectedRoom, setSelectedRoom] = useState('');
@@ -73,14 +81,23 @@ export const HomePage: React.FC = () => {
     null,
   );
 
+  const effectiveSelectedRoom = useMemo(() => {
+    if (!selectedRoom || selectedRoom === 'all') return '';
+    const exists = rawCameras.some((cam) => {
+      const camRoom = cam.room?.trim() || cam.zone?.trim() || 'General';
+      return camRoom.toLowerCase() === selectedRoom.toLowerCase();
+    });
+    return exists ? selectedRoom : '';
+  }, [rawCameras, selectedRoom]);
+
   // Filtered cameras based on room tabs and search query
   const filteredCameras = useMemo(() => {
     const q = debouncedSearchQuery.trim().toLowerCase();
     return rawCameras.filter((cam) => {
       // Room / Zone Filter
-      if (selectedRoom && selectedRoom !== 'all') {
+      if (effectiveSelectedRoom) {
         const camRoom = cam.room?.trim() || cam.zone?.trim() || 'General';
-        if (camRoom.toLowerCase() !== selectedRoom.toLowerCase()) {
+        if (camRoom.toLowerCase() !== effectiveSelectedRoom.toLowerCase()) {
           return false;
         }
       }
@@ -107,7 +124,7 @@ export const HomePage: React.FC = () => {
 
       return true;
     });
-  }, [rawCameras, selectedRoom, debouncedSearchQuery]);
+  }, [rawCameras, effectiveSelectedRoom, debouncedSearchQuery]);
 
   // Counts for top status pill
   const onlineCount = useMemo(
@@ -221,7 +238,7 @@ export const HomePage: React.FC = () => {
           ──────────────────────────────────────────────────────── */}
       <CameraUIRoomFilter
         cameras={rawCameras}
-        selectedRoom={selectedRoom}
+        selectedRoom={effectiveSelectedRoom}
         onSelectRoom={setSelectedRoom}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -230,15 +247,42 @@ export const HomePage: React.FC = () => {
       {/* ────────────────────────────────────────────────────────
           3. Main Surveillance Feed Display (Comfortable / Compact / Matrix Wall)
           ──────────────────────────────────────────────────────── */}
-      {densityMode === 'matrix' ? (
+      {allHiddenByUser ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white px-6 py-16 text-center shadow-sm transition-colors duration-150 dark:border-white/10 dark:bg-[#111724]">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-[#182030] dark:text-slate-300">
+            <Server
+              className="size-7 text-slate-800 dark:text-slate-200"
+              aria-hidden="true"
+            />
+          </div>
+          <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100">
+            All Cameras Hidden from Live Surveillance
+          </h3>
+          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+            Every camera is currently toggled off. Turn on the Visibility toggle
+            for one or more cameras on the Cameras page to display them here.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Button
+              type="button"
+              variant="brand"
+              size="sm"
+              onClick={handleAddCameraRedirect}
+              className="text-xs font-semibold"
+            >
+              Manage in Cameras
+            </Button>
+          </div>
+        </div>
+      ) : densityMode === 'matrix' ? (
         <section aria-label="Surveillance Matrix View">
           <CameraMatrixGrid
             cameras={filteredCameras}
             onOpenDetails={setDetailsCamera}
             onOpenLiveDialog={setLiveModalCamera}
             emptyStateLabel={
-              selectedRoom
-                ? `No active cameras found in ${selectedRoom}`
+              effectiveSelectedRoom
+                ? `No active cameras found in ${effectiveSelectedRoom}`
                 : 'No cameras available for surveillance matrix'
             }
             onSwitchToAllDevices={handleSwitchToAllDevices}
@@ -255,20 +299,20 @@ export const HomePage: React.FC = () => {
             />
           </div>
           <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-slate-100">
-            {selectedRoom
-              ? `No active feeds in ${selectedRoom}`
+            {effectiveSelectedRoom
+              ? `No active feeds in ${effectiveSelectedRoom}`
               : cameraDevices.length === 0
                 ? 'Add a Device First'
                 : 'No Cameras Configured'}
           </h3>
           <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
-            {selectedRoom
-              ? `There are no video feeds assigned to the room "${selectedRoom}". You can clear the filter or assign new cameras to this room.`
+            {effectiveSelectedRoom
+              ? `There are no video feeds assigned to the room "${effectiveSelectedRoom}". You can clear the filter or assign new cameras to this room.`
               : 'Add network RTSP cameras or run a network scan to populate the surveillance dashboard.'}
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            {selectedRoom || searchQuery ? (
+            {effectiveSelectedRoom || searchQuery ? (
               <Button
                 type="button"
                 variant="outline"

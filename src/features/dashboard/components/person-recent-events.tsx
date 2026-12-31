@@ -17,6 +17,7 @@ import { api } from '@/lib/api-client';
 interface PersonRecentEventsProps {
   cameraId?: string;
   zoneId?: string;
+  hiddenCameraIds?: string[];
   onViewAll?: () => void;
 }
 
@@ -167,11 +168,17 @@ const matchesRuleForEvent = (
 export const PersonRecentEvents: React.FC<PersonRecentEventsProps> = ({
   cameraId,
   zoneId,
+  hiddenCameraIds = [],
   onViewAll,
 }) => {
   const [selectedEvent, setSelectedEvent] = useState<DetectionEventDto | null>(
     null,
   );
+  const hiddenCameraIdSet = useMemo(
+    () => new Set(hiddenCameraIds),
+    [hiddenCameraIds],
+  );
+  const hasHiddenCameras = hiddenCameraIdSet.size > 0 && !cameraId;
 
   const eventsQuery = useDetectionEvents({
     filters: {
@@ -179,7 +186,7 @@ export const PersonRecentEvents: React.FC<PersonRecentEventsProps> = ({
       camera_id: cameraId || undefined,
       zone_id: zoneId || undefined,
       page: 1,
-      page_size: 4,
+      page_size: hasHiddenCameras ? 20 : 4,
       sort_by: 'created_at',
       sort_order: 'desc',
     },
@@ -209,7 +216,15 @@ export const PersonRecentEvents: React.FC<PersonRecentEventsProps> = ({
     [alertRulesQuery.data?.items],
   );
 
-  const items = eventsQuery.data?.items ?? [];
+  const items = useMemo(() => {
+    const rawItems = eventsQuery.data?.items ?? [];
+    if (!hasHiddenCameras) return rawItems;
+    return rawItems
+      .filter(
+        (event) => !event.camera_id || !hiddenCameraIdSet.has(event.camera_id),
+      )
+      .slice(0, 4);
+  }, [eventsQuery.data?.items, hasHiddenCameras, hiddenCameraIdSet]);
 
   return (
     <div className="flex h-full flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-brand-dark-card">

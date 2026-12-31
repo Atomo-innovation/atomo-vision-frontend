@@ -176,6 +176,39 @@ describe('Option B: Monitoring Hub & Surveillance Matrix Tests', () => {
       fireEvent.click(rowCheckbox);
       expect(onToggleSelectCamera).toHaveBeenCalledWith('cam-2');
     });
+
+    it('renders visibility toggle switch and invokes callback on click', () => {
+      const onToggleCameraVisibility = vi.fn();
+
+      render(
+        <CameraTableView
+          cameras={mockCameras}
+          selectedCameraIds={new Set()}
+          onToggleSelectCamera={vi.fn()}
+          onToggleSelectAll={vi.fn()}
+          onToggleCameraVisibility={onToggleCameraVisibility}
+          isCameraVisible={(id) => id !== 'cam-2'}
+          onInfoCamera={vi.fn()}
+          onEditCamera={vi.fn()}
+          onDeleteCamera={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByText('Visibility')).toBeInTheDocument();
+
+      const cam1Switch = screen.getByRole('switch', {
+        name: 'Show Front Gate Camera on Live Surveillance and Person Analytics',
+      });
+      const cam2Switch = screen.getByRole('switch', {
+        name: 'Show Warehouse North on Live Surveillance and Person Analytics',
+      });
+
+      expect(cam1Switch).toBeChecked();
+      expect(cam2Switch).not.toBeChecked();
+
+      fireEvent.click(cam2Switch);
+      expect(onToggleCameraVisibility).toHaveBeenCalledWith(mockCameras[1]);
+    });
   });
 
   describe('BatchDeleteDialog', () => {
