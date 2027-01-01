@@ -30,6 +30,7 @@ interface PersonLiveSurveillanceProps {
   cameraMediaDimensions?: Record<string, { width: number; height: number }>;
   heatmap?: CameraHeatmapResponse;
   isHeatmapLoading?: boolean;
+  hiddenCount?: number;
 }
 
 const TILE_COUNT_COLOR_CLASSES = [
@@ -47,6 +48,7 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
   cameraMediaDimensions = {},
   heatmap,
   isHeatmapLoading = false,
+  hiddenCount = 0,
 }) => {
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
@@ -213,8 +215,26 @@ export const PersonLiveSurveillance: React.FC<PersonLiveSurveillanceProps> = ({
           ) : null}
         </div>
       ) : (
-        <div className="flex aspect-video w-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-xs text-slate-400 dark:border-white/10 dark:bg-white/[0.02]">
-          No Person-enabled cameras available.
+        <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-6 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400">
+          {hiddenCount > 0 ? (
+            <>
+              <p className="font-semibold text-slate-700 dark:text-slate-200">
+                Camera feeds hidden for privacy
+              </p>
+              <p className="max-w-sm">
+                Occupancy, footfall, and zone counts still include all running
+                cameras. Turn on Visibility in Cameras to show feeds here.
+              </p>
+              <Link
+                to={paths.app.cameras.getHref()}
+                className="mt-1 inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:border-[#1b55f5] hover:text-[#1b55f5] dark:border-white/10 dark:bg-[#0c121e] dark:text-slate-200"
+              >
+                Manage in Cameras
+              </Link>
+            </>
+          ) : (
+            <span>No Person-enabled cameras available.</span>
+          )}
         </div>
       )}
 

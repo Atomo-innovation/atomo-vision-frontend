@@ -184,17 +184,9 @@ export const PersonAnalyticsDashboard: React.FC<
     () => backendCameras.filter((cam) => isCameraVisible(cam.camera_id)),
     [backendCameras, isCameraVisible],
   );
-  const hasHiddenCameras = allCameras.length < backendCameras.length;
-  const backendZones = useMemo(() => filters?.zones ?? [], [filters?.zones]);
-  const allZones = useMemo(() => {
-    if (!hasHiddenCameras) return backendZones;
-    const visibleZoneIds = new Set(
-      allCameras
-        .map((cam) => cam.zone_id)
-        .filter((id): id is string => Boolean(id)),
-    );
-    return backendZones.filter((zone) => visibleZoneIds.has(zone.zone_id));
-  }, [allCameras, backendZones, hasHiddenCameras]);
+  const hiddenCount = backendCameras.length - allCameras.length;
+  const hasHiddenCameras = hiddenCount > 0;
+  const allZones = useMemo(() => filters?.zones ?? [], [filters?.zones]);
 
   const effectiveZoneId =
     zoneId && allZones.some((zone) => zone.zone_id === zoneId) ? zoneId : '';
@@ -208,17 +200,10 @@ export const PersonAnalyticsDashboard: React.FC<
     cameraId && allCameras.some((cam) => cam.camera_id === cameraId)
       ? cameraId
       : '';
-  const apiCameraId =
-    effectiveCameraId ||
-    (hasHiddenCameras && filteredCameras.length === 1
-      ? filteredCameras[0].camera_id
-      : '');
 
-  const isModelConfigured = Boolean(
+  const isConfigured = Boolean(
     filters?.is_person_model_configured && backendCameras.length > 0,
   );
-  const allHiddenByUser = isModelConfigured && allCameras.length === 0;
-  const isConfigured = isModelConfigured && allCameras.length > 0;
 
   const adoptedCamerasQuery = useAdoptedCameras({
     queryConfig: { enabled: isConfigured },
@@ -295,7 +280,7 @@ export const PersonAnalyticsDashboard: React.FC<
   const liveQuery = usePersonLiveOccupancy(
     {
       zoneId: effectiveZoneId || undefined,
-      cameraId: apiCameraId || undefined,
+      cameraId: effectiveCameraId || undefined,
     },
     { enabled: isConfigured },
   );
@@ -355,7 +340,7 @@ export const PersonAnalyticsDashboard: React.FC<
       fromTime: fromIso,
       toTime: toIso,
       zoneId: effectiveZoneId || undefined,
-      cameraId: apiCameraId || undefined,
+      cameraId: effectiveCameraId || undefined,
       interval,
     },
     { enabled: isConfigured && customReady },
@@ -367,7 +352,7 @@ export const PersonAnalyticsDashboard: React.FC<
       fromTime: fromIso,
       toTime: toIso,
       zoneId: effectiveZoneId || undefined,
-      cameraId: apiCameraId || undefined,
+      cameraId: effectiveCameraId || undefined,
     },
     { enabled: isConfigured && customReady },
   );
@@ -386,7 +371,7 @@ export const PersonAnalyticsDashboard: React.FC<
   const recentMediaQuery = useDetectionEvents({
     filters: {
       class_name: 'person',
-      camera_id: apiCameraId || undefined,
+      camera_id: effectiveCameraId || undefined,
       page: 1,
       page_size: 20,
       sort_by: 'created_at',
@@ -499,7 +484,7 @@ export const PersonAnalyticsDashboard: React.FC<
     );
   }
 
-  if (!isModelConfigured) {
+  if (!isConfigured) {
     return (
       <div className="mx-auto my-6 flex max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm dark:border-white/15 dark:bg-brand-dark-card">
         <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#1b55f5]/10 text-[#1b55f5]">
@@ -530,43 +515,12 @@ export const PersonAnalyticsDashboard: React.FC<
     );
   }
 
-  if (allHiddenByUser) {
-    return (
-      <div className="mx-auto my-6 flex max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm dark:border-white/15 dark:bg-brand-dark-card">
-        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300">
-          <Users className="size-6" />
-        </div>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-          All Cameras Hidden from Person Analytics
-        </h2>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Every camera is currently toggled off. Turn on the Visibility toggle
-          for one or more cameras on the Cameras page to display them here.
-        </p>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-          <Link
-            to={paths.app.cameras.getHref()}
-            className={buttonVariants({ size: 'sm' })}
-          >
-            Manage in Cameras
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   const liveData = liveQuery.data;
   const footfallData = footfallQuery.data;
   const points = footfallData?.points ?? [];
   const overallStatus: OccupancyStatus = liveData?.overall_status ?? 'unknown';
   const overallBadge = STATUS_BADGE[overallStatus] ?? STATUS_BADGE.unknown;
-  const displayedTotalOccupancy =
-    hasHiddenCameras && !apiCameraId
-      ? visibleLiveCameras.reduce(
-          (sum, cam) => sum + (cam.current_count ?? 0),
-          0,
-        )
-      : (liveData?.total_occupancy ?? 0);
+  const displayedTotalOccupancy = liveData?.total_occupancy ?? 0;
 
   const isRefreshing =
     liveQuery.isFetching ||
@@ -574,12 +528,7 @@ export const PersonAnalyticsDashboard: React.FC<
     zoneDensityQuery.isFetching ||
     cameraHeatmapQuery.isFetching;
 
-  const visibleZoneIdSet = new Set(allZones.map((zone) => zone.zone_id));
-  const visibleLiveZones = hasHiddenCameras
-    ? (liveData?.zones ?? []).filter((zone) =>
-        visibleZoneIdSet.has(zone.zone_id),
-      )
-    : (liveData?.zones ?? []);
+  const visibleLiveZones = liveData?.zones ?? [];
 
   const maxZoneOccupancy = Math.max(
     1,
@@ -595,8 +544,13 @@ export const PersonAnalyticsDashboard: React.FC<
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300">
             <span className="size-2 rounded-full bg-emerald-500" />
-            Live · {allCameras.length}{' '}
-            {allCameras.length === 1 ? 'camera' : 'cameras'}
+            Live · {backendCameras.length}{' '}
+            {backendCameras.length === 1 ? 'camera' : 'cameras'}
+            {hiddenCount > 0 ? (
+              <span className="font-normal text-emerald-600/80 dark:text-emerald-300/80">
+                ({hiddenCount} hidden)
+              </span>
+            ) : null}
           </span>
 
           <select
@@ -688,6 +642,7 @@ export const PersonAnalyticsDashboard: React.FC<
             cameraMediaDimensions={cameraMediaDimensions}
             heatmap={cameraHeatmapQuery.data}
             isHeatmapLoading={cameraHeatmapQuery.isPending}
+            hiddenCount={hiddenCount}
           />
         </div>
 

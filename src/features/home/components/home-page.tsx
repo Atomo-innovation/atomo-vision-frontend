@@ -126,14 +126,14 @@ export const HomePage: React.FC = () => {
     });
   }, [rawCameras, effectiveSelectedRoom, debouncedSearchQuery]);
 
-  // Counts for top status pill
+  // Counts for top status pill always reflect all adopted cameras (even when feeds are hidden for privacy)
   const onlineCount = useMemo(
-    () => rawCameras.filter((c) => c.status === 'Online').length,
-    [rawCameras],
+    () => allAdoptedCameras.filter((c) => c.status === 'Online').length,
+    [allAdoptedCameras],
   );
   const alertCount = useMemo(
-    () => rawCameras.filter((c) => c.status === 'Error').length,
-    [rawCameras],
+    () => allAdoptedCameras.filter((c) => c.status === 'Error').length,
+    [allAdoptedCameras],
   );
 
   const handleAddCameraRedirect = useCallback(() => {
@@ -218,7 +218,7 @@ export const HomePage: React.FC = () => {
           1. CameraUI Top Command Header
           ──────────────────────────────────────────────────────── */}
       <CameraUIHeader
-        cameraCount={rawCameras.length}
+        cameraCount={allAdoptedCameras.length}
         onlineCount={onlineCount}
         alertCount={alertCount}
         densityMode={densityMode}
@@ -259,8 +259,9 @@ export const HomePage: React.FC = () => {
             All Cameras Hidden from Live Surveillance
           </h3>
           <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
-            Every camera is currently toggled off. Turn on the Visibility toggle
-            for one or more cameras on the Cameras page to display them here.
+            Every camera feed is currently hidden for privacy. Status counts in
+            the header still include all cameras. Turn on the Visibility toggle
+            on the Cameras page to show feeds here.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <Button

@@ -236,8 +236,13 @@ export const PersonDetectionHistory: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
               <Camera className="size-3.5 text-[#1b55f5]" />
-              {personCameras.length}{' '}
-              {personCameras.length === 1 ? 'Person camera' : 'Person cameras'}
+              {backendPersonCameras.length}{' '}
+              {backendPersonCameras.length === 1
+                ? 'Person camera'
+                : 'Person cameras'}
+              {personCameras.length < backendPersonCameras.length
+                ? ` (${backendPersonCameras.length - personCameras.length} hidden)`
+                : ''}
             </span>
             <Button
               type="button"

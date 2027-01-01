@@ -105,6 +105,9 @@ describe('HomePage Live Surveillance camera visibility', () => {
       ).toBeInTheDocument();
     });
 
+    // Header counts still include ALL adopted/online cameras
+    expect(screen.getByText('2 / 2 ONLINE')).toBeInTheDocument();
+
     expect(
       screen.queryByRole('button', { name: 'Filter by DEMO (1 feeds)' }),
     ).not.toBeInTheDocument();
@@ -128,6 +131,7 @@ describe('HomePage Live Surveillance camera visibility', () => {
     expect(
       await screen.findByText('All Cameras Hidden from Live Surveillance'),
     ).toBeInTheDocument();
+    expect(screen.getByText('2 / 2 ONLINE')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Manage in Cameras' }),
     ).toBeInTheDocument();

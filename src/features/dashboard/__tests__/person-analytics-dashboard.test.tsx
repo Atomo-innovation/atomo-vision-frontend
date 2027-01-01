@@ -830,7 +830,7 @@ describe('PersonAnalyticsDashboard', () => {
     expect(screen.queryByText(/Push to Talk/i)).not.toBeInTheDocument();
   });
 
-  it('hides cameras toggled off for Person Analytics and shows all-hidden state', async () => {
+  it('hides camera feeds for privacy while keeping counts for all running cameras', async () => {
     window.localStorage.setItem(
       'atomo_hidden_camera_ids',
       JSON.stringify(['cam-lobby-1']),
@@ -902,6 +902,16 @@ describe('PersonAnalyticsDashboard', () => {
           'cam-gate-2',
         );
       });
+      // Counts keep ALL running cameras including hidden ones
+      expect(screen.getByText(/Live · 2 cameras/)).toBeInTheDocument();
+      expect(screen.getByText('(1 hidden)')).toBeInTheDocument();
+      expect(
+        screen.getByRole('option', { name: 'All Zones (2)' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Configure Main Lobby' }),
+      ).toBeInTheDocument();
+      // Camera feed / selector hides the privacy-hidden camera
       expect(
         screen.queryByRole('option', { name: 'Lobby-Cam-01' }),
       ).not.toBeInTheDocument();
@@ -920,8 +930,11 @@ describe('PersonAnalyticsDashboard', () => {
 
       renderWithProviders(<PersonAnalyticsDashboard />);
       expect(
-        await screen.findByText('All Cameras Hidden from Person Analytics'),
+        await screen.findByText('Camera feeds hidden for privacy'),
       ).toBeInTheDocument();
+      expect(screen.getByText(/Live · 2 cameras/)).toBeInTheDocument();
+      expect(screen.getByText('(2 hidden)')).toBeInTheDocument();
+      expect(screen.getByText('Live Occupancy')).toBeInTheDocument();
     } finally {
       window.localStorage.removeItem('atomo_hidden_camera_ids');
     }
